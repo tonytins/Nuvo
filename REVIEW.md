@@ -49,7 +49,8 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
 - **Threads:** Does code that touches Avalonia run on its thread, tests included?
 - **Dependencies:** Are new packages or version bumps called out, approved, and kept in a change of their own?
 - **Tests:** Do focused tests cover the change, and would a new test fail without it?
-- **Docs:** Is AGENTS.md updated where the layout or the rules changed, and do the docs describe only what works?
+- **Docs:** Are AGENTS.md and the pages in `docs/` updated where the layout or the rules changed, and do the docs
+  describe only what works?
 
 ## Writing review comments
 

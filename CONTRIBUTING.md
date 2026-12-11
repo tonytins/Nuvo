@@ -1,0 +1,71 @@
+# Contributing to Nuvo
+
+Thanks for taking a look. Nuvo is early and mostly built by one person, so issues, questions, and pull requests are
+all welcome. This page covers building Nuvo, checking a change, and what a change needs before it's merged.
+
+## What you need
+
+- The [.NET 10 SDK](https://dotnet.microsoft.com/download), for Nuvo itself.
+- A [Swift 6.3 toolchain](https://www.swift.org/install/), for pgmk, the renderer the Design view draws with. On
+  Linux, also install the X11 and GL development headers that
+  [raylib-swift's README](https://github.com/tonytins/raylib-swift) lists.
+- Git. Nuvo's version comes from its history, so build from a clone rather than a downloaded archive.
+
+Nuvo runs on Linux, macOS, and Windows.
+
+## Build, test, and run
+
+```sh
+dotnet build Nuvo.slnx                       # warnings are errors, so this must be clean
+dotnet test --project tests/Nuvo.Core.Tests
+dotnet test --project tests/Nuvo.Gui.Tests
+(cd PageMake && swift build && swift test)   # the renderer
+dotnet run --project Nuvo.Gui -- page.html   # Nuvo, opening a page
+```
+
+Nuvo finds pgmk in `PageMake`'s build folder on its own. To use another build, set `PGMK` to its path.
+
+pgmk needs a display to draw, even though its window stays hidden. Without a desktop, run it on a virtual one:
+
+```sh
+Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
+export DISPLAY=:99
+```
+
+## Check that it works
+
+Tests don't prove the app works. When a change affects what Nuvo shows or how it responds, run it and look. Without
+a desktop, run it on Xvfb as above; `import -window root shot.png` (ImageMagick) captures the screen, and `xdotool`
+clicks and types. In the pull request, say what you checked and what you couldn't.
+
+For a change to pgmk, open the [templates](docs/templates.md) in the Design view and compare them with a browser.
+
+## What a change needs
+
+Read [Principles](docs/principles.md) first. Nuvo opens pages nobody controls, so a change mustn't crash it, lose
+someone's work, or rewrite markup the author didn't touch, whatever the page holds.
+
+- **One change at a time.** Keep a pull request to one coherent piece of work.
+- **Tests.** Logic that doesn't need a window goes in `Nuvo.Core`, with tests in `tests/Nuvo.Core.Tests`. A new
+  test should fail without the change it covers.
+- **Words.** Anything someone reads goes in the words table, not in code. See
+  [Design language](docs/design-language.md).
+- **Style.** Follow [.editorconfig](.editorconfig) and the
+  [.NET guidelines](.agents/skills/dotnet-guidelines/SKILL.md). `///` comments explain why, not what.
+- **Docs.** The docs describe what works today. If a change makes one untrue, fix it in the same change.
+- **Dependencies.** A new package needs the maintainer's approval first, so open an issue before adding one. Version
+  bumps go in a change of their own.
+- **Say what's risky.** Call out breaking changes, dependency changes, and anything you couldn't verify.
+
+Changes are reviewed against [REVIEW](REVIEW.md). [Architecture](docs/architecture.md) is the map of where things
+live.
+
+## Personal files
+
+Anything ending in `.local`, such as `AGENTS.local.md` or a `notes.local` folder, is ignored by Git. Keep personal
+notes and machine-specific settings there.
+
+## License
+
+Nuvo is under the [MPL-2.0](LICENSE), and contributions are accepted under it. The site templates in `templates/`
+are under the Unlicense instead; a change to one is released into the public domain with it.

@@ -238,7 +238,8 @@ change of their own.
 
 ## Keeping Docs Current
 
-Describe only what works today. Update this file when the layout or the rules change.
+Describe only what works today. Update this file when the layout or the rules change, and the pages in
+[docs](docs/README.md) and [CONTRIBUTING](CONTRIBUTING.md) when what they describe changes.
 
 State breaking changes, dependency changes, and anything you couldn't verify in the commit message. If you notice a
 risk outside your task, report it rather than fixing it quietly.
