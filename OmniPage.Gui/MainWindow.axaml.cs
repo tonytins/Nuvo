@@ -111,11 +111,16 @@ public sealed partial class MainWindow : Window
         Design.ElementClicked += ChooseFromDesign;
         Design.RenderFailed += problem => ShowStatus(Words.Get(TextKeys.StatusDesignFailed, problem), isProblem: true);
         Inspector.SetAttribute = (attribute, value) =>
-            EditInspected(attribute.Name, (text, element) => AttributeEdits.SetValue(text, element, attribute, value));
+            EditChosen((text, element) => AttributeEdits.SetValue(text, element, attribute, value));
         Inspector.AddAttribute = (name, value) =>
-            EditInspected(name, (text, element) => AttributeEdits.Add(text, element, name, value));
+            EditChosen((text, element) => AttributeEdits.Add(text, element, name, value));
         Inspector.RemoveAttribute = attribute =>
-            EditInspected(attribute.Name, (text, element) => AttributeEdits.Remove(text, element, attribute));
+            EditChosen((text, element) => AttributeEdits.Remove(text, element, attribute));
+        Properties.Rename = name => EditChosen((text, element) => TagEdits.Rename(text, element, name));
+        Properties.SetLink = value => EditChosen((text, element) =>
+            element.Attributes.FirstOrDefault(attribute => string.Equals(attribute.Name, "href", StringComparison.OrdinalIgnoreCase)) is { } href
+                ? AttributeEdits.SetValue(text, element, href, value)
+                : AttributeEdits.Add(text, element, "href", value));
         Editor.TextArea.Caret.PositionChanged += (_, _) => OutlineCaret();
         WarningList.SelectionChanged += (_, _) => GoToWarning();
 
@@ -282,6 +287,18 @@ public sealed partial class MainWindow : Window
         {
             AttributeEditProblem.InvalidName => Words.Get(TextKeys.AttributeInvalidName, refusal.Attribute),
             AttributeEditProblem.AlreadyThere => Words.Get(TextKeys.AttributeAlreadyThere, refusal.Element, refusal.Attribute),
+            _ => Words.Get(TextKeys.AttributeTagNotFound, refusal.Element),
+        };
+    }
+
+    /// <summary>What to tell someone about a tag edit that was refused.</summary>
+    public static string Describe(TagEditException refusal)
+    {
+        ArgumentNullException.ThrowIfNull(refusal);
+        return refusal.Problem switch
+        {
+            TagEditProblem.InvalidName => Words.Get(TextKeys.TagInvalidName, refusal.Name),
+            TagEditProblem.NoEndTag => Words.Get(TextKeys.TagNoEndTag, refusal.Element),
             _ => Words.Get(TextKeys.AttributeTagNotFound, refusal.Element),
         };
     }
@@ -580,7 +597,9 @@ public sealed partial class MainWindow : Window
     private void ShowChosen()
     {
         int? chosen = Outline.SelectedIndex is >= 0 and var index && index < structure.Elements.Count ? index : null;
-        Inspector.Show(chosen is { } element ? structure.Elements[element] : null);
+        var shown = chosen is { } element ? structure.Elements[element] : null;
+        Inspector.Show(shown);
+        Properties.Show(shown);
         Design.Choose(Design.Copy?.Structure == structure ? chosen : null, bringIntoView: !choosingInDesign);
     }
 
@@ -618,7 +637,9 @@ public sealed partial class MainWindow : Window
 
     // Makes an inspector edit to the element it shows, as one change to the text that one Undo takes back, then reads
     // the page again at once. Refused, it's reported and the page is left as it was.
-    private bool EditInspected(string attribute, Func<string, PageElement, TextEdit> makeEdit)
+    // A designer edit to the chosen element, from the inspector or Properties. After a rename, the element is chosen
+    // again by the selection the outline made, which the edit falls inside, rather than by its old name.
+    private bool EditChosen(Func<string, PageElement, TextEdit> makeEdit)
     {
         if (Inspector.Element is not { } element)
             return false;
@@ -637,6 +658,11 @@ public sealed partial class MainWindow : Window
             edit = makeEdit(Editor.Text, element);
         }
         catch (AttributeEditException refusal)
+        {
+            ShowStatus(Describe(refusal), isProblem: true);
+            return false;
+        }
+        catch (TagEditException refusal)
         {
             ShowStatus(Describe(refusal), isProblem: true);
             return false;

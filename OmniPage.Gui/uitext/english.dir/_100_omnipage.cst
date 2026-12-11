@@ -82,6 +82,13 @@ inspector value tip ^Press Enter to set it, or Escape to put it back.^
 // The bottom panel, under the page in Design and Split views
 pane properties ^Properties^
 properties hint ^Choose an element to see its properties.^
+properties nothing here ^Nothing here for <%s> yet. The inspector shows its attributes.^
+properties format ^Format^
+properties link ^Link^
+properties link tip ^Press Enter to set it, or Escape to put it back.^
+format paragraph ^Paragraph^
+format heading ^Heading %s^
+format preformatted ^Preformatted^
 
 // What looks wrong in a page's markup. The first %s is the line, the second the markup.
 warning no start tag ^Line %s: %s has no start tag.^
@@ -104,6 +111,8 @@ attribute invalid name ^“%s” can't be an attribute's name. Names can't be em
 attribute already there ^<%s> already has %s.^
 attribute tag not found ^<%s> wasn't changed, since its start tag isn't finished.^
 attribute behind ^The outline is still catching up with the page. Try again in a moment.^
+tag invalid name ^“%s” can't be a tag's name.^
+tag no end tag ^<%s> wasn't changed, since its end tag is left out.^
 status design failed ^Couldn't draw all of the page: %s^
 status unexpected ^Something went wrong: %s^
 

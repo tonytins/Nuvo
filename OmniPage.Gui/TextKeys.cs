@@ -86,6 +86,13 @@ public static class TextKeys
     // The bottom panel, under the page in Design and Split views
     public const string PaneProperties = "pane properties";
     public const string PropertiesHint = "properties hint";
+    public const string PropertiesNothingHere = "properties nothing here";
+    public const string PropertiesFormat = "properties format";
+    public const string PropertiesLink = "properties link";
+    public const string PropertiesLinkTip = "properties link tip";
+    public const string FormatParagraph = "format paragraph";
+    public const string FormatHeading = "format heading";
+    public const string FormatPreformatted = "format preformatted";
 
     // What looks wrong in a page's markup
     public const string WarningNoStartTag = "warning no start tag";
@@ -108,6 +115,8 @@ public static class TextKeys
     public const string AttributeAlreadyThere = "attribute already there";
     public const string AttributeTagNotFound = "attribute tag not found";
     public const string AttributeBehind = "attribute behind";
+    public const string TagInvalidName = "tag invalid name";
+    public const string TagNoEndTag = "tag no end tag";
     public const string StatusDesignFailed = "status design failed";
     public const string StatusUnexpected = "status unexpected";
 

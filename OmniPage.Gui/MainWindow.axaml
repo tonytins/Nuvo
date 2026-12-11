@@ -7,6 +7,7 @@
         xmlns:design="using:OmniPage.Gui.Design"
         xmlns:ic="using:FluentIcons.Avalonia"
         xmlns:panels="using:OmniPage.Gui.Panels"
+        xmlns:properties="using:OmniPage.Gui.Properties"
         x:Class="OmniPage.Gui.MainWindow"
         Title="{local:Words 'app name'}"
         Width="1100" Height="720"
@@ -105,8 +106,7 @@
         <Border x:Name="BottomSide" Grid.Row="2" Classes="sidebar">
           <panels:PanelStack>
             <panels:PanelGroup x:Name="PropertiesGroup" Title="{local:Words 'pane properties'}">
-              <TextBlock x:Name="PropertiesHint" Classes="secondary" Margin="10,6" FontSize="12" TextWrapping="Wrap"
-                         Text="{local:Words 'properties hint'}"/>
+              <properties:PropertiesPane x:Name="Properties"/>
             </panels:PanelGroup>
           </panels:PanelStack>
         </Border>

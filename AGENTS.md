@@ -7,8 +7,9 @@ Roundhouse, VentureOS's IDE, unified blue toolbar included. It edits `.html` fil
 [Depot](https://github.com/tonytins/Depot) edit `.uix` files: by changing the document's text in place.
 
 It's early: pages open, are drawn in the Design view, where clicking an element chooses it, are edited as HTML
-in the Code view, with an outline and warnings beside them and an inspector for the chosen element's attributes,
-and save. The design view draws but doesn't edit yet: changes go through the code or the inspector.
+in the Code view, with an outline and warnings beside them, an inspector for the chosen element's attributes,
+and a Properties panel under the page for its format or link, and save. The design view draws but doesn't edit
+yet: changes go through the code, the inspector, or Properties.
 The layout below is what exists today; update it as the project grows.
 
 - `OmniPage.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
@@ -21,22 +22,24 @@ The layout below is what exists today; update it as the project grows.
   the chosen element, and `DesignHitTest`, which finds the element under a click from element rectangles, since
   HtmlRenderer's own hit test doesn't. `Panels/` holds `PanelStack` and `PanelGroup`, groups stacked one above
   another that each minimize to their title row, after Dreamweaver's panel groups; each side is one, with Outline
-  and Warnings at the left, Inspector at the right, and Properties at the bottom. `Inspector/` holds
-  `InspectorPane`, which shows the chosen element's attributes and asks the window to set, add, or remove them.
-  `Menus/` holds the menus, shown in the desktop's global menu bar or behind ☰. `WindowTitleBar`, `TitleBarPanel`,
-  `TitleBars`, and `TitleBarStyles.axaml` make Roundhouse's blue title bar, which is the toolbar, and `MacTitleBar`
-  centres macOS's window buttons in it. `StartupArguments` reads the command line (`OmniPage [page.html]`).
-  `App.axaml` holds the color roles; `uitext/english.dir/_100_omnipage.cst` holds the words, which `Words` reads by
-  the keys in `TextKeys`.
+  and Warnings at the left, Inspector at the right, and Properties at the bottom. `Properties/` holds
+  `PropertiesPane`, the chosen element's Format (paragraph, heading, or preformatted) or Link, after Dreamweaver's
+  Properties. `Inspector/` holds `InspectorPane`, which shows the chosen element's attributes and asks the window to
+  set, add, or remove them. `Menus/` holds the menus, shown in the desktop's global menu bar or behind ☰.
+  `WindowTitleBar`, `TitleBarPanel`, `TitleBars`, and `TitleBarStyles.axaml` make Roundhouse's blue title bar, which
+  is the toolbar, and `MacTitleBar` centres macOS's window buttons in it. `StartupArguments` reads the command line
+  (`OmniPage [page.html]`). `App.axaml` holds the color roles; `uitext/english.dir/_100_omnipage.cst` holds the
+  words, which `Words` reads by the keys in `TextKeys`.
 - `OmniPage.Core` is the logic that doesn't need a window, and never references Avalonia. `Pages/` opens and saves
-  pages: `PageDocument` reads a file, refusing what's missing, too large, or not text, and saves through a
-  temporary file; `PageEncoding` finds the encoding a file is in and writes it back the same way. `Structure/`
-  reads a page's elements, where each starts and ends, their attributes, and warnings: `PageStructure` uses
-  Html Agility Pack (HAP) for where things are, and works out what HAP gets wrong, such as where an element whose
-  end tag is left out ends. `Editing/` turns a designer edit into one `TextEdit`: `AttributeEdits` sets, adds,
-  and removes attributes at `PageStructure`'s places, changing only the characters it has to. `Design/` prepares
-  a page for drawing: `DesignCopy` is the render-only copy (an `id` on every element, the end tags HAP works out,
-  frames' sources renamed), and `PageResources` finds the stylesheets and images beside a page.
+  pages: `PageDocument` reads a file, refusing what's missing, too large, or not text, and saves through a temporary
+  file; `PageEncoding` finds the encoding a file is in and writes it back the same way. `Structure/` reads a page's
+  elements, where each starts and ends, their attributes, and warnings: `PageStructure` uses Html Agility Pack (HAP)
+  for where things are, and works out what HAP gets wrong, such as where an element whose end tag is left out ends.
+  `Editing/` turns a designer edit into one `TextEdit`: `AttributeEdits` sets, adds, and removes attributes at
+  `PageStructure`'s places, and `TagEdits` renames an element in its start and end tags, each changing only the
+  characters it has to. `Design/` prepares a page for drawing: `DesignCopy` is the render-only copy (an `id` on
+  every element, the end tags HAP works out, frames' sources renamed), and `PageResources` finds the stylesheets and
+  images beside a page.
 - `tests/OmniPage.Core.Tests` covers `OmniPage.Core`, and `tests/OmniPage.Gui.Tests` covers the app, driving its
   window off-screen with `Avalonia.Headless`. Each new test project goes under `tests/`, named after the project
   it covers.
