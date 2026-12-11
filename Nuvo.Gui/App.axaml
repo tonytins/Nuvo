@@ -55,6 +55,14 @@
           <SolidColorBrush x:Key="groupTitleHover" Color="#E4E4E7"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
+      <!--
+        The design view's caret and selection, drawn over the page in either look. A page can be any color, so the caret
+        is black inside white edges, and reads on any of them; the selection is chosenOutline's blue, see-through so
+        the text shows under it.
+      -->
+      <SolidColorBrush x:Key="designCaret" Color="#000000"/>
+      <SolidColorBrush x:Key="designCaretEdge" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="designSelection" Color="#593584E4"/>
     </ResourceDictionary>
   </Application.Resources>
 
@@ -126,6 +134,21 @@
     </Style>
     <Style Selector="Button.edgeTab:pointerover /template/ ContentPresenter">
       <Setter Property="Foreground" Value="{DynamicResource text}"/>
+    </Style>
+
+    <!-- The tag selector's tags: secondary text, and the chosen one in full text and heavier. -->
+    <Style Selector="Button.tag">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="4,1"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+    </Style>
+    <Style Selector="Button.tag.chosen">
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
     <!-- Text in the roles. A TextBlock takes one color class. -->

@@ -54,6 +54,29 @@ public sealed class PageStructure
         };
     }
 
+    /// <summary>
+    /// The element at <paramref name="index"/> and the elements it's inside, outermost first, as the tag selector
+    /// shows them; none for an index the structure doesn't have.
+    /// </summary>
+    public IReadOnlyList<int> AncestorsOf(int index)
+    {
+        if (index < 0 || index >= Elements.Count)
+            return [];
+        List<int> chain = [index];
+        // Elements are in the order they start, so an element's parent is the nearest one before it that's shallower.
+        var depth = Elements[index].Depth;
+        for (var before = index - 1; before >= 0 && depth > 0; before--)
+        {
+            if (Elements[before].Depth >= depth)
+                continue;
+            chain.Add(before);
+            depth = Elements[before].Depth;
+        }
+
+        chain.Reverse();
+        return chain;
+    }
+
     // Each element's children, at its index plus one; the elements inside none come first. Worked out the first time
     // they're asked for, from the depths, with a stack of the elements still open.
     private List<int>[] ListChildren()

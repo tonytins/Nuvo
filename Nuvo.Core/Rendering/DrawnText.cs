@@ -48,6 +48,24 @@ public sealed class DrawnText
         return sources is null ? start + index : sources[index];
     }
 
+    /// <summary>
+    /// The first index in <see cref="Text"/> that comes from <paramref name="place"/> in the page or after it, so a
+    /// place inside a character reference leads to the character after it; <see cref="Text"/>'s length past the run's
+    /// end, and 0 before its start.
+    /// </summary>
+    public int IndexOf(int place)
+    {
+        if (sources is null)
+            return Math.Clamp(place - start, 0, Text.Length);
+        var index = Array.BinarySearch(sources, place);
+        if (index < 0)
+            return Math.Min(~index, Text.Length);
+        // Both halves of a surrogate pair, and each character a reference writes, share a place; take the first.
+        while (index > 0 && sources[index - 1] == place)
+            index--;
+        return index;
+    }
+
     /// <summary>Reads <paramref name="run"/> of <paramref name="page"/>, working out its character references unless it's <paramref name="raw"/>.</summary>
     /// <param name="raw">Whether the run is taken as written, as the text of a <c>script</c> or <c>style</c> is.</param>
     public static DrawnText Read(string page, PageText run, bool raw = false)

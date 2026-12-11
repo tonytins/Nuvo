@@ -10,21 +10,23 @@ Its design view is [WYSIWYM](https://en.wikipedia.org/wiki/WYSIWYM), what you se
 and edits what a page's parts are, drawn close to how a browser shows them, rather than promising a browser's
 exact picture.
 
-It's early: pages open, are drawn in the Design view, where clicking an element chooses it, are edited as HTML
-in the Code view, with an outline and warnings beside them, an inspector for the chosen element's attributes,
-and a Properties panel under the page for its format or link, and save. The design view draws but doesn't edit
-yet: changes go through the code, the inspector, or Properties.
+It's early: pages open, are drawn in the Design view, where a click places the caret in text, a drag or the
+arrow keys select, and a click on an image or between blocks chooses an element; are edited as HTML in the Code
+view, with an outline and warnings beside them, an inspector for the chosen element's attributes, a Properties
+panel under the page for its format or link, and a tag selector in the status bar; and save. The design view
+doesn't take typing yet: changes go through the code, the inspector, or Properties.
 The layout below is what exists today; update it as the project grows.
 
 - `Nuvo.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
   title bar, the Code view (an AvaloniaEdit editor with TextMate's HTML highlighting) and the Design view, which
   `PageView` switches between, the outline and warnings at the left, the inspector at the right, the Properties
   panel under the page in Design and Split views (the View menu, or the tab on its edge, hides any of the three),
-  and the status bar; it opens and saves pages through `Nuvo.Core`, and `UnsavedDialog` asks about unsaved
-  changes. `Structure/` holds `StructureQueue`, which reads a page's structure off the window's thread, and the
+  and the status bar, with the tag selector after Dreamweaver's; it opens and saves pages through `Nuvo.Core`, and
+  `UnsavedDialog` asks about unsaved changes. The design view's caret and selection are the editor's own, so there's
+  one of each, whichever view moves them. `Structure/` holds `StructureQueue`, which reads a page's structure off the window's thread, and the
   outline's and warnings' rows. `Design/` holds `DesignView`, which shows the page as pgmk draws it,
-  asking for the part that shows as it's scrolled, chooses the element under a click from the renderer's map, and
-  outlines the chosen element, and `DesignRenderer`, the one pgmk the app draws with. `Panels/` holds `PanelStack` and `PanelGroup`, groups stacked one above
+  asking for the part that shows as it's scrolled, places the caret, draws the selection, and chooses the element
+  under a click from the renderer's map, and outlines the chosen element, and `DesignRenderer`, the one pgmk the app draws with. `Panels/` holds `PanelStack` and `PanelGroup`, groups stacked one above
   another that each minimize to their title row, after Dreamweaver's panel groups; each side is one, with Outline
   and Warnings at the left, Inspector at the right, and Properties at the bottom. `Properties/` holds
   `PropertiesPane`, the chosen element's Format (paragraph, heading, or preformatted) or Link, after Dreamweaver's
@@ -45,7 +47,8 @@ The layout below is what exists today; update it as the project grows.
   `Rendering/` talks to `pgmk`, which draws the design view: `PageTree` is the page as one flat list of
   elements and runs of text that the renderer reads, `DrawnText` works out a run's character references and leads
   each drawn character back to its place in the text, `DesignPage` makes a page ready to draw with the stylesheets
-  and images beside it, `DrawnPage` finds elements in the map the renderer answers with, and `Renderer`,
+  and images beside it, `DrawnPage` finds elements, places for the caret, and the
+  caret's steps in the map the renderer answers with, and `Renderer`,
   `RenderSession`, `PreviewQueue`, and `RendererLocation` start, ask, and find the renderer, after Depot's.
 - `PageMake` is a Swift package, begun from Depot's `depot-render`: `pgmk`, a program that lays out and draws a page
   with raylib-swift and answers where every element and character went, so the design view can place a caret. It

@@ -5,22 +5,33 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Nuvo.Core.Rendering;
 using Nuvo.Core.Structure;
 
 namespace Nuvo.Gui.Design;
 
 /// <summary>
-/// The page as pgmk draws it: clicking an element chooses it, and the chosen element is outlined. The
-/// renderer draws only the part of the page that shows, so scrolling asks it for another part.
+/// The page as pgmk draws it, with the caret and the selection on it: clicking text places the caret, dragging or
+/// Shift-clicking selects, the arrow keys, Home, and End move it, and clicking where there's no text, or on an image,
+/// chooses the element there. The chosen element is outlined. The renderer draws only the part of the page that
+/// shows, so scrolling asks it for another part.
 /// </summary>
 /// <remarks>
 /// A page is made ready off the window's thread and drawn in another process, so a page too long or too odd for the
 /// renderer costs a picture, never the window. While one picture is drawn, only the newest request waits. Answers
 /// carry the map of where everything went, which is what clicks and the outline go by.
+/// The caret and the selection are places in the page's text, the editor's own: the view says where they go, and the
+/// window moves the editor's, which come back here to be drawn.
 /// </remarks>
 public sealed class DesignView : Grid
 {
+    // Elements drawn as a whole, with no text of theirs to place a caret in, which a click chooses.
+    private static readonly HashSet<string> Replaced = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "img", "iframe", "video", "audio", "object", "embed", "canvas", "input", "select", "textarea",
+    };
+
     // Where the picture goes, as wide and tall as the requests ask for.
     private readonly Canvas page = new()
     {
@@ -31,6 +42,11 @@ public sealed class DesignView : Grid
 
     private readonly Image picture = new() { Stretch = Stretch.None, IsHitTestVisible = false };
     private readonly Border chosenBox = new() { BorderThickness = new Thickness(2), IsVisible = false, IsHitTestVisible = false };
+    // The selection, a rectangle on each line, under the caret.
+    private readonly Canvas selection = new() { IsHitTestVisible = false };
+    // Black inside white edges, so it reads on any page.
+    private readonly Border caretBox = new() { Width = 3, BorderThickness = new Thickness(1, 0), IsVisible = false, IsHitTestVisible = false };
+    private readonly DispatcherTimer blink = new() { Interval = TimeSpan.FromMilliseconds(530) };
     private readonly ScrollBar scroll = new() { Orientation = Orientation.Vertical, SmallChange = 40, IsEnabled = false };
     private readonly TextBlock message = new()
     {
@@ -57,13 +73,30 @@ public sealed class DesignView : Grid
     // The structure the chosen element's index belongs to, and whether it's to be scrolled to once it's drawn.
     private PageStructure? chosenIn;
     private bool bringChosenIntoView;
+    // The selection's fixed end and the caret, places in the text of caretIn, the structure they were given with;
+    // they're drawn only on a drawing of that structure.
+    private int anchor;
+    private int caret;
+    private PageStructure? caretIn;
+    // Whether the caret is to be scrolled to once it's drawn, as after a key moves it.
+    private bool revealCaret;
+    // Where Up and Down aim, so the caret keeps its column through short lines; null until one is pressed.
+    private float? goalX;
+    // A line Up or Down went to off the picture: the caret goes there once it's drawn, keeping or moving the anchor.
+    private (float X, float Y, bool Extend)? pendingLine;
+    private bool dragging;
 
     public DesignView()
     {
         ColumnDefinitions = new ColumnDefinitions("*,Auto");
+        Focusable = true;
         chosenBox.Bind(Border.BorderBrushProperty, chosenBox.GetResourceObservable("chosenOutline"));
+        caretBox.Bind(Border.BackgroundProperty, caretBox.GetResourceObservable("designCaret"));
+        caretBox.Bind(Border.BorderBrushProperty, caretBox.GetResourceObservable("designCaretEdge"));
         page.Children.Add(picture);
+        page.Children.Add(selection);
         page.Children.Add(chosenBox);
+        page.Children.Add(caretBox);
         Children.Add(page);
         SetColumn(scroll, 1);
         Children.Add(scroll);
@@ -77,16 +110,32 @@ public sealed class DesignView : Grid
             Ask();
         };
         page.PointerPressed += OnPointerPressed;
+        page.PointerMoved += OnPointerMoved;
+        page.PointerReleased += (_, _) => dragging = false;
+        page.PointerCaptureLost += (_, _) => dragging = false;
+        blink.Tick += (_, _) => caretBox.Opacity = caretBox.Opacity > 0 ? 0 : 1;
+        GotFocus += (_, _) => PlaceCaret();
+        LostFocus += (_, _) => PlaceCaret();
         page.PointerWheelChanged += (_, e) =>
         {
             scroll.Value = Math.Clamp(scroll.Value - e.Delta.Y * 3 * scroll.SmallChange, scroll.Minimum, scroll.Maximum);
             e.Handled = true;
         };
-        DetachedFromVisualTree += (_, _) => RemovePictureFolder();
+        DetachedFromVisualTree += (_, _) =>
+        {
+            blink.Stop();
+            RemovePictureFolder();
+        };
     }
 
     /// <summary>An element was clicked; its index in <see cref="Drawn"/>'s structure.</summary>
     public event Action<int>? ElementClicked;
+
+    /// <summary>
+    /// The caret was placed, or the selection made, by a click, a drag, or a key: the selection's fixed end and the
+    /// caret, as places in the text of <see cref="Drawn"/>'s structure, the same when nothing is selected.
+    /// </summary>
+    public event Action<int, int>? CaretPlaced;
 
     /// <summary>The page couldn't be drawn, or pgmk stopped; the words say which, for the status bar.</summary>
     public event Action<string>? RenderFailed;
@@ -108,6 +157,27 @@ public sealed class DesignView : Grid
     internal ScrollBar ScrollBar => scroll;
 
     internal Image Picture => picture;
+
+    internal Border CaretBox => caretBox;
+
+    /// <summary>The selection's rectangles, as they're drawn.</summary>
+    internal IEnumerable<Rect> SelectionRectangles => selection.Children.Select(area => new Rect(Canvas.GetLeft(area), Canvas.GetTop(area), area.Width, area.Height));
+
+    /// <summary>
+    /// Shows the caret at <paramref name="caretPlace"/> and the selection from <paramref name="anchorPlace"/> to it,
+    /// places in the text of <paramref name="structure"/>, once a drawing of it shows; <see langword="null"/> for a
+    /// structure that isn't current, which shows neither.
+    /// </summary>
+    public void ShowCaret(int anchorPlace, int caretPlace, PageStructure? structure)
+    {
+        if (anchorPlace != anchor || caretPlace != caret)
+            caretBox.Opacity = 1;
+        anchor = anchorPlace;
+        caret = caretPlace;
+        caretIn = structure;
+        PlaceCaret();
+        RevealCaret();
+    }
 
     /// <summary>
     /// Draws with <paramref name="render"/>, such as <see cref="DesignRenderer.Render"/>, or, without one, says the
@@ -249,6 +319,8 @@ public sealed class DesignView : Grid
         scroll.IsEnabled = scroll.Maximum > 0;
         BringChosenIntoView();
         Place();
+        RevealCaret();
+        GoToPendingLine();
     }
 
     private void OnFailed(RenderRequest request, Exception exception)
@@ -282,8 +354,163 @@ public sealed class DesignView : Grid
     {
         if (!e.GetCurrentPoint(page).Properties.IsLeftButtonPressed)
             return;
-        if (ElementAt(e.GetPosition(this)) is { } index)
-            ElementClicked?.Invoke(index);
+        Focus();
+        goalX = null;
+        pendingLine = null;
+        if (Drawn is not { } drawn)
+            return;
+        var point = e.GetPosition(page);
+        var (x, y) = ((float)point.X, (float)(point.Y + scroll.Value));
+        var element = drawn.ElementAt(x, y);
+        var onReplaced = element is { } index && index < drawn.Tree.Structure.Elements.Count && Replaced.Contains(drawn.Tree.Structure.Elements[index].Name);
+        if (!onReplaced && drawn.PlaceAt(x, y) is { } place)
+        {
+            var extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift) && caretIn == drawn.Tree.Structure;
+            CaretPlaced?.Invoke(extend ? anchor : place, place);
+            dragging = true;
+            e.Pointer.Capture(page);
+            return;
+        }
+
+        if (element is { } chosen)
+            ElementClicked?.Invoke(chosen);
+    }
+
+    // Dragging from where the caret was placed selects to the line under the pointer.
+    private void OnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!dragging || Drawn is not { } drawn || caretIn != drawn.Tree.Structure)
+            return;
+        var point = e.GetPosition(page);
+        if (drawn.PlaceAt((float)point.X, (float)(point.Y + scroll.Value)) is { } place && place != caret)
+            CaretPlaced?.Invoke(anchor, place);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || Drawn is not { } drawn || caretIn != drawn.Tree.Structure)
+            return;
+        var extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        var (start, end) = (Math.Min(anchor, caret), Math.Max(anchor, caret));
+        int? to;
+        switch (e.Key)
+        {
+            // With text selected, Left and Right go to its edge, as in a text editor.
+            case Key.Left:
+                to = !extend && start != end ? start : drawn.Step(caret, forward: false);
+                break;
+            case Key.Right:
+                to = !extend && start != end ? end : drawn.Step(caret, forward: true);
+                break;
+            case Key.Home:
+                to = drawn.LineEdge(caret, end: false);
+                break;
+            case Key.End:
+                to = drawn.LineEdge(caret, end: true);
+                break;
+            case Key.Up or Key.Down:
+                e.Handled = true;
+                GoToLine(drawn, down: e.Key == Key.Down, extend);
+                return;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+        goalX = null;
+        pendingLine = null;
+        if (to is not { } place)
+            return;
+        revealCaret = true;
+        CaretPlaced?.Invoke(extend ? anchor : place, place);
+    }
+
+    // Up and Down go to the line beside the caret's, at the column they started from. A line off the picture is
+    // scrolled to, and the caret goes there once it's drawn.
+    private void GoToLine(DrawnPage drawn, bool down, bool extend)
+    {
+        if (drawn.CaretAt(caret) is not { } at || drawn.LineBeside(caret, down) is not { } y)
+            return;
+        var x = goalX ??= at.X;
+        if (y >= pictureTop && y < pictureTop + page.Bounds.Height && drawn.PlaceAt(x, y) is { } place)
+        {
+            pendingLine = null;
+            revealCaret = true;
+            CaretPlaced?.Invoke(extend ? anchor : place, place);
+            return;
+        }
+
+        var top = Math.Clamp(down ? y - page.Bounds.Height + 24 : y - 24, scroll.Minimum, scroll.Maximum);
+        // Already as far as it goes, no new picture is coming to go to the line in.
+        if (top == scroll.Value)
+            return;
+        pendingLine = (x, y, extend);
+        scroll.Value = top;
+    }
+
+    private void GoToPendingLine()
+    {
+        if (pendingLine is not { } line || Drawn is not { } drawn || caretIn != drawn.Tree.Structure)
+            return;
+        pendingLine = null;
+        if (drawn.PlaceAt(line.X, line.Y) is { } place)
+            CaretPlaced?.Invoke(line.Extend ? anchor : place, place);
+    }
+
+    // Scrolls to the caret after a key moved it, if it's out of sight; a caret off the picture is drawn once the
+    // picture comes.
+    private void RevealCaret()
+    {
+        if (!revealCaret || Drawn is not { } drawn || caretIn != drawn.Tree.Structure)
+            return;
+        revealCaret = false;
+        if (drawn.CaretAt(caret) is not { } at)
+            return;
+        var height = page.Bounds.Height;
+        if (at.Y < scroll.Value)
+            scroll.Value = Math.Clamp(at.Y - 8, scroll.Minimum, scroll.Maximum);
+        else if (at.Y + at.Height > scroll.Value + height)
+            scroll.Value = Math.Clamp(at.Y + at.Height - height + 8, scroll.Minimum, scroll.Maximum);
+    }
+
+    // The caret, blinking while the view has the keyboard, and the selection, on a drawing of the structure they're
+    // places in.
+    private void PlaceCaret()
+    {
+        selection.Children.Clear();
+        if (Drawn is not { } drawn || caretIn != drawn.Tree.Structure)
+        {
+            caretBox.IsVisible = false;
+            blink.Stop();
+            return;
+        }
+
+        foreach (var area in drawn.AreasBetween(Math.Min(anchor, caret), Math.Max(anchor, caret)))
+        {
+            Border shown = new() { Width = area.Width, Height = area.Height };
+            shown.Bind(Border.BackgroundProperty, shown.GetResourceObservable("designSelection"));
+            Canvas.SetLeft(shown, area.X);
+            Canvas.SetTop(shown, area.Y - scroll.Value);
+            selection.Children.Add(shown);
+        }
+
+        if (!IsFocused || drawn.CaretAt(caret) is not { Exact: true } at)
+        {
+            caretBox.IsVisible = false;
+            blink.Stop();
+            return;
+        }
+
+        Canvas.SetLeft(caretBox, at.X - caretBox.Width / 2);
+        Canvas.SetTop(caretBox, at.Y - scroll.Value);
+        caretBox.Height = at.Height;
+        caretBox.IsVisible = true;
+        if (!blink.IsEnabled)
+        {
+            caretBox.Opacity = 1;
+            blink.Start();
+        }
     }
 
     // Scrolls to the chosen element, once it's drawn, if it's out of sight, so the page doesn't jump about as the
@@ -304,6 +531,7 @@ public sealed class DesignView : Grid
     private void Place()
     {
         Canvas.SetTop(picture, pictureTop - scroll.Value);
+        PlaceCaret();
         if (Chosen is not { } index || Drawn is not { } drawn || drawn.Tree.Structure != chosenIn || drawn.AreaOf(index) is not { } area)
         {
             chosenBox.IsVisible = false;

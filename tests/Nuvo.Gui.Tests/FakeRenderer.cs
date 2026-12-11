@@ -7,7 +7,9 @@ namespace Nuvo.Gui.Tests;
 /// <summary>
 /// A stand-in for pgmk that needs no display, after Depot's: every element that isn't in the head is a box
 /// of its own, one under the other, 20 pixels tall or as tall as a <c>height</c> in pixels in its <c>style</c> says,
-/// and the picture is one white pixel. Answers come at once, so a test's change is drawn before its next line.
+/// and every run of text that isn't only whitespace is a line of its own, 20 pixels tall, from 8 pixels in, each
+/// character 8 pixels wide. The picture is one white pixel. Answers come at once, so a test's change is drawn before
+/// its next line.
 /// </summary>
 public sealed partial class FakeRenderer
 {
@@ -16,6 +18,12 @@ public sealed partial class FakeRenderer
     // A PNG of one white pixel.
     private static readonly byte[] Pixel = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==");
+
+    /// <summary>How wide each character is drawn.</summary>
+    public const float CharacterWidth = 8;
+
+    /// <summary>How tall each line of text is, and each box without a height of its own.</summary>
+    public const float LineHeight = 20;
 
     /// <summary>What every window a test makes draws with, unless it's given another.</summary>
     public static FakeRenderer Shared { get; } = new();
@@ -46,6 +54,7 @@ public sealed partial class FakeRenderer
 
         var hidden = new bool[request.Nodes.Count];
         List<MapBox> boxes = [];
+        List<MapPiece> pieces = [];
         float y = 0;
         for (var index = 0; index < request.Nodes.Count; index++)
         {
@@ -56,15 +65,25 @@ public sealed partial class FakeRenderer
                 continue;
             }
 
-            if (node.Name is null)
+            if (node.Text is { } text)
+            {
+                if (string.IsNullOrWhiteSpace(text))
+                    continue;
+                // As pgmk's map does, only a line in the picture says how far each character moves the pen.
+                var shows = y + LineHeight > request.Top && y < request.Top + request.Height;
+                pieces.Add(new MapPiece(index, 0, text.Length, 8, y, text.Length * CharacterWidth, LineHeight,
+                    shows ? [.. Enumerable.Repeat(CharacterWidth, text.Length)] : []));
+                y += LineHeight;
                 continue;
-            var height = HeightOf(node) ?? 20;
+            }
+
+            var height = HeightOf(node) ?? LineHeight;
             boxes.Add(new MapBox(index, 8, y, request.Width - 16, height));
             y += height;
         }
 
         File.WriteAllBytes(request.Output, Pixel);
-        return Task.FromResult(new RenderReply(new PageMap(request.Width, y, boxes, []), null));
+        return Task.FromResult(new RenderReply(new PageMap(request.Width, y, boxes, pieces), null));
     }
 
     private static float? HeightOf(PageNode node) =>

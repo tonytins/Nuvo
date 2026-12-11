@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using AvaloniaEdit.Editing;
 using AvaloniaEdit.TextMate;
 using FluentIcons.Common;
 using Nuvo.Core.Editing;
@@ -59,6 +60,11 @@ public sealed partial class MainWindow : Window
     private (int Index, string Name, int Edit)? inspectedEdit;
     // Set while a click in the design view chooses an element, which needn't be scrolled to: it's under the pointer.
     private bool choosingInDesign;
+    // The tag selector's elements, outermost first, in the structure they're from, so choosing one of them keeps the
+    // rest, as Dreamweaver's does.
+    private IReadOnlyList<int> tagPath = [];
+    private PageStructure? tagPathIn;
+    private bool choosingFromTagPath;
 
     public MainWindow() : this(PageStructure.Read) { }
 
@@ -91,6 +97,8 @@ public sealed partial class MainWindow : Window
         {
             edits++;
             ShowEdited();
+            // The design's places are the text's as it was read; the caret shows again once it's read again.
+            ShowDesignCaret();
             structureTimer.Stop();
             structureTimer.Start();
         };
@@ -117,7 +125,8 @@ public sealed partial class MainWindow : Window
                 ShowChosen();
         };
         Design.Attach(render);
-        Design.ElementClicked += ChooseFromDesign;
+        Design.ElementClicked += index => ChooseQuietly(index, Design.Drawn?.Tree.Structure);
+        Design.CaretPlaced += PlaceCaretFromDesign;
         Design.RenderFailed += problem => ShowStatus(problem, isProblem: true);
         Inspector.SetAttribute = (attribute, value) =>
             EditChosen((text, element) => AttributeEdits.SetValue(text, element, attribute, value));
@@ -130,7 +139,17 @@ public sealed partial class MainWindow : Window
             element.Attributes.FirstOrDefault(attribute => string.Equals(attribute.Name, "href", StringComparison.OrdinalIgnoreCase)) is { } href
                 ? AttributeEdits.SetValue(text, element, href, value)
                 : AttributeEdits.Add(text, element, "href", value));
-        Editor.TextArea.Caret.PositionChanged += (_, _) => OutlineCaret();
+        Editor.TextArea.Caret.PositionChanged += (_, _) =>
+        {
+            OutlineCaret();
+            ShowDesignCaret();
+        };
+        // A selection can change without the caret moving, as when the design view sets the caret before it.
+        Editor.TextArea.SelectionChanged += (_, _) =>
+        {
+            OutlineCaret();
+            ShowDesignCaret();
+        };
         WarningList.SelectionChanged += (_, _) => GoToWarning();
 
         AskWhatToOpen = AskWhatToOpenAsync;
@@ -597,6 +616,7 @@ public sealed partial class MainWindow : Window
         }
 
         inspectedEdit = null;
+        ShowDesignCaret();
         // Last, once the choice is settled, since drawing can finish at once and show the choice.
         DrawDesign();
     }
@@ -610,6 +630,57 @@ public sealed partial class MainWindow : Window
         Inspector.Show(shown);
         Properties.Show(shown);
         Design.Choose(chosen, structure, bringIntoView: !choosingInDesign);
+        ShowTagPath(chosen);
+    }
+
+    // The tag selector shows the chosen element and those it's inside. Choosing one of its tags keeps those inside
+    // it, so the way back in stays.
+    private void ShowTagPath(int? chosen)
+    {
+        if (chosen is not { } index)
+            tagPath = [];
+        else if (!choosingFromTagPath || tagPathIn != structure || !tagPath.Contains(index))
+            tagPath = structure.AncestorsOf(index);
+
+        tagPathIn = structure;
+        TagPath.Children.Clear();
+        foreach (var element in tagPath)
+        {
+            Button tag = new() { Content = TagLabel(structure.Elements[element]), Classes = { "tag" } };
+            tag.Classes.Set("chosen", element == chosen);
+            tag.Click += (_, _) =>
+            {
+                choosingFromTagPath = true;
+                try
+                {
+                    ChooseQuietly(element, tagPathIn);
+                }
+                finally
+                {
+                    choosingFromTagPath = false;
+                }
+            };
+            TagPath.Children.Add(tag);
+        }
+    }
+
+    /// <summary>
+    /// How the tag selector names an element, after Dreamweaver: its tag, with its id after <c>#</c> and its classes
+    /// after dots, as CSS selects them.
+    /// </summary>
+    internal static string TagLabel(PageElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        var label = new System.Text.StringBuilder("<").Append(element.Name);
+        if (element.Attribute("id") is { Length: > 0 } id && !id.Any(char.IsWhiteSpace))
+            label.Append('#').Append(id);
+        if (element.Attribute("class") is { } classes)
+        {
+            foreach (var name in classes.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                label.Append('.').Append(name);
+        }
+
+        return label.Append('>').ToString();
     }
 
     // Draws the page in the design view when it's shown and isn't drawing this structure already.
@@ -627,10 +698,11 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    private void ChooseFromDesign(int index)
+    // Chooses an element from the design view or the tag selector, where it's in sight, so the design doesn't scroll.
+    private void ChooseQuietly(int index, PageStructure? from)
     {
         // A click on an older drawing would choose by that drawing's places.
-        if (Design.Drawn?.Tree.Structure != structure || index >= structure.Elements.Count)
+        if (from != structure || !StructureIsCurrent || index >= structure.Elements.Count)
             return;
         choosingInDesign = true;
         try
@@ -642,6 +714,44 @@ public sealed partial class MainWindow : Window
         {
             choosingInDesign = false;
         }
+    }
+
+    // The design view placed the caret or made a selection: the editor's move with it, and the outline follows.
+    private void PlaceCaretFromDesign(int anchor, int caret)
+    {
+        // Places from an older drawing are that drawing's.
+        if (Design.Drawn?.Tree.Structure != structure || !StructureIsCurrent)
+            return;
+        var length = Editor.Document.TextLength;
+        anchor = Math.Clamp(anchor, 0, length);
+        caret = Math.Clamp(caret, 0, length);
+        var area = Editor.TextArea;
+        choosingInDesign = true;
+        try
+        {
+            area.Caret.Offset = caret;
+            if (anchor == caret)
+                area.ClearSelection();
+            else
+                area.Selection = Selection.Create(area, anchor, caret);
+            if (CodePane.IsVisible)
+                area.Caret.BringCaretToView();
+        }
+        finally
+        {
+            choosingInDesign = false;
+        }
+    }
+
+    // The design view shows the editor's caret and selection while the structure it draws is the text's.
+    private void ShowDesignCaret()
+    {
+        var area = Editor.TextArea;
+        var caret = area.Caret.Offset;
+        var anchor = caret;
+        if (!area.Selection.IsEmpty && area.Selection.SurroundingSegment is { } selected)
+            anchor = caret == selected.Offset ? selected.EndOffset : selected.Offset;
+        Design.ShowCaret(anchor, caret, StructureIsCurrent ? structure : null);
     }
 
     // Makes an inspector edit to the element it shows, as one change to the text that one Undo takes back, then reads

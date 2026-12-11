@@ -212,6 +212,19 @@ public sealed class PageStructureTests
     }
 
     [Fact]
+    public void AnElementsAncestorsComeOutermostFirst()
+    {
+        var structure = PageStructure.Read("<div><p>a <b>b</b></p><p>c <i>d</i></p></div><hr>");
+
+        Assert.Equal([0, 1, 2], structure.AncestorsOf(2));
+        // A sibling's child isn't an ancestor.
+        Assert.Equal([0, 3, 4], structure.AncestorsOf(4));
+        Assert.Equal([5], structure.AncestorsOf(5));
+        Assert.Empty(structure.AncestorsOf(99));
+        Assert.Empty(structure.AncestorsOf(-1));
+    }
+
+    [Fact]
     public void TextWithoutMarkupHasNoElements()
     {
         Assert.Empty(PageStructure.Read("just words").Elements);
