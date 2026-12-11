@@ -201,9 +201,13 @@ enum Shorthands {
         case "border-top", "border-right", "border-bottom", "border-left":
             return border(property, parts)
         case "background":
-            // Only the color is drawn; the shorthand sets it to transparent when it gives none, as CSS does.
+            // The color, the image, and how it repeats are drawn; the shorthand sets what it leaves out back to
+            // CSS's initial values. Where the image goes is always the top left.
             let color = parts.first { Color.parse($0) != nil } ?? "transparent"
-            return [("background-color", color)]
+            let image = parts.first { $0.lowercased().hasPrefix("url(") } ?? "none"
+            let repeats = ["repeat", "repeat-x", "repeat-y", "no-repeat"]
+            let repeating = parts.first { repeats.contains($0.lowercased()) } ?? "repeat"
+            return [("background-color", color), ("background-image", image), ("background-repeat", repeating)]
         case "font":
             return font(value)
         case "text-decoration":

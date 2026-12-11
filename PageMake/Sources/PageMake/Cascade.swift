@@ -509,7 +509,33 @@ public struct Cascade: Sendable {
            let length = Length.parse(maximum, em: em), length != .auto {
             style.maxWidth = length
         }
+        if let minimum = value("min-width")?.lowercased(), let length = Length.parse(minimum, em: em),
+           length != .auto, length.resolve(0) >= 0 {
+            style.minWidth = length
+        }
+        if let image = value("background-image") {
+            style.backgroundImage = Self.address(image)
+        }
+        switch value("background-repeat")?.lowercased() {
+        case "repeat-x": style.backgroundRepeat = .across
+        case "repeat-y": style.backgroundRepeat = .down
+        case "no-repeat": style.backgroundRepeat = .once
+        default: break
+        }
         return style
+    }
+
+    /// The address in a `url()`, without its quotes, or `nil` for anything else, such as `none` or a gradient.
+    static func address(_ value: String) -> String? {
+        let value = value.trimmingCharacters(in: .whitespaces)
+        guard value.lowercased().hasPrefix("url("), value.hasSuffix(")") else {
+            return nil
+        }
+        var address = value.dropFirst(4).dropLast().trimmingCharacters(in: .whitespaces)
+        if address.count >= 2, let first = address.first, first == "\"" || first == "'", address.last == first {
+            address = String(address.dropFirst().dropLast())
+        }
+        return address.isEmpty ? nil : address
     }
 
     /// The family a `font-family` list is drawn in: the first name in it that's known, or serif, as browsers fall back

@@ -67,6 +67,15 @@ struct RequestTests {
         #expect(throws: RenderError.self) { try images(["2": "logo.png"]).validate() }
     }
 
+    @Test func backgroundImagesMustBeFullPaths() throws {
+        func backgrounds(_ files: [String: String]) -> RenderRequest {
+            RenderRequest(nodes: page([]), backgroundImages: files, width: 800, height: 600, output: "/tmp/x.png")
+        }
+        try backgrounds(["img/logo.png": "/site/img/logo.png"]).validate()
+        try backgrounds(["logo.png": "C:\\site\\logo.png"]).validate()
+        #expect(throws: RenderError.self) { try backgrounds(["logo.png": "logo.png"]).validate() }
+    }
+
     @Test func itMustSayWhereToWrite() {
         #expect(throws: RenderError.self) { try request([], output: "").validate() }
     }

@@ -61,7 +61,7 @@ The layout below is what exists today; update it as the project grows.
   `Rendering/` talks to `pgmk`, which draws the design view: `PageTree` is the page as one flat list of
   elements and runs of text that the renderer reads, `DrawnText` works out a run's character references and leads
   each drawn character back to its place in the text, `DesignPage` makes a page ready to draw with the stylesheets
-  and images beside it, `DrawnPage` finds elements, places for the caret, and the
+  and images beside it, background images included, writing a linked sheet's `url()`s as full paths in the copy sent, `DrawnPage` finds elements, places for the caret, and the
   caret's steps in the map the renderer answers with, and `Renderer`,
   `RenderSession`, `PreviewQueue`, and `RendererLocation` start, ask, and find the renderer, after Depot's.
 - `PageMake` is a Swift package, begun from Depot's `depot-render`: `pgmk`, a program that lays out and draws a page

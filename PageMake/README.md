@@ -45,6 +45,7 @@ accepted, and is what it always does.
 | `nodes` | The page: its elements and runs of text, in the order they're written. Required. |
 | `stylesheets` | The text of each stylesheet a `<link rel="stylesheet">` names, by the link's place in `nodes`, as a string: `{"4": "p { color: red }"}`. Nuvo reads them; a link without one is left out. |
 | `images` | The full path of each image an `<img>` names, by the image's place in `nodes`, as a string: `{"7": "/site/logo.png"}`. Nuvo finds them beside the page; an image without one is drawn as a placeholder. |
+| `backgroundImages` | The full path of each file a `background-image`'s `url()` names, by the address as it's written between the parentheses, without quotes: `{"img/sky.png": "/site/img/sky.png"}`. Nuvo finds them beside the page, and writes a linked stylesheet's addresses, which are relative to the sheet, as full paths in the text it sends. A background image without one isn't drawn. |
 | `width` | How wide to lay the page out, in pixels, from 1 to 8192. Required. |
 | `top` | How far down the page the picture starts: how far it's scrolled. Defaults to 0. |
 | `height` | How tall the picture is, from 1 to 8192: the part of the page that shows. Required. |
@@ -74,10 +75,11 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
 - **At-rules:** `@media` applies when it may be for screens; `media` on a `<style>` or `<link>` is read the same way.
   `@import`, `@font-face`, and the rest are skipped.
 - **Properties:** `display` (`none`, block, inline, `list-item`, and the table values); `color`,
-  `background-color` and `background`'s color; `font-family`, `font-size`, `font-weight`, `font-style`, `font`, and
+  `background-color`, `background-image` (a `url()`), `background-repeat`, and `background`'s color, image, and
+  repeat; `font-family`, `font-size`, `font-weight`, `font-style`, `font`, and
   `line-height`; `text-decoration`; `text-align`, with browsers' `-webkit-center` and its kin, which move blocks too;
   `white-space`; `list-style-type` and `list-style`'s type; `margin`, `padding`, and `border` and their sides;
-  `width`, `max-width`, and `height` in pixels; `border-spacing`; and `vertical-align` on cells. Anything else is
+  `width`, `min-width`, `max-width`, and `height` in pixels; `border-spacing`; and `vertical-align` on cells. Anything else is
   skipped.
 - **Fonts:** the Liberation fonts (SIL OFL 1.1), Serif, Sans, and Mono, each regular, bold, italic, and bold italic.
   They match the widths of Times New Roman, Arial, and Courier New, so pages of FrontPage's and Dreamweaver's day wrap
@@ -132,6 +134,9 @@ Set `PGMK_TIMING=1` to have it say on standard error how long each part of each 
 - In a table, text that isn't in a cell, and elements that aren't rows, cells, or captions, aren't drawn, where
   browsers draw them before the table.
 - Inline elements draw their background, but not their margins, padding, or borders. Every border is drawn solid.
+- A background image is drawn at its own size from the top left of the padding box, repeated or not, but not
+  positioned, sized, or fixed, and only on the element that has it: the root's and body's don't fill the canvas
+  as their color does. Gradients aren't drawn.
 - Text is rasterized at 48 pixels and drawn smaller through mipmaps. There's no kerning, no shaping, no right-to-left
   text, and no fallback font: a character the Liberation fonts haven't, such as Japanese or emoji, doesn't draw
   properly.

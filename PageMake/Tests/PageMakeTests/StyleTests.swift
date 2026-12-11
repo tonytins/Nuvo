@@ -312,6 +312,44 @@ struct BoxTests {
         #expect(div.x == 250)
     }
 
+    @Test func minWidthWinsOverMaxWidth() {
+        let nodes = styled("body { margin: 0 } div { width: 50%; min-width: 500px; max-width: 450px }", [Node(name: "div")])
+        let div = try! #require(box(5, in: layout(nodes)))
+
+        #expect(div.width == 500)
+    }
+
+    @Test func minWidthHoldsAnAutoWidthOut() {
+        let nodes = styled("body { margin: 0 } div { min-width: 900px; padding: 0 10px }", [Node(name: "div")])
+        let div = try! #require(box(5, in: layout(nodes)))
+
+        #expect(div.width == 920)
+    }
+
+    @Test func aBackgroundImageIsReadWithoutItsQuotes() {
+        let nodes = styled("""
+            div { background-image: url("../img/logo.png") }
+            p { background: #fff url(sky.png) repeat-x }
+            section { background: url('a b.png') no-repeat red; background-image: none }
+            """, [Node(name: "div"), Node(name: "p"), Node(name: "section")])
+        let result = layout(nodes)
+        #expect(result.boxes.filter { (5...7).contains($0.node) }.count == 3)
+
+        #expect(box(5, in: result)?.style.backgroundImage == "../img/logo.png")
+        #expect(box(5, in: result)?.style.backgroundRepeat == .both)
+        #expect(box(6, in: result)?.style.backgroundImage == "sky.png")
+        #expect(box(6, in: result)?.style.backgroundRepeat == .across)
+        #expect(box(6, in: result)?.style.background == Color(red: 255, green: 255, blue: 255))
+        #expect(box(7, in: result)?.style.backgroundImage == nil)
+        #expect(box(7, in: result)?.style.backgroundRepeat == .once)
+    }
+
+    @Test func aGradientIsNoBackgroundImage() {
+        #expect(Cascade.address("linear-gradient(red, blue)") == nil)
+        #expect(Cascade.address("url()") == nil)
+        #expect(Cascade.address(" url( 'x.png' ) ") == "x.png")
+    }
+
     @Test func aTopBorderKeepsMarginsFromCollapsingThroughIt() {
         let open = styled("body { margin: 0 } div { border-top: 1px solid black } p { margin: 20px 0 }", [
             Node(name: "div"), Node(name: "p", parent: 0), Node(text: "a", parent: 1),

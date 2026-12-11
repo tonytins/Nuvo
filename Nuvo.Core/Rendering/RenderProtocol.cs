@@ -27,6 +27,13 @@ public sealed record RenderRequest
     /// </summary>
     public IReadOnlyDictionary<int, string>? Images { get; init; }
 
+    /// <summary>
+    /// The full path of each image a stylesheet's <c>url()</c> names that's beside the page, by the address as pgmk
+    /// reads it: what's between the parentheses, without its quotes. pgmk draws a background image only from these
+    /// files.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? BackgroundImages { get; init; }
+
     /// <summary>How wide the page is laid out, in pixels.</summary>
     public required float Width { get; init; }
 

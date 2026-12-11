@@ -272,11 +272,17 @@ struct Flow {
             if let maximum = style.maxWidth {
                 content = min(content, maximum.resolve(containing))
             }
+            if let minimum = style.minWidth {
+                content = max(content, minimum.resolve(containing))
+            }
             width = content + insets
         } else {
             width = containing - style.margin[3].resolve(containing) - style.margin[1].resolve(containing)
             if let maximum = style.maxWidth {
                 width = min(width, maximum.resolve(containing) + insets)
+            }
+            if let minimum = style.minWidth {
+                width = max(width, minimum.resolve(containing) + insets)
             }
         }
         width = max(0, width)

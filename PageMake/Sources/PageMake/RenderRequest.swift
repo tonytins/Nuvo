@@ -31,6 +31,10 @@ public struct RenderRequest: Codable, Sendable, Equatable {
     /// The file of each image an `<img>` names that Nuvo found beside the page, by the image's node, as a string.
     /// pgmk reads only these files, and draws the rest as placeholders.
     public var images: [String: String]?
+    /// The file of each background image a stylesheet's `url()` names that Nuvo found beside the page, by the
+    /// address as written between the parentheses, without its quotes. pgmk reads only these files, and draws a
+    /// background image it isn't given a file for as nothing.
+    public var backgroundImages: [String: String]?
     /// How wide the page is laid out, in pixels.
     public var width: Float
     /// How far down the page the picture starts: how far it's scrolled.
@@ -41,12 +45,13 @@ public struct RenderRequest: Codable, Sendable, Equatable {
     public var output: String
 
     public init(
-        nodes: [Node], stylesheets: [String: String]? = nil, images: [String: String]? = nil, width: Float,
-        top: Float? = nil, height: Float, output: String
+        nodes: [Node], stylesheets: [String: String]? = nil, images: [String: String]? = nil,
+        backgroundImages: [String: String]? = nil, width: Float, top: Float? = nil, height: Float, output: String
     ) {
         self.nodes = nodes
         self.stylesheets = stylesheets
         self.images = images
+        self.backgroundImages = backgroundImages
         self.width = width
         self.top = top
         self.height = height
@@ -111,10 +116,18 @@ public struct RenderRequest: Codable, Sendable, Equatable {
             guard let index = Int(key), index >= 0, index < nodes.count, nodes[index].name?.lowercased() == "img" else {
                 throw .invalidRequest("it has an image for \"\(key)\", which isn't one of its img elements")
             }
-            guard path.hasPrefix("/") || path.dropFirst().hasPrefix(":") else {
+            guard Self.isFullPath(path) else {
                 throw .invalidRequest("the image for node \(index) isn't a full path: \(path)")
             }
         }
+        for (address, path) in backgroundImages ?? [:] where !Self.isFullPath(path) {
+            throw .invalidRequest("the background image for \"\(address)\" isn't a full path: \(path)")
+        }
+    }
+
+    // A path from the root, or from a Windows drive.
+    private static func isFullPath(_ path: String) -> Bool {
+        path.hasPrefix("/") || path.dropFirst().hasPrefix(":")
     }
 }
 

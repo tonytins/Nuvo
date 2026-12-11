@@ -70,7 +70,10 @@ public final class Renderer {
         try request.validate()
         let clock = ContinuousClock()
         let started = clock.now
-        let textures = loadImages(request.imageFiles)
+        let backgroundFiles = request.backgroundImages ?? [:]
+        loadImages(Set(request.imageFiles.values).union(backgroundFiles.values))
+        let textures = request.imageFiles.compactMapValues { images[$0]?.texture }
+        let backgrounds = backgroundFiles.compactMapValues { images[$0]?.texture }
         var sizes: [Int: ImageSize] = [:]
         for (node, path) in request.imageFiles {
             if let file = images[path]?.file {
@@ -110,7 +113,7 @@ public final class Renderer {
         ClearBackground(Self.color(layout.background ?? .white))
         // Boxes come parents first, so what's inside is drawn over what it's in; then the text over all of them.
         for box in layout.boxes where box.y < bottom && box.y + box.height > top {
-            draw(box, top: top)
+            draw(box, top: top, backgrounds: backgrounds)
         }
         for picture in layout.pictures where picture.y < bottom && picture.y + picture.height > top {
             draw(picture, texture: textures[picture.node], top: top)
@@ -140,10 +143,13 @@ public final class Renderer {
         return layout
     }
 
-    private func draw(_ box: PageLayout.Box, top: Float) {
+    private func draw(_ box: PageLayout.Box, top: Float, backgrounds: [String: Texture2D]) {
         let y = box.y - top
         if let background = box.style.background {
             DrawRectangleRec(Rectangle(x: box.x, y: y, width: box.width, height: box.height), Self.color(background))
+        }
+        if let address = box.style.backgroundImage, let texture = backgrounds[address] {
+            drawBackground(texture, in: box, y: y)
         }
         guard box.drawsBorders else {
             return
@@ -163,6 +169,28 @@ public final class Renderer {
         if widths[1] > 0 {
             DrawRectangleRec(Rectangle(x: box.x + box.width - widths[1], y: y, width: widths[1], height: box.height), colors[1])
         }
+    }
+
+    // A background image at its own size from the padding box's top left, repeated as its style says and cut off at
+    // the padding box's edges. Repeating is the texture's own wrapping: one draw, however small the image.
+    private func drawBackground(_ texture: Texture2D, in box: PageLayout.Box, y: Float) {
+        let borders = box.drawsBorders ? box.style.borderWidth : [0, 0, 0, 0]
+        let area = Rectangle(
+            x: box.x + borders[3], y: y + borders[0],
+            width: box.width - borders[1] - borders[3], height: box.height - borders[0] - borders[2])
+        let imageWidth = Float(texture.width)
+        let imageHeight = Float(texture.height)
+        let across = box.style.backgroundRepeat == .both || box.style.backgroundRepeat == .across
+        let down = box.style.backgroundRepeat == .both || box.style.backgroundRepeat == .down
+        let width = across ? area.width : min(area.width, imageWidth)
+        let height = down ? area.height : min(area.height, imageHeight)
+        guard width > 0, height > 0 else {
+            return
+        }
+        SetTextureWrap(texture, .repeat)
+        DrawTexturePro(
+            texture, Rectangle(x: 0, y: 0, width: width, height: height),
+            Rectangle(x: area.x, y: area.y, width: width, height: height), Vector2(x: 0, y: 0), 0, Self.color(.white))
     }
 
     // An image scaled to its place, or, for one that couldn't be read, a pale box where it goes.
@@ -288,13 +316,12 @@ public final class Renderer {
         return font
     }
 
-    // Reads the images a page names, keeping those already read whose files haven't changed, and lets go of the rest:
-    // the textures to draw, by node. An image that can't be read has no size, and one that can't be decoded, or is too
-    // large, no texture.
-    private func loadImages(_ files: [Int: String]) -> [Int: Texture2D] {
+    // Reads the images a page names, keeping those already read whose files haven't changed, and lets go of the rest.
+    // An image that can't be read has no size, and one that can't be decoded, or is too large, no texture.
+    private func loadImages(_ paths: Set<String>) {
         var kept: [String: LoadedImage] = [:]
         var pixels = 0
-        for path in Set(files.values).sorted() {
+        for path in paths.sorted() {
             let attributes = try? FileManager.default.attributesOfItem(atPath: path)
             let modified = attributes?[.modificationDate] as? Date
             let size = attributes?[.size] as? Int
@@ -332,10 +359,5 @@ public final class Renderer {
             UnloadTexture(texture)
         }
         images = kept
-        var textures: [Int: Texture2D] = [:]
-        for (node, path) in files {
-            textures[node] = images[path]?.texture
-        }
-        return textures
     }
 }

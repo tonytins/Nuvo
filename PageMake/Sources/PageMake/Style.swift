@@ -63,6 +63,14 @@ public struct Style: Sendable, Equatable {
         var wraps: Bool { self != .nowrap && self != .pre }
     }
 
+    /// How a background image repeats, as CSS's `background-repeat` says.
+    public enum BackgroundRepeat: Sendable, Equatable {
+        case both
+        case across
+        case down
+        case once
+    }
+
     /// The marker beside a list item.
     public enum ListStyle: Sendable, Equatable {
         case none
@@ -119,6 +127,10 @@ public struct Style: Sendable, Equatable {
     public var borderSpacing: Float = 0
     /// What's drawn behind it; `nil` for nothing.
     public var background: Color?
+    /// The address a `background-image`'s `url()` gives, as written without its quotes; `nil` for none. It's drawn
+    /// only when the request names a file for it.
+    public var backgroundImage: String?
+    public var backgroundRepeat: BackgroundRepeat = .both
     /// Top, right, bottom, left.
     public var margin: [Length] = [.px(0), .px(0), .px(0), .px(0)]
     public var padding: [Length] = [.px(0), .px(0), .px(0), .px(0)]
@@ -128,6 +140,8 @@ public struct Style: Sendable, Equatable {
     /// The content's width; `auto` takes what's given.
     public var width: Length = .auto
     public var maxWidth: Length?
+    /// Wins over `maxWidth`, as in CSS.
+    public var minWidth: Length?
     /// The content's height; `auto` takes what the content needs. A share of a height that isn't set is `auto`.
     public var height: Length = .auto
     public var verticalAlign: VerticalAlign = .middle

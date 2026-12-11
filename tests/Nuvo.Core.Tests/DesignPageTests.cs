@@ -44,6 +44,63 @@ public sealed class DesignPageTests
     }
 
     [Fact]
+    public async Task ALinkedSheetsBackgroundImagesAreFoundBesideItAndWrittenAsFullPaths()
+    {
+        using TemporaryFolder folder = new();
+        var css = Directory.CreateDirectory(Path.Combine(folder.Path, "css", "core")).FullName;
+        var img = Directory.CreateDirectory(Path.Combine(folder.Path, "img")).FullName;
+        await File.WriteAllBytesAsync(Path.Combine(img, "logo.png"), [1, 2, 3], TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(css, "site.css"),
+            "#logo { background-image: url(\"../../img/logo.png\") } p { background: url(missing.png) } " +
+            "q { background: url(http://example.com/a.png) }",
+            TestContext.Current.CancellationToken);
+        var structure = PageStructure.Read("<link rel=\"stylesheet\" href=\"css/core/site.css\"><p>Hi</p>");
+
+        var page = await DesignPage.PrepareAsync(structure, folder.Path, TestContext.Current.CancellationToken);
+
+        var logo = Path.Combine(img, "logo.png");
+        var written = logo.Replace('\\', '/');
+        Assert.Equal(
+            $"#logo {{ background-image: url(\"{written}\") }} p {{ background: url(missing.png) }} " +
+            "q { background: url(http://example.com/a.png) }",
+            page.Stylesheets[NodeNamed(page.Tree, "link")]);
+        Assert.Equal(new Dictionary<string, string> { [written] = logo }, page.BackgroundImages);
+        Assert.Same(page.BackgroundImages, page.Request(800, 0, 600, "/tmp/x.png", 1).BackgroundImages);
+    }
+
+    [Fact]
+    public async Task ThePagesOwnBackgroundImagesAreFoundBesideThePage()
+    {
+        using TemporaryFolder folder = new();
+        await File.WriteAllBytesAsync(Path.Combine(folder.Path, "sky.png"), [1], TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(Path.Combine(folder.Path, "sea.png"), [1], TestContext.Current.CancellationToken);
+        var structure = PageStructure.Read(
+            "<style>body { background: url( 'sky.png' ) }</style><p style=\"background-image: URL(sea.png)\">Hi</p>" +
+            "<p style=\"background: url(gone.png)\">Bye</p>");
+
+        var page = await DesignPage.PrepareAsync(structure, folder.Path, TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            new Dictionary<string, string>
+            {
+                ["sky.png"] = Path.Combine(folder.Path, "sky.png"),
+                ["sea.png"] = Path.Combine(folder.Path, "sea.png"),
+            },
+            page.BackgroundImages);
+    }
+
+    [Fact]
+    public async Task APageWithoutBackgroundImagesSendsNone()
+    {
+        var page = await DesignPage.PrepareAsync(
+            PageStructure.Read("<p style=\"background: url(a.png)\">Hi</p>"), null, TestContext.Current.CancellationToken);
+
+        Assert.Empty(page.BackgroundImages);
+        Assert.Null(page.Request(800, 0, 600, "/tmp/x.png", 1).BackgroundImages);
+    }
+
+    [Fact]
     public async Task ARequestCarriesThePageAndThePartShown()
     {
         var page = await DesignPage.PrepareAsync(PageStructure.Read("<p>Hi</p>"), null, TestContext.Current.CancellationToken);
