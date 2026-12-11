@@ -2,9 +2,67 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="OmniPage.Gui.App"
              RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+  <!--
+    OmniPage draws with the Venture Design Language's roles (Foundations ▸ Color roles), keyed by the role's name, so
+    a control asks for secondaryText, not a color. The surfaces are neutral, after Adwaita, so the blue title bar is
+    the app's one strong colour.
+  -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="text" Color="#FFFFFF"/>
+          <!-- 55% of text, so it's quieter on whatever surface it's over. -->
+          <SolidColorBrush x:Key="secondaryText" Color="#8CFFFFFF"/>
+          <SolidColorBrush x:Key="errorText" Color="#FF7B63"/>
+          <SolidColorBrush x:Key="panel" Color="#242424"/>
+          <SolidColorBrush x:Key="inputBackground" Color="#1E1E1E"/>
+          <SolidColorBrush x:Key="border" Color="#26FFFFFF"/>
+          <!-- OmniPage's own: the status bar, and what's behind the page in the design view. -->
+          <SolidColorBrush x:Key="statusBar" Color="#2E2E32"/>
+          <SolidColorBrush x:Key="canvasBackground" Color="#303030"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="text" Color="#333338"/>
+          <!-- 70% of text, not the system's 55%, so small text reaches 4.5 to 1 on canvasBackground. -->
+          <SolidColorBrush x:Key="secondaryText" Color="#B3333338"/>
+          <SolidColorBrush x:Key="errorText" Color="#C01C28"/>
+          <SolidColorBrush x:Key="panel" Color="#FAFAFB"/>
+          <SolidColorBrush x:Key="inputBackground" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="border" Color="#26333338"/>
+          <SolidColorBrush x:Key="statusBar" Color="#EBEBED"/>
+          <SolidColorBrush x:Key="canvasBackground" Color="#F2F2F3"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
 
-    <Application.Styles>
-        <Fluent2Theme />
-    </Application.Styles>
+  <Application.Styles>
+    <Fluent2Theme />
+    <!-- Roundhouse's coloured title bar. -->
+    <StyleInclude Source="avares://OmniPage/TitleBarStyles.axaml"/>
+
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{DynamicResource panel}"/>
+    </Style>
+    <Style Selector="Border.statusBar">
+      <Setter Property="Background" Value="{DynamicResource statusBar}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
+    </Style>
+    <Style Selector="GridSplitter">
+      <Setter Property="Background" Value="{DynamicResource border}"/>
+    </Style>
+
+    <!-- Text in the roles. A TextBlock takes one color class. -->
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
+    </Style>
+    <Style Selector="TextBlock.secondary">
+      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+    </Style>
+    <Style Selector="TextBlock.problem">
+      <Setter Property="Foreground" Value="{DynamicResource errorText}"/>
+    </Style>
+  </Application.Styles>
 </Application>

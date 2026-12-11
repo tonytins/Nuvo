@@ -9,7 +9,8 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
 
 - Read the change description and the relevant code, tests, and docs.
 - Identify what the change is meant to do for someone building a website.
-- Run `dotnet build OmniPage.slnx` and the test projects under `tests/`, once there are any.
+- Run `dotnet build OmniPage.slnx` and every test project under `tests/`, such as
+  `dotnet test --project tests/OmniPage.Gui.Tests`.
 - When the change affects what OmniPage shows or how it responds, run it and look. Report checks that couldn't be
   run.
 
@@ -33,8 +34,10 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
   about?
 - **Faithfulness:** Does a designer edit change only the text it has to? Are whitespace, comments, attribute order
   and quoting, and unknown markup kept byte for byte?
-- **Design Language:** Does new interface draw with the roles in `App.axaml` and speak in the Design Language's
-  plain voice? Does the toolbar keep only what's used constantly, with the rest in the menus?
+- **Design Language:** Does new interface draw with the roles in `App.axaml`, put its words in the table, and speak
+  in the Design Language's plain voice? Does the toolbar keep only what's used constantly, with the rest in the
+  menus?
+- **Words in tests:** Does a test copy the table's words, or re-test CSTNet, rather than check OmniPage by its keys?
 - **Placement:** Does logic that doesn't need a window live in `OmniPage.Core`, with tests? Does `OmniPage.Core`
   still avoid Avalonia?
 - **Threads:** Does code that touches Avalonia run on its thread, tests included?

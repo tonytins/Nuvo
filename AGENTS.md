@@ -6,23 +6,30 @@ OmniPage (a working title) is a website designer in the spirit of FrontPage and 
 Roundhouse, VentureOS's IDE, unified blue toolbar included. It edits `.html` files the way Roundhouse and
 [Depot](https://github.com/tonytins/Depot) edit `.uix` files: by changing the document's text in place.
 
-It's a bare skeleton so far. The layout below is what exists today; update it as the project grows.
+It's early: the window and its views are in place, but it doesn't open pages yet. The layout below is what exists
+today; update it as the project grows.
 
-- `OmniPage.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `Program` starts it,
-  `App.axaml` holds the theme, and `MainWindow` is the window.
+- `OmniPage.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
+  title bar, the Code and Design panes, which `PageView` switches between, and the status bar; `Menus/` the menus,
+  shown in the desktop's global menu bar or behind ☰. `WindowTitleBar`, `TitleBarPanel`, `TitleBars`, and
+  `TitleBarStyles.axaml` make Roundhouse's blue title bar, which is the toolbar, and `MacTitleBar` centres macOS's
+  window buttons in it. `App.axaml` holds the color roles; `uitext/english.dir/_100_omnipage.cst` holds the words,
+  which `Words` reads by the keys in `TextKeys`.
 - `OmniPage.Core` is for logic that doesn't need a window, such as reading and editing HTML. It references
-  nothing but the BCL and approved packages, never Avalonia.
-- `OmniPage.slnx` lists both projects.
-
-There are no tests yet. When the first ones arrive, put them under `tests/`, one project per project they cover.
+  nothing but the BCL and approved packages, never Avalonia. It's empty for now.
+- `tests/OmniPage.Gui.Tests` covers the app, driving its window off-screen with `Avalonia.Headless`. Each new test
+  project goes under `tests/`, named after the project it covers.
+- `OmniPage.slnx` lists the projects, and `Directory.Build.props` holds the settings they share: .NET 10, nullable
+  on, and warnings as errors.
 
 Never commit build output (`bin/`, `obj/`, `TestResults/`, `artifacts/`).
 
 ## Build and Run
 
 ```sh
-dotnet build OmniPage.slnx                 # no warnings
-dotnet run --project OmniPage.Gui          # the app
+dotnet build OmniPage.slnx                       # no warnings; they're errors
+dotnet test --project tests/OmniPage.Gui.Tests   # all must pass
+dotnet run --project OmniPage.Gui                # the app
 ```
 
 - Tests don't prove the app works. When a change affects what OmniPage shows or how it responds, run it and look.
@@ -86,23 +93,39 @@ behavior, and voice, in its own paint.
 - Draw with named roles defined in one place in `App.axaml`, not with colors in code or scattered through XAML. A
   hex color is for something that must be exactly that color, and says why.
 - Write what people read in the Design Language's plain voice.
+- Put words in the table, with a key in `TextKeys`, not in code: labels, menus, tooltips, and messages someone
+  reads. Programmer errors stay in code.
+
+### Tests and the words table
+
+The table exists so its words, and later its translations, change without touching code, so changing them mustn't
+break a test.
+
+- Never copy the table's words into a test. Find a menu item or check a message by its key, with
+  `Words.Get(TextKeys.…)`.
+- Test OmniPage's side of the table, not CSTNet: every `TextKeys` key is in the table, the XAML names only real
+  keys, a missing key shows itself, and the window shows words rather than keys.
 
 ### Code
 
-- C# with nullable on. `///` comments explain why, not what.
-- Follow the [.NET guidelines skill](https://github.com/tonytins/VentureOS/tree/main/.agents/skills/dotnet-guidelines)
-  for style. Where it disagrees with this file, this file wins.
+- C# with nullable on and warnings as errors. `///` comments explain why, not what.
+- Follow the [.NET guidelines skill](.agents/skills/dotnet-guidelines/SKILL.md) and [.editorconfig](.editorconfig)
+  for style. Where they disagree with this file, this file wins.
 - Keep `MainWindow` the glue. Logic that doesn't need a window goes in `OmniPage.Core`, with tests.
-- Code that touches Avalonia runs on its thread, tests included.
+- Code that touches Avalonia runs on its thread. Tests that touch it run inside `TestApp.Run`, including ones that
+  only call a static method on a window class.
+- `App` catches exceptions nothing else handled, reports them in the status bar, and keeps the window open. That's
+  the Never Crash rule's safety net; don't lean on it.
 - A new test should fail without the change it covers. Check by breaking the code on purpose, then restore it by
   editing, not with `git checkout`.
 
 ### Dependencies
 
 Approved: Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent2, Avalonia.Fonts.Inter, and
-AvaloniaUI.DiagnosticsSupport (debug builds only); CSTNet. The owner's own packages (published by `tonytins`) are
-approved too. Anything else, including an HTML parser, needs the owner's approval. Bump versions in a change of
-their own.
+AvaloniaUI.DiagnosticsSupport (debug builds only); CSTNet; Html Agility Pack (HtmlAgilityPack), for reading
+HTML; Avalonia.HtmlRenderer, for the design view; and xunit.v3, Avalonia.Headless, and Avalonia.Skia for tests.
+The owner's own packages (published by `tonytins`) are approved too. Anything else needs the owner's approval.
+Bump versions in a change of their own.
 
 ## Keeping Docs Current
 

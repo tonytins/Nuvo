@@ -1,9 +1,15 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    OmniPage, a website designer in the spirit of FrontPage and Dreamweaver. Its shell comes from Roundhouse,
+    VentureOS's IDE, by way of Depot.
+  -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
+    <AssemblyName>OmniPage</AssemblyName>
+    <RootNamespace>OmniPage.Gui</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,6 +21,22 @@
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
+    <!-- OmniPage's words, in uitext. -->
     <PackageReference Include="CSTNet" Version="2.1.200" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- OmniPage's words, read beside the app so a label changes without a rebuild. -->
+    <None Include="uitext\**\*.cst" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The tests reach the window's named controls, which Avalonia generates as internal fields. -->
+    <InternalsVisibleTo Include="OmniPage.Gui.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../OmniPage.Core/OmniPage.Core.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- xUnit v3 test projects are executables. -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Runs on Microsoft.Testing.Platform, opted into by global.json. -->
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <!--
+      Drives OmniPage's window off-screen, as Roundhouse's and Depot's tests do. Avalonia.Headless.XUnit is built for
+      xUnit v3 3.x and fails with 4.x, so tests hand their work to a headless session themselves.
+    -->
+    <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../OmniPage.Gui/OmniPage.Gui.csproj" />
+  </ItemGroup>
+
+</Project>

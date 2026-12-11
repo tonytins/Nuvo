@@ -1,9 +1,40 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        xmlns:local="using:OmniPage.Gui"
         x:Class="OmniPage.Gui.MainWindow"
-        Title="OmniPage.Gui">
-    Welcome to Avalonia!
+        Title="{local:Words 'app name'}"
+        Width="1100" Height="720"
+        MinWidth="640" MinHeight="400">
+  <DockPanel>
+    <!-- Roundhouse's coloured bar, which is the toolbar; where the desktop allows, it's the window's title bar. -->
+    <local:WindowTitleBar x:Name="TitleBar" DockPanel.Dock="Top">
+      <local:WindowTitleBar.Start>
+        <!-- The menus, where the desktop has no global menu bar to show them in. -->
+        <Button x:Name="MenuButton" Classes="bar" Content="☰" FontSize="16" ToolTip.Tip="{local:Words 'bar menu tip'}"/>
+      </local:WindowTitleBar.Start>
+      <local:WindowTitleBar.End>
+        <!-- Which view is in use, so it stays in the bar, as Dreamweaver keeps it in its document toolbar. -->
+        <ToggleButton x:Name="DesignToggle" Classes="bar" Content="{local:Words 'view design'}" ToolTip.Tip="{local:Words 'view design tip'}"/>
+        <ToggleButton x:Name="CodeToggle" Classes="bar" Content="{local:Words 'view code'}" ToolTip.Tip="{local:Words 'view code tip'}"/>
+        <ToggleButton x:Name="SplitToggle" Classes="bar" Content="{local:Words 'view split'}" ToolTip.Tip="{local:Words 'view split tip'}"/>
+      </local:WindowTitleBar.End>
+    </local:WindowTitleBar>
+
+    <Border DockPanel.Dock="Bottom" Classes="statusBar" Padding="10,4">
+      <TextBlock x:Name="Status" FontSize="12" TextTrimming="CharacterEllipsis" Text="{local:Words 'status start'}"/>
+    </Border>
+
+    <!-- Code over design, as Dreamweaver splits them; MainWindow sets the rows for the view in use. -->
+    <Grid x:Name="Panes" RowDefinitions="*,4,*">
+      <Panel x:Name="CodePane" Grid.Row="0" Background="{DynamicResource inputBackground}">
+        <TextBlock Classes="secondary" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Text="{local:Words 'code empty'}"/>
+      </Panel>
+      <GridSplitter x:Name="PaneSplitter" Grid.Row="1" ResizeDirection="Rows"/>
+      <Panel x:Name="DesignPane" Grid.Row="2" Background="{DynamicResource canvasBackground}">
+        <TextBlock Classes="secondary" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Text="{local:Words 'design empty'}"/>
+      </Panel>
+    </Grid>
+  </DockPanel>
 </Window>
