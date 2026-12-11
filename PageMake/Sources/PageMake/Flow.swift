@@ -9,21 +9,43 @@ struct Flow {
         case widest
     }
 
+    /// An absolutely positioned or fixed box, laid out in a flow of its own from 0, 0, and placed once the page is
+    /// laid out, when the box it's placed in has its final size.
+    struct Positioned {
+        var node: Int
+        var output: Output
+        /// Its margin box's size.
+        var width: Float
+        var height: Float
+        /// Where its margin box would have started in the flow, which an `auto` offset keeps: CSS's static position.
+        var x: Float
+        var y: Float
+        var style: Style
+        /// The element whose padding box it's placed in; `nil` for the page.
+        var containing: Int?
+    }
+
     /// What a flow laid out, to be moved into another.
     struct Output {
         var boxes: [PageLayout.Box] = []
         var pieces: [PageLayout.Piece] = []
         var markers: [PageLayout.Marker] = []
         var pictures: [PageLayout.Picture] = []
+        var positioned: [Positioned] = []
 
         mutating func append(_ other: Output) {
             boxes += other.boxes
             pieces += other.pieces
             markers += other.markers
             pictures += other.pictures
+            positioned += other.positioned
         }
 
         mutating func shift(right: Float = 0, down: Float) {
+            for index in positioned.indices {
+                positioned[index].x += right
+                positioned[index].y += down
+            }
             for index in boxes.indices {
                 boxes[index].x += right
                 boxes[index].y += down
@@ -63,6 +85,18 @@ struct Flow {
         /// How far past its content's right side it and the blocks around it reach, margins included: what a line
         /// in it adds to the flow's width.
         var rightInset: Float
+        /// Where what's laid out in it starts in the flow's lists, so a relatively positioned block moves all of it.
+        var start: Marks? = nil
+    }
+
+    /// How long the flow's lists are at a moment.
+    struct Marks {
+        var boxes: Int
+        var pieces: Int
+        var markers: Int
+        var pictures: Int
+        var floatBoxes: Int
+        var positioned: Int
     }
 
     /// How far text reaches: its font's ascent and descent, and with half its leading each way, above and below.
@@ -158,6 +192,8 @@ struct Flow {
     var lastFloatTop: Float = 0
     /// Floats met partway through a line, placed under it when it ends.
     var waitingFloats: [FloatContent] = []
+    /// Boxes placed apart, to be placed when the page is laid out.
+    var positioned: [Positioned] = []
     /// Where the line being filled starts, from its block's content left, and how wide it can be beside the floats;
     /// worked out when it's first needed.
     var room: (start: Float, width: Float)?
@@ -355,7 +391,11 @@ struct Flow {
             box: boxes.count - 1,
             bottomInset: border[2] + padding[2],
             marginBottom: style.margin[2].resolve(containing),
-            rightInset: outer.rightInset + marginRight + border[1] + padding[1]
+            rightInset: outer.rightInset + marginRight + border[1] + padding[1],
+            start: style.position == .relative ? Marks(
+                boxes: boxes.count - 1, pieces: pieces.count, markers: markers.count, pictures: pictures.count,
+                floatBoxes: floatBoxes.count, positioned: positioned.count
+            ) : nil
         ))
         if let marker {
             waitingMarkers.append(self.marker(marker, style: style, before: contentX))
@@ -387,7 +427,48 @@ struct Flow {
             boxes[box].y = top
             boxes[box].height = max(0, y - top)
         }
+        if let start = block.start {
+            moveRelatively(from: start, style: block.style, containing: blocks[blocks.count - 1].contentWidth)
+        }
         collapse(block.marginBottom)
+    }
+
+    // A relatively positioned block, and everything in it, moves by its offsets after it's laid out, leaving the room
+    // it took where it was. A share of the height it's in is none, since that isn't known.
+    private mutating func moveRelatively(from start: Marks, style: Style, containing: Float) {
+        let offsets = style.offsets
+        let right = offsets[3].map { $0.resolve(containing) } ?? offsets[1].map { -$0.resolve(containing) } ?? 0
+        func pixels(_ length: Length?) -> Float? {
+            if case let .px(value)? = length { value } else { nil }
+        }
+        let down = pixels(offsets[0]) ?? pixels(offsets[2]).map { -$0 } ?? 0
+        guard right != 0 || down != 0 else {
+            return
+        }
+        var moved = Output(
+            boxes: Array(boxes[start.boxes...]), pieces: Array(pieces[start.pieces...]),
+            markers: Array(markers[start.markers...]), pictures: Array(pictures[start.pictures...]),
+            positioned: Array(positioned[start.positioned...])
+        )
+        var floated = Output(boxes: Array(floatBoxes[start.floatBoxes...]))
+        moved.shift(right: right, down: down)
+        floated.shift(right: right, down: down)
+        boxes.replaceSubrange(start.boxes..., with: moved.boxes)
+        pieces.replaceSubrange(start.pieces..., with: moved.pieces)
+        markers.replaceSubrange(start.markers..., with: moved.markers)
+        pictures.replaceSubrange(start.pictures..., with: moved.pictures)
+        positioned.replaceSubrange(start.positioned..., with: moved.positioned)
+        floatBoxes.replaceSubrange(start.floatBoxes..., with: floated.boxes)
+    }
+
+    /// Notes a box placed apart, at the place in the flow it would have started.
+    mutating func addPositioned(_ item: Positioned) {
+        commitWord()
+        var item = item
+        item.x = blocks[blocks.count - 1].contentX
+        // One met partway through a line would start below it.
+        item.y = y + positive + negative + (hasContent ? max(0, above + below) : 0)
+        positioned.append(item)
     }
 
     /// Starts a block whose width is already worked out, such as a table, whose content its caller lays out:
@@ -427,7 +508,7 @@ struct Flow {
 
     /// What the flow laid out, once it's finished.
     var output: Output {
-        Output(boxes: boxes + floatBoxes, pieces: pieces, markers: markers, pictures: pictures)
+        Output(boxes: boxes + floatBoxes, pieces: pieces, markers: markers, pictures: pictures, positioned: positioned)
     }
 
     // MARK: Floats
@@ -505,6 +586,7 @@ struct Flow {
         pieces += output.pieces
         markers += output.markers
         pictures += output.pictures
+        positioned += output.positioned
         widest = max(widest, x + content.width + block.rightInset - self.left)
         room = nil
     }
@@ -581,6 +663,7 @@ struct Flow {
         pieces += output.pieces
         markers += output.markers
         pictures += output.pictures
+        positioned += output.positioned
     }
 
     // MARK: Working it out

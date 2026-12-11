@@ -63,6 +63,17 @@ public struct Style: Sendable, Equatable {
         var wraps: Bool { self != .nowrap && self != .pre }
     }
 
+    /// CSS's `position`. `sticky` is drawn as `relative`, as on a page that isn't scrolled.
+    public enum Position: Sendable, Equatable {
+        case `static`
+        case relative
+        case absolute
+        case fixed
+
+        /// Whether it's taken out of the flow and placed apart.
+        var isOutOfFlow: Bool { self == .absolute || self == .fixed }
+    }
+
     /// A side a box floats to, or is cleared of.
     public enum Side: Sendable, Equatable {
         case left
@@ -166,6 +177,11 @@ public struct Style: Sendable, Equatable {
     /// CSS's `float`; `nil` for none. A floating box is a block, whatever its `display`.
     public var floating: Side?
     public var clear: Clear = []
+    public var position: Position = .static
+    /// `top`, `right`, `bottom`, and `left`; `nil` for `auto`.
+    public var offsets: [Length?] = [nil, nil, nil, nil]
+    /// `nil` for `auto`.
+    public var zIndex: Int?
 
     /// The page's own style, which everything inherits from.
     public static let page = Style(display: .block)

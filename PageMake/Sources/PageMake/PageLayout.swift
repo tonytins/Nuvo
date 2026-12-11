@@ -94,6 +94,18 @@ public struct PageLayout: Encodable, Sendable {
     public var markers: [Marker]
     public var pictures: [Picture]
 
+    /// What's drawn together, in the order it's drawn: the boxes, then the pictures, markers, and text of each layer
+    /// over those of the one before. The page's flow, with its floats, is one layer; each absolutely positioned or
+    /// fixed box is another, ordered by `z-index`, those below zero under the flow.
+    public struct Layer: Sendable, Equatable {
+        public var boxes: Range<Int>
+        public var pieces: Range<Int>
+        public var markers: Range<Int>
+        public var pictures: Range<Int>
+    }
+
+    public var layers: [Layer]
+
     /// Each node's text in UTF-16, as pieces count it; empty for an element.
     public let texts: [[UInt16]]
 
@@ -104,24 +116,89 @@ public struct PageLayout: Encodable, Sendable {
     /// Lays out `nodes`, which a ``RenderRequest`` has validated, `width` pixels wide. `linked` holds the text of the
     /// stylesheets the page links to, by their `link` element's node, and `images` the sizes of the images it could
     /// read, by their `img` element's node; an image without one is drawn as a placeholder.
-    public init(nodes: [RenderRequest.Node], width: Float, linked: [Int: String] = [:], images: [Int: ImageSize] = [:], fonts: any Fonts) {
+    /// `viewportHeight` is how tall the part of the page that shows is, which a fixed box's `bottom` is measured from.
+    public init(
+        nodes: [RenderRequest.Node], width: Float, viewportHeight: Float = 0, linked: [Int: String] = [:],
+        images: [Int: ImageSize] = [:], fonts: any Fonts
+    ) {
         var builder = Builder(nodes: nodes, linked: linked, images: images, fonts: fonts)
+        builder.pageWidth = width
         var flow = Flow(width: width, fonts: fonts)
         builder.lay(builder.roots, into: &flow, depth: 0)
         flow.finish()
 
         self.width = width
-        height = flow.height
-        pieces = flow.pieces
-        markers = flow.markers
-        pictures = flow.pictures
         texts = builder.texts
-        boxes = flow.output.boxes + Self.inlineBoxes(pieces: flow.pieces, nodes: nodes, styles: builder.styles)
+        var page = flow.output
+        let placed = Self.place(page.positioned, around: page.boxes, width: width, viewportHeight: viewportHeight)
+        page.positioned = []
+        let flowLayer = (z: 0, output: page)
+        let ordered = placed.filter { $0.z < 0 } + [flowLayer] + placed.filter { $0.z >= 0 }
+        boxes = []
+        pieces = []
+        markers = []
+        pictures = []
+        layers = []
+        var bottom = flow.height
+        for (_, output) in ordered {
+            let starts = (boxes.count, pieces.count, markers.count, pictures.count)
+            boxes += output.boxes + Self.inlineBoxes(pieces: output.pieces, nodes: nodes, styles: builder.styles)
+            pieces += output.pieces
+            markers += output.markers
+            pictures += output.pictures
+            layers.append(Layer(
+                boxes: starts.0..<boxes.count, pieces: starts.1..<pieces.count, markers: starts.2..<markers.count,
+                pictures: starts.3..<pictures.count
+            ))
+            bottom = output.boxes.reduce(bottom) { max($0, $1.y + $1.height) }
+        }
+        height = bottom
 
         // The canvas takes the root's background, or, when it has none, the body's.
         let root = builder.roots.first { builder.names[$0] == "html" }
         let body = root.flatMap { root in builder.children[root].first { builder.names[$0] == "body" } }
         background = root.flatMap { builder.styles[$0]?.background } ?? body.flatMap { builder.styles[$0]?.background }
+    }
+
+    /// Places the boxes laid out apart, each in the padding box of the element it's in, now that it has its size, or in
+    /// the page: by its offsets, or where it would have been in the flow for an offset that's `auto`. What's placed
+    /// in one is placed after it. The layers come back in the order they're drawn, `z-index` first, then the page's.
+    private static func place(
+        _ positioned: [Flow.Positioned], around boxes: [Box], width: Float, viewportHeight: Float
+    ) -> [(z: Int, output: Flow.Output)] {
+        var found: [Int: Box] = [:]
+        for box in boxes where found[box.node] == nil {
+            found[box.node] = box
+        }
+        var queue = positioned
+        var placed: [(z: Int, output: Flow.Output)] = []
+        var next = 0
+        while next < queue.count {
+            let item = queue[next]
+            next += 1
+            var area = (x: Float(0), y: Float(0), width: width, height: viewportHeight)
+            if let containing = item.containing, let box = found[containing] {
+                let border = box.style.borderWidth
+                area = (box.x + border[3], box.y + border[0], box.width - border[1] - border[3], box.height - border[0] - border[2])
+            }
+            let offsets = item.style.offsets
+            let x = offsets[3].map { area.x + $0.resolve(area.width) }
+                ?? offsets[1].map { area.x + area.width - $0.resolve(area.width) - item.width }
+                ?? item.x
+            let y = offsets[0].map { area.y + $0.resolve(area.height) }
+                ?? offsets[2].map { area.y + area.height - $0.resolve(area.height) - item.height }
+                ?? item.y
+            var output = item.output
+            output.shift(right: x, down: y)
+            queue += output.positioned
+            output.positioned = []
+            for box in output.boxes where found[box.node] == nil {
+                found[box.node] = box
+            }
+            placed.append((item.style.zIndex ?? 0, output))
+        }
+        // Sorting keeps the order they're written in among those with one z-index.
+        return placed.enumerated().sorted { ($0.element.z, $0.offset) < ($1.element.z, $1.offset) }.map(\.element)
     }
 
     /// Drops the advances of pieces outside `top` to `bottom`, so the map carries them only for what's drawn.
@@ -227,6 +304,13 @@ struct Builder {
     var measures: [Int: (narrowest: Float, widest: Float)] = [:]
     /// Floats' narrowest and widest margin boxes, worked out once each.
     var floatMeasures: [Int: (narrowest: Float, widest: Float)] = [:]
+    /// How wide the padding box of each positioned block met so far is, for what's placed in it.
+    var paddingWidths: [Int: Float] = [:]
+    /// The boxes placed apart, which are laid out as static blocks in their own flows but still hold what's placed in
+    /// them.
+    var placedApart: Set<Int> = []
+    /// How wide the page is laid out: what a fixed box, or one with no positioned block around it, is placed in.
+    var pageWidth: Float = 0
 
     /// How deep tables and floats are laid out apart from the flow they're in. Each level lays out the next by calling
     /// back into the walk, so it's bounded; tables and floats deeper still are laid out as blocks.
@@ -313,6 +397,10 @@ struct Builder {
                 if style.display == .none {
                     continue
                 }
+                if style.position.isOutOfFlow, depth < Self.maximumNesting {
+                    positioned(index, style: style, into: &flow, depth: depth + 1)
+                    continue
+                }
                 if let side = style.floating, depth < Self.maximumNesting {
                     float(index, style: style, side: side, into: &flow, depth: depth + 1)
                     continue
@@ -335,6 +423,10 @@ struct Builder {
                 default:
                     // Blocks, and parts of tables outside one, or in one nested too deep, as blocks.
                     flow.enterBlock(node: index, style: style)
+                }
+                if style.position != .static || placedApart.contains(index), style.display.isBlock,
+                   let box = flow.boxes.last, box.node == index {
+                    paddingWidths[index] = max(0, box.width - style.borderWidth[1] - style.borderWidth[3])
                 }
                 steps.append(.exit(index))
                 steps.append(contentsOf: children[index].reversed().map { .enter($0) })
@@ -402,6 +494,85 @@ struct Builder {
         // Its margin box, which is what's beside the flow; what overflows a height it sets is drawn, but takes no room.
         let height = own.boxes.first { $0.node == index }.map { $0.y + $0.height + inner.margin[2].resolve(0) } ?? own.height
         flow.addFloat(Flow.FloatContent(side: side, clear: style.clear, width: width, height: height, output: own.output))
+    }
+
+    // MARK: Positioned boxes
+
+    /// Lays out the absolutely positioned or fixed box `index` in a flow of its own, as wide as its style says, as
+    /// wide as its `left` and `right` leave, or shrunk to its content, and notes it in `flow` to be placed once the
+    /// page is laid out. It takes no room in the flow, nor in one that's measuring.
+    private mutating func positioned(_ index: Int, style: Style, into flow: inout Flow, depth: Int) {
+        guard flow.purpose == .layout else {
+            return
+        }
+        let containing = containingBlock(of: index, style: style)
+        let width = containing.flatMap { paddingWidths[$0] } ?? pageWidth
+        let outer = nodes[index].parent.flatMap { styles[$0] } ?? Style.page
+        var inner = style
+        inner.position = .static
+        inner.margin = style.margin.map { $0 == .auto ? .px(0) : .px($0.resolve(width)) }
+        inner.padding = style.padding.map { .px($0.resolve(width)) }
+        if case .percent = style.width {
+            inner.width = .px(style.width.resolve(width))
+        }
+        inner.maxWidth = style.maxWidth.map { .px($0.resolve(width)) }
+        inner.minWidth = style.minWidth.map { .px($0.resolve(width)) }
+
+        let margins = inner.margin[1].resolve(0) + inner.margin[3].resolve(0)
+        let insets = inner.padding[1].resolve(0) + inner.padding[3].resolve(0) + inner.borderWidth[1] + inner.borderWidth[3]
+        let left = style.offsets[3]?.resolve(width)
+        let right = style.offsets[1]?.resolve(width)
+        var outerWidth: Float
+        if case let .px(pixels) = inner.width, names[index] != "img" {
+            outerWidth = pixels + (inner.display == .table ? 0 : insets) + margins
+        } else if let left, let right, names[index] != "img" {
+            outerWidth = width - left - right
+        } else {
+            let measure = measureFloat(index, style: inner, outer: outer, depth: depth)
+            outerWidth = min(max(measure.narrowest, width - (left ?? 0) - (right ?? 0)), measure.widest)
+        }
+        // max- and min-width hold the content's width, as they do in the flow, and win over what's worked out above.
+        var content = outerWidth - (inner.display == .table ? 0 : insets) - margins
+        if case let .px(maximum)? = inner.maxWidth {
+            content = min(content, maximum)
+        }
+        if case let .px(minimum)? = inner.minWidth {
+            content = max(content, minimum)
+        }
+        outerWidth = max(0, content) + (inner.display == .table ? 0 : insets) + margins
+        if inner.width == .auto, names[index] != "img" {
+            inner.width = .px(max(0, content))
+        }
+
+        placedApart.insert(index)
+        var own = Flow(width: outerWidth, style: outer, fonts: fonts)
+        let laid = styles[index]
+        styles[index] = inner
+        lay([index], into: &own, depth: depth)
+        own.finish()
+        own.holdFloats(in: index, style: inner)
+        styles[index] = laid
+        let height = own.boxes.first { $0.node == index }.map { $0.y + $0.height + inner.margin[2].resolve(0) } ?? own.height
+        flow.addPositioned(Flow.Positioned(
+            node: index, output: own.output, width: outerWidth, height: height, x: 0, y: 0, style: style,
+            containing: containing
+        ))
+    }
+
+    /// The element an absolutely positioned box is placed in: the nearest around it that's positioned, or `nil` for
+    /// the page, which a fixed box is always placed in, as on a page that isn't scrolled.
+    private func containingBlock(of index: Int, style: Style) -> Int? {
+        guard style.position == .absolute else {
+            return nil
+        }
+        var at = nodes[index].parent
+        while let element = at {
+            if let outer = styles[element], outer.position != .static || placedApart.contains(element), outer.display.isBlock {
+                return element
+            }
+            at = nodes[element].parent
+        }
+        return nil
     }
 
     // How narrow and how wide a float's margin box can be: its content laid out as narrow as it goes, then on as few

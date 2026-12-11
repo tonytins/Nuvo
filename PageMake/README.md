@@ -80,7 +80,8 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
   repeat; `font-family`, `font-size`, `font-weight`, `font-style`, `font`, and
   `line-height`; `text-decoration`; `text-align`, with browsers' `-webkit-center` and its kin, which move blocks too;
   `white-space`; `list-style-type` and `list-style`'s type; `margin`, `padding`, and `border` and their sides;
-  `width`, `min-width`, `max-width`, and `height` in pixels; `float` and `clear`; `border-spacing`; and `vertical-align` on cells. Anything else is
+  `width`, `min-width`, `max-width`, and `height` in pixels; `float` and `clear`;
+  `position`, `top`, `right`, `bottom`, `left`, and `z-index`; `border-spacing`; and `vertical-align` on cells. Anything else is
   skipped.
 - **Fonts:** the Liberation fonts (SIL OFL 1.1), Serif, Sans, and Mono, each regular, bold, italic, and bold italic.
   They match the widths of Times New Roman, Arial, and Courier New, so pages of FrontPage's and Dreamweaver's day wrap
@@ -136,6 +137,13 @@ Set `PGMK_TIMING=1` to have it say on standard error how long each part of each 
   narrow for its first word moves below them. A float met partway through a line goes under it rather than beside
   it. Blocks go under floats, as CSS has them, but so do tables and blocks with `overflow`, which CSS moves beside
   them.
+- Absolutely positioned and fixed boxes are laid out in flows of their own and placed in the padding box of the
+  positioned block around them, or the page, by their offsets; an `auto` offset keeps where the box would have been
+  in the flow. A fixed box is drawn where it would be on a page that isn't scrolled, so it scrolls away with the
+  rest. A box with both `top` and `bottom` isn't stretched between them. Each is drawn as a layer of its own over
+  the page, or under it for a negative `z-index`, ordered by `z-index` across the whole page rather than within
+  the box that holds it. `position: relative` moves a block and what's in it, but not an inline element, and takes
+  its `top` and `bottom` only in pixels; `sticky` is drawn as `relative`.
 - In a table, text that isn't in a cell, and elements that aren't rows, cells, or captions, aren't drawn, where
   browsers draw them before the table.
 - Inline elements draw their background, but not their margins, padding, or borders. Every border is drawn solid.

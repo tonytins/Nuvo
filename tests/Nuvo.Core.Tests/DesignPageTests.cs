@@ -133,6 +133,16 @@ public sealed class DesignPageTests
     }
 
     [Fact]
+    public void WhatsDrawnOverAnElementWrittenAfterItIsChosen()
+    {
+        // The div is written before the p but drawn after it, as a positioned box over the page is.
+        var drawn = Drawn(("html", 0, 0, 100, 100), ("body", 0, 0, 100, 100), ("p", 0, 40, 100, 20), ("div", 0, 30, 100, 20));
+
+        Assert.Equal(3, drawn.ElementAt(80, 45));
+        Assert.Equal(5, drawn.ElementAt(80, 55));
+    }
+
+    [Fact]
     public void AnElementOnSeveralLinesIsAroundThemAll()
     {
         var drawn = Drawn(("b", 50, 0, 50, 20), ("b", 0, 20, 30, 20), ("div", 0, 0, 0, 0));

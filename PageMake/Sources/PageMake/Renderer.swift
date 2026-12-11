@@ -80,15 +80,22 @@ public final class Renderer {
                 sizes[node] = ImageSize(width: Float(file.width), height: Float(file.height))
             }
         }
-        var layout = PageLayout(nodes: request.nodes, width: request.width, linked: request.linked, images: sizes, fonts: library)
+        var layout = PageLayout(
+            nodes: request.nodes, width: request.width, viewportHeight: request.height, linked: request.linked,
+            images: sizes, fonts: library
+        )
         let laidOut = clock.now
 
         let top = request.top ?? 0
         let bottom = top + request.height
-        let shown = layout.pieces.filter { $0.y < bottom && $0.y + $0.height > top && $0.width > 0 }
-        let shownMarkers = layout.markers.filter {
-            $0.textTop < bottom && $0.textTop + $0.ascent + $0.descent > top
+        func isShown(_ piece: PageLayout.Piece) -> Bool {
+            piece.y < bottom && piece.y + piece.height > top && piece.width > 0
         }
+        func isShown(_ marker: PageLayout.Marker) -> Bool {
+            marker.textTop < bottom && marker.textTop + marker.ascent + marker.descent > top
+        }
+        let shown = layout.pieces.filter(isShown)
+        let shownMarkers = layout.markers.filter(isShown)
         var fonts: [Face: Font] = [:]
         for face in Set(shown.map(\.style.face) + shownMarkers.map(\.style.face)) {
             var extra = Set<Int32>()
@@ -111,21 +118,24 @@ public final class Renderer {
         BeginTextureMode(target)
         // What a browser draws behind a page that sets no background of its own.
         ClearBackground(Self.color(layout.background ?? .white))
-        // Boxes come parents first, so what's inside is drawn over what it's in; then the text over all of them.
-        for box in layout.boxes where box.y < bottom && box.y + box.height > top {
-            draw(box, top: top, backgrounds: backgrounds)
-        }
-        for picture in layout.pictures where picture.y < bottom && picture.y + picture.height > top {
-            draw(picture, texture: textures[picture.node], top: top)
-        }
-        for marker in shownMarkers {
-            if let font = fonts[marker.style.face] {
-                draw(marker, font: font, top: top)
+        // A layer at a time, each over the one before. In each, boxes come parents first, so what's inside is drawn over
+        // what it's in; then the text over all of them.
+        for layer in layout.layers {
+            for box in layout.boxes[layer.boxes] where box.y < bottom && box.y + box.height > top {
+                draw(box, top: top, backgrounds: backgrounds)
             }
-        }
-        for piece in shown {
-            if let font = fonts[piece.style.face] {
-                draw(piece, of: layout.texts[piece.node], font: font, top: top)
+            for picture in layout.pictures[layer.pictures] where picture.y < bottom && picture.y + picture.height > top {
+                draw(picture, texture: textures[picture.node], top: top)
+            }
+            for marker in layout.markers[layer.markers] where isShown(marker) {
+                if let font = fonts[marker.style.face] {
+                    draw(marker, font: font, top: top)
+                }
+            }
+            for piece in layout.pieces[layer.pieces] where isShown(piece) {
+                if let font = fonts[piece.style.face] {
+                    draw(piece, of: layout.texts[piece.node], font: font, top: top)
+                }
             }
         }
         EndTextureMode()

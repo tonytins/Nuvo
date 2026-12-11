@@ -520,10 +520,29 @@ public struct Cascade: Sendable {
         case "right": style.floating = .right
         default: break
         }
+        switch value("position")?.lowercased() {
+        case "relative", "sticky", "-webkit-sticky": style.position = .relative
+        case "absolute": style.position = .absolute
+        case "fixed": style.position = .fixed
+        default: break
+        }
+        for (index, side) in Shorthands.sides.enumerated() {
+            if let offset = value(side).flatMap({ Length.parse($0, em: em) }), offset != .auto {
+                style.offsets[index] = offset
+            }
+        }
+        if let z = value("z-index").flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }) {
+            style.zIndex = z
+        }
         if name == "br" {
             style.floating = nil
+            style.position = .static
         }
-        if style.floating != nil, style.display == .inline {
+        // A box placed apart doesn't float, and, like a float, is a block.
+        if style.position.isOutOfFlow {
+            style.floating = nil
+        }
+        if style.floating != nil || style.position.isOutOfFlow, style.display == .inline {
             style.display = .block
         }
         switch value("clear")?.lowercased() {

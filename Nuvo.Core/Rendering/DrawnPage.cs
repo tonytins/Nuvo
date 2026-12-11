@@ -14,7 +14,8 @@ public sealed class DrawnPage(PageTree tree, PageMap map)
     /// <summary>
     /// The innermost element drawn at <paramref name="x"/>, <paramref name="y"/> on the page, or
     /// <see langword="null"/>, as its index in <see cref="PageTree.Structure"/>. Of the elements whose boxes hold the
-    /// point, it's the one written last: what's inside an element is written after it, and so is what's drawn over it.
+    /// point, it's the one drawn last: pgmk lists what's inside an element after it, and what's drawn over it, such
+    /// as a fixed bar written before the page's content, after what it's over.
     /// </summary>
     public int? ElementAt(float x, float y)
     {
@@ -22,7 +23,7 @@ public sealed class DrawnPage(PageTree tree, PageMap map)
         foreach (var box in Map.Boxes)
         {
             if (box.Width > 0 && box.Height > 0 && x >= box.X && x < box.X + box.Width && y >= box.Y && y < box.Y + box.Height
-                && Tree.ElementOf(box.Node) is { } element && (found is null || element > found))
+                && Tree.ElementOf(box.Node) is { } element)
                 found = element;
         }
 

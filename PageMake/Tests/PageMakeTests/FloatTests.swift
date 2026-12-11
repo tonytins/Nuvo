@@ -41,7 +41,7 @@ struct FloatTests {
         ]))
 
         #expect(box(2, in: result)?.x == 692)
-        #expect(pieces(of: 4, in: result).first?.x == 692 - 16)
+        #expect(pieces(of: 4, in: result).first?.x == Float(692 - 16))
     }
 
     @Test func aFloatWithoutAWidthShrinksToItsContent() {
