@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
              x:Class="OmniPage.Gui.App"
              RequestedThemeVariant="Default">
   <!--
@@ -23,6 +24,12 @@
           <SolidColorBrush x:Key="canvasBackground" Color="#303030"/>
           <!-- The chosen element's outline in the design view: Roundhouse's blue, drawn over the page, which is usually light. -->
           <SolidColorBrush x:Key="chosenOutline" Color="#3584E4"/>
+          <!--
+            Selected text in the Code view, which keeps its Dark+ or Light+ syntax colors. AvaloniaEdit's default, the
+            system's accent blue, left blue tags under 2 to 1. These are chosen for those colors: each reads at about 3
+            to 1 or better when selected, except Dark+'s grey punctuation (2.9, and 4.2 unselected).
+          -->
+          <SolidColorBrush x:Key="codeSelection" Color="#2B3A4E"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="text" Color="#333338"/>
@@ -35,6 +42,7 @@
           <SolidColorBrush x:Key="statusBar" Color="#EBEBED"/>
           <SolidColorBrush x:Key="canvasBackground" Color="#F2F2F3"/>
           <SolidColorBrush x:Key="chosenOutline" Color="#3584E4"/>
+          <SolidColorBrush x:Key="codeSelection" Color="#CCE4FF"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -53,6 +61,12 @@
       <Setter Property="Background" Value="{DynamicResource statusBar}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
       <Setter Property="BorderThickness" Value="0,1,0,0"/>
+    </Style>
+    <!-- The text keeps its syntax colors when selected, over a background chosen to read under them. -->
+    <Style Selector="ae|TextArea">
+      <Setter Property="SelectionBrush" Value="{DynamicResource codeSelection}"/>
+      <Setter Property="SelectionForeground" Value="{x:Null}"/>
+      <Setter Property="SelectionBorder" Value="{x:Null}"/>
     </Style>
     <Style Selector="GridSplitter">
       <Setter Property="Background" Value="{DynamicResource border}"/>

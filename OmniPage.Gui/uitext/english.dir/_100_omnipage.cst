@@ -35,6 +35,8 @@ item close window ^Close Window^
 item quit ^Quit^
 item undo ^Undo^
 item redo ^Redo^
+item outline ^Outline^
+item inspector ^Inspector^
 
 // Choosing files
 choose open ^Open a Page^

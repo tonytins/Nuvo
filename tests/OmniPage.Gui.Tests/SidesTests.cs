@@ -1,0 +1,120 @@
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Threading;
+using OmniPage.Gui.Menus;
+
+namespace OmniPage.Gui.Tests;
+
+/// <summary>The outline and the inspector, either side of the page, which the View menu hides and shows.</summary>
+public sealed class SidesTests
+{
+    [Fact]
+    public void BothSidesStartShownAndChecked() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+
+        Assert.True(window.ShowsOutline);
+        Assert.True(window.ShowsInspector);
+        Assert.True(window.SidebarPane.IsVisible);
+        Assert.True(window.Inspector.IsVisible);
+        Assert.True(Item(window, TextKeys.ItemOutline).IsChecked?.Invoke());
+        Assert.True(Item(window, TextKeys.ItemInspector).IsChecked?.Invoke());
+    });
+
+    [Fact]
+    public void TheViewMenuHidesTheOutlineAndGivesItsRoomToThePage() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+        var outline = Item(window, TextKeys.ItemOutline);
+
+        outline.Run();
+
+        Assert.False(window.ShowsOutline);
+        Assert.False(outline.IsChecked?.Invoke());
+        Assert.False(window.SidebarPane.IsVisible);
+        Assert.False(window.SidebarSplitter.IsVisible);
+        Assert.Equal(0, window.Columns.ColumnDefinitions[0].Width.Value);
+        Assert.Equal(0, window.Columns.ColumnDefinitions[1].Width.Value);
+        // The other side stays.
+        Assert.True(window.Inspector.IsVisible);
+
+        outline.Run();
+
+        Assert.True(window.ShowsOutline);
+        Assert.True(window.SidebarPane.IsVisible);
+        Assert.Equal(220, window.Columns.ColumnDefinitions[0].Width.Value);
+    });
+
+    [Fact]
+    public void TheViewMenuHidesTheInspectorAndGivesItsRoomToThePage() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+        var inspector = Item(window, TextKeys.ItemInspector);
+
+        inspector.Run();
+
+        Assert.False(window.ShowsInspector);
+        Assert.False(inspector.IsChecked?.Invoke());
+        Assert.False(window.Inspector.IsVisible);
+        Assert.False(window.InspectorSplitter.IsVisible);
+        Assert.Equal(0, window.Columns.ColumnDefinitions[4].Width.Value);
+        Assert.Equal(0, window.Columns.ColumnDefinitions[3].Width.Value);
+        Assert.True(window.SidebarPane.IsVisible);
+
+        inspector.Run();
+
+        Assert.True(window.Inspector.IsVisible);
+        Assert.Equal(260, window.Columns.ColumnDefinitions[4].Width.Value);
+    });
+
+    [Fact]
+    public void ASideComesBackAtTheWidthItWasDraggedTo() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+        // As the splitter leaves it.
+        window.Columns.ColumnDefinitions[4].Width = new GridLength(333);
+
+        window.ShowsInspector = false;
+        window.ShowsInspector = true;
+
+        Assert.Equal(333, window.Columns.ColumnDefinitions[4].Width.Value);
+    });
+
+    [Fact]
+    public void HidingTheSideWithFocusMovesItToTheCode() => TestApp.Run(() =>
+    {
+        const string text = "<p id=a>x</p>";
+        MainWindow window = new() { View = PageView.Split };
+        window.Show();
+        window.Editor.Text = text;
+        TestApp.RunUntil(() => window.StructureIsCurrent, TimeSpan.FromSeconds(10));
+        window.Outline.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.Inspector.ValueBoxes[0].Focus());
+
+        window.ShowsInspector = false;
+
+        Assert.False(window.Inspector.IsKeyboardFocusWithin);
+        Assert.True(window.Editor.TextArea.IsKeyboardFocusWithin);
+        // Leaving the box unchanged changes nothing.
+        Assert.Equal(text, window.Text);
+        window.Close();
+    });
+
+    [Fact]
+    public void SelectedCodeUsesTheSelectionRole() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+        window.Show();
+
+        Assert.True(window.TryFindResource("codeSelection", window.ActualThemeVariant, out var role));
+        Assert.Equal(((ISolidColorBrush)role!).Color, Assert.IsAssignableFrom<ISolidColorBrush>(window.Editor.TextArea.SelectionBrush).Color);
+        // The syntax colors show through.
+        Assert.Null(window.Editor.TextArea.SelectionForeground);
+        window.Close();
+    });
+
+    private static MenuCommand Item(MainWindow window, string key) =>
+        AppMenu.Find(window.Menus, Words.Get(TextKeys.MenuView), Words.Get(key))
+        ?? throw new InvalidOperationException($"The View menu has no {key}.");
+}

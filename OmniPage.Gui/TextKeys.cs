@@ -39,6 +39,8 @@ public static class TextKeys
     public const string ItemQuit = "item quit";
     public const string ItemUndo = "item undo";
     public const string ItemRedo = "item redo";
+    public const string ItemOutline = "item outline";
+    public const string ItemInspector = "item inspector";
 
     // Choosing files
     public const string ChooseOpen = "choose open";

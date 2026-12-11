@@ -41,6 +41,12 @@ public sealed partial class MainWindow : Window
     private int structureEdit = -1;
     // Set while the outline and the editor's selection follow each other, so neither answers the other's change.
     private bool syncingSelection;
+    // Whether the outline and the inspector are shown, and how wide each was last, so hiding one and showing it again
+    // keeps the width it was dragged to.
+    private bool showsOutline = true;
+    private bool showsInspector = true;
+    private GridLength outlineWidth = new(220);
+    private GridLength inspectorWidth = new(260);
     // The outline row the inspector last changed, its tag's name, and the edit that made the change, so the same
     // element is chosen again once the page has been read, rather than whichever the caret is in.
     private (int Index, string Name, int Edit)? inspectedEdit;
@@ -146,6 +152,7 @@ public sealed partial class MainWindow : Window
         // Design, as FrontPage and Dreamweaver start.
         view = PageView.Design;
         ShowView();
+        ShowSides();
         ShowPage(page, Words.Get(TextKeys.StatusStart));
     }
 
@@ -190,6 +197,32 @@ public sealed partial class MainWindow : Window
         {
             view = Enum.IsDefined(value) ? value : PageView.Design;
             ShowView();
+        }
+    }
+
+    /// <summary>Whether the outline and warnings are shown at the left.</summary>
+    public bool ShowsOutline
+    {
+        get => showsOutline;
+        set
+        {
+            if (showsOutline == value)
+                return;
+            showsOutline = value;
+            ShowSides();
+        }
+    }
+
+    /// <summary>Whether the inspector is shown at the right.</summary>
+    public bool ShowsInspector
+    {
+        get => showsInspector;
+        set
+        {
+            if (showsInspector == value)
+                return;
+            showsInspector = value;
+            ShowSides();
         }
     }
 
@@ -689,6 +722,46 @@ public sealed partial class MainWindow : Window
         DrawDesign();
     }
 
+    private void ShowSides()
+    {
+        ShowSide(SidebarPane, SidebarSplitter, 0, 1, showsOutline, ref outlineWidth);
+        ShowSide(Inspector, InspectorSplitter, 4, 3, showsInspector, ref inspectorWidth);
+        RefreshMenus();
+    }
+
+    // A hidden side gives its column and its splitter's up, so the page fills the room.
+    private void ShowSide(Control pane, GridSplitter splitter, int column, int splitterColumn, bool shows, ref GridLength width)
+    {
+        var columns = Columns.ColumnDefinitions;
+        if (shows)
+        {
+            columns[column].Width = width;
+            columns[splitterColumn].Width = new GridLength(4);
+        }
+        else
+        {
+            // The splitter may have changed it since it was shown.
+            if (pane.IsVisible && columns[column].Width.Value > 0)
+                width = columns[column].Width;
+            // Typing mustn't go on into a pane that can't be seen.
+            if (pane.IsKeyboardFocusWithin)
+                FocusPage();
+            columns[column].Width = new GridLength(0);
+            columns[splitterColumn].Width = new GridLength(0);
+        }
+
+        pane.IsVisible = shows;
+        splitter.IsVisible = shows;
+    }
+
+    private void FocusPage()
+    {
+        if (CodePane.IsVisible)
+            Editor.TextArea.Focus();
+        else
+            Focus();
+    }
+
     private List<AppMenuGroup> BuildMenus()
     {
         KeyGesture Ctrl(Key key, KeyModifiers more = KeyModifiers.None) => new(key, KeyModifiers.Control | more);
@@ -717,6 +790,9 @@ public sealed partial class MainWindow : Window
                 ViewItem(PageView.Design, TextKeys.ViewDesign),
                 ViewItem(PageView.Code, TextKeys.ViewCode),
                 ViewItem(PageView.Split, TextKeys.ViewSplit),
+                new MenuSeparator(),
+                new MenuCommand(Words.Get(TextKeys.ItemOutline), () => ShowsOutline = !ShowsOutline, IsChecked: () => ShowsOutline),
+                new MenuCommand(Words.Get(TextKeys.ItemInspector), () => ShowsInspector = !ShowsInspector, IsChecked: () => ShowsInspector),
             ]),
         ];
     }

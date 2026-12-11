@@ -13,10 +13,10 @@ The layout below is what exists today; update it as the project grows.
 
 - `OmniPage.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
   title bar, the Code view (an AvaloniaEdit editor with TextMate's HTML highlighting) and the Design view, which
-  `PageView` switches between, the outline and warnings at the left, the inspector at the right, and the status
-  bar; it opens and saves pages
-  through `OmniPage.Core`, and `UnsavedDialog` asks about unsaved changes. `Structure/` holds `StructureQueue`, which
-  reads a page's structure off the window's thread, and the outline's and warnings' rows. `Design/` holds
+  `PageView` switches between, the outline and warnings at the left, the inspector at the right (the View menu
+  hides either), and the status bar; it opens and saves pages through `OmniPage.Core`, and `UnsavedDialog` asks
+  about unsaved changes. `Structure/` holds `StructureQueue`, which reads a page's structure off the window's
+  thread, and the outline's and warnings' rows. `Design/` holds
   `DesignView`, which draws the page with HtmlRenderer and outlines the chosen element, and `DesignHitTest`, which
   finds the element under a click from element rectangles, since HtmlRenderer's own hit test doesn't. `Inspector/` holds `InspectorPane`, which shows the chosen element's
   attributes and asks the window to set, add, or remove them. `Menus/` holds the menus, shown in the desktop's global menu bar or
