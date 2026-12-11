@@ -10,6 +10,7 @@
         xmlns:properties="using:Nuvo.Gui.Properties"
         xmlns:files="using:Nuvo.Gui.Files"
         xmlns:insert="using:Nuvo.Gui.Insert"
+        xmlns:styles="using:Nuvo.Gui.Styles"
         x:Class="Nuvo.Gui.MainWindow"
         Title="{local:Words 'app name'}"
         Width="1100" Height="720"
@@ -150,6 +151,9 @@
         <panels:PanelStack x:Name="RightStack">
           <panels:PanelGroup x:Name="InspectorGroup" Title="{local:Words 'pane inspector'}" Weight="2">
             <inspector:InspectorPane x:Name="Inspector"/>
+          </panels:PanelGroup>
+          <panels:PanelGroup x:Name="StylesGroup" Title="{local:Words 'pane styles'}" Weight="2">
+            <styles:StylesPane x:Name="StyleRules"/>
           </panels:PanelGroup>
           <panels:PanelGroup x:Name="SnippetsGroup" Title="{local:Words 'pane snippets'}">
             <insert:SnippetsPane x:Name="Snippets"/>

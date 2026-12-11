@@ -15,6 +15,7 @@ using Nuvo.Core.Editing;
 using Nuvo.Core.Pages;
 using Nuvo.Core.Rendering;
 using Nuvo.Core.Structure;
+using Nuvo.Core.Styles;
 using Nuvo.Gui.Design;
 using Nuvo.Gui.Files;
 using Nuvo.Gui.Insert;
@@ -78,6 +79,8 @@ public sealed partial class MainWindow : Window
     private bool applyingTyping;
     // Counts listings of the Files group, so one that finishes after a later one began isn't shown.
     private int latestListing;
+    // The page's stylesheets, as last read for the Styles group; shown only while they're the structure's.
+    private PageStyles styles = PageStyles.Empty;
 
     public MainWindow() : this(PageStructure.Read) { }
 
@@ -780,6 +783,7 @@ public sealed partial class MainWindow : Window
         }
 
         inspectedEdit = null;
+        ReadStyles(read);
         ShowDesignCaret();
         if (focusLinkOnRead && typing.Count == 0)
         {
@@ -801,11 +805,28 @@ public sealed partial class MainWindow : Window
         int? chosen = Outline.SelectedIndex is >= 0 and var index && index < structure.Elements.Count ? index : null;
         var shown = chosen is { } element ? structure.Elements[element] : null;
         Inspector.Show(shown);
+        // Until this structure's stylesheets are read, the last ones would name the wrong elements.
+        StyleRules.Show(styles.Structure == structure ? styles : PageStyles.Empty, styles.Structure == structure ? chosen : null);
         InspectorGroup.Detail = shown is null ? "" : Words.Get(TextKeys.InspectorElement, shown.Name);
         var (anchor, caret) = EditorSelection();
         Properties.Show(shown, structure, BlockEdits.PropertiesOf(structure, anchor, caret));
         Design.Choose(chosen, structure, bringIntoView: !choosingInDesign);
         ShowTagPath(chosen);
+    }
+
+    // Reads the stylesheets of a structure off the window's thread, and shows them once they're read, unless the page
+    // was read again meanwhile. A failure is reported and leaves the group as it was.
+    private void ReadStyles(PageStructure read)
+    {
+        var folder = page.Path is { } path ? Path.GetDirectoryName(path) : null;
+        Fire(async () =>
+        {
+            var found = await Task.Run(() => PageStyles.ReadAsync(read, folder));
+            if (read != structure)
+                return;
+            styles = found;
+            ShowChosen();
+        });
     }
 
     // The tag selector shows the chosen element and those it's inside. Choosing one of its tags keeps those inside

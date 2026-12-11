@@ -160,11 +160,12 @@ public sealed class InsertTests
     });
 
     [Fact]
-    public void SnippetsSitUnderTheInspector() => TestApp.Run(() =>
+    public void SnippetsSitUnderTheInspectorAndStyles() => TestApp.Run(() =>
     {
         MainWindow window = new();
 
-        Assert.Equal([window.InspectorGroup, window.SnippetsGroup], window.RightStack.Groups);
+        // As the early mock had them: Inspector, Styles, then Snippets.
+        Assert.Equal([window.InspectorGroup, window.StylesGroup, window.SnippetsGroup], window.RightStack.Groups);
         Assert.Equal(Pieces.Snippets, window.Snippets.List.ItemsSource);
     });
 }

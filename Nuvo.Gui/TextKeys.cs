@@ -186,4 +186,15 @@ public static class TextKeys
     public const string SnippetDefinitionsTip = "snippet definitions tip";
     public const string SnippetAddress = "snippet address";
     public const string SnippetAddressTip = "snippet address tip";
+
+    // The Styles group
+    public const string PaneStyles = "pane styles";
+    public const string StylesHint = "styles hint";
+    public const string StylesNone = "styles none";
+    public const string StylesAttribute = "styles attribute";
+    public const string StylesAttributeSelector = "styles attribute selector";
+    public const string StylesInPage = "styles in page";
+    public const string StylesUnread = "styles unread";
+    public const string StylesDeclaration = "styles declaration";
+    public const string StylesDeclarationImportant = "styles declaration important";
 }

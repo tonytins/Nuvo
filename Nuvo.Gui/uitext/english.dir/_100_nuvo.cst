@@ -182,3 +182,14 @@ snippet definitions ^Definitions^
 snippet definitions tip ^Terms, each with what it means^
 snippet address ^Address^
 snippet address tip ^How to reach the page's author^
+
+// The Styles group: the CSS rules that style the chosen element. %s in styles declaration is the property, then its value.
+pane styles ^Styles^
+styles hint ^Choose an element to see the rules that style it.^
+styles none ^No rule in the page's stylesheets styles this element.^
+styles attribute ^style attribute^
+styles attribute selector ^This element^
+styles in page ^<style>^
+styles unread ^%s wasn't read, so the design view draws without it. Only stylesheets beside the page are read.^
+styles declaration ^%s: %s^
+styles declaration important ^%s: %s (important)^
