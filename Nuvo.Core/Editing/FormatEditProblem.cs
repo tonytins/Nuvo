@@ -11,4 +11,7 @@ public enum FormatEditProblem
 
     /// <summary>There's no such element around the selection to take away, such as no link to remove.</summary>
     NotFormatted,
+
+    /// <summary>The selection isn't in a block that can be changed so, such as a paragraph to align or make a list.</summary>
+    NoBlock,
 }

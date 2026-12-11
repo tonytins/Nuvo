@@ -88,10 +88,19 @@ inspector value tip ^Press Enter to set it, or Escape to put it back.^
 // The bottom panel, under the page in Design and Split views
 pane properties ^Properties^
 properties hint ^Choose an element to see its properties.^
-properties nothing here ^Nothing here for <%s> yet. The inspector shows its attributes.^
 properties format ^Format^
 properties link ^Link^
 properties link tip ^Press Enter to set it, or Escape to put it back.^
+properties target ^Target^
+properties target none ^None^
+properties align left ^Align Left^
+properties align center ^Center^
+properties align right ^Align Right^
+properties align justify ^Justify^
+properties bulleted list ^Bulleted List^
+properties numbered list ^Numbered List^
+properties more ^Show More^
+properties less ^Show Less^
 format paragraph ^Paragraph^
 format heading ^Heading %s^
 format preformatted ^Preformatted^
@@ -122,6 +131,7 @@ tag no end tag ^<%s> wasn't changed, since its end tag is left out.^
 typing not in text ^The caret isn't in the page's text, so nothing was typed.^
 typing crosses block ^The design view doesn't join blocks yet. The Code view can.^
 format nothing selected ^Select some text first.^
+format no block ^This text isn't in a paragraph or list that can change that way.^
 format no link ^There's no link here to remove.^
 status design failed ^pgmk couldn't draw the page: %s^
 status renderer stopped ^pgmk stopped while drawing the page. It starts again with the next change.^

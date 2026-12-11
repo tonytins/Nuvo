@@ -54,7 +54,7 @@ public sealed partial class MainWindow : Window
     private GridLength inspectorWidth = new(260);
     // The same for the bottom panel's height.
     private bool showsProperties = true;
-    private GridLength propertiesHeight = new(120);
+    private GridLength propertiesHeight = new(130);
     // The outline row the inspector last changed, its tag's name, and the edit that made the change, so the same
     // element is chosen again once the page has been read, rather than whichever the caret is in.
     private (int Index, string Name, int Edit)? inspectedEdit;
@@ -158,11 +158,16 @@ public sealed partial class MainWindow : Window
             EditChosen((text, element) => AttributeEdits.Add(text, element, name, value));
         Inspector.RemoveAttribute = attribute =>
             EditChosen((text, element) => AttributeEdits.Remove(text, element, attribute));
-        Properties.Rename = name => EditChosen((text, element) => TagEdits.Rename(text, element, name));
-        Properties.SetLink = value => EditChosen((text, element) =>
-            element.Attributes.FirstOrDefault(attribute => string.Equals(attribute.Name, "href", StringComparison.OrdinalIgnoreCase)) is { } href
-                ? AttributeEdits.SetValue(text, element, href, value)
-                : AttributeEdits.Add(text, element, "href", value));
+        Properties.Rename = name => Enqueue((read, anchor, caret) => Formatted(BlockEdits.Rename(read, anchor, caret, name)));
+        Properties.Strong = MakeStrong;
+        Properties.Emphasis = MakeEmphasis;
+        Properties.Align = alignment => Enqueue((read, anchor, caret) => Formatted(BlockEdits.Align(read, anchor, caret, alignment)));
+        Properties.List = kind => Enqueue((read, anchor, caret) => Formatted(BlockEdits.List(read, anchor, caret, kind)));
+        Properties.SetLink = (link, value) => EditElement(link, (text, element) => SetOrAdd(text, element, "href", value));
+        Properties.SetTarget = (link, value) => EditElement(link, (text, element) =>
+            value is not null ? SetOrAdd(text, element, "target", value)
+            : FindAttribute(element, "target") is { } target ? AttributeEdits.Remove(text, element, target)
+            : new TextEdit(element.Start, 0, ""));
         Editor.TextArea.Caret.PositionChanged += (_, _) =>
         {
             OutlineCaret();
@@ -668,7 +673,8 @@ public sealed partial class MainWindow : Window
         int? chosen = Outline.SelectedIndex is >= 0 and var index && index < structure.Elements.Count ? index : null;
         var shown = chosen is { } element ? structure.Elements[element] : null;
         Inspector.Show(shown);
-        Properties.Show(shown);
+        var (anchor, caret) = EditorSelection();
+        Properties.Show(shown, structure, BlockEdits.PropertiesOf(structure, anchor, caret));
         Design.Choose(chosen, structure, bringIntoView: !choosingInDesign);
         ShowTagPath(chosen);
     }
@@ -835,23 +841,22 @@ public sealed partial class MainWindow : Window
 
             var make = typing.Dequeue();
             var area = Editor.TextArea;
-            var caret = area.Caret.Offset;
-            var anchor = caret;
-            if (!area.Selection.IsEmpty && area.Selection.SurroundingSegment is { } selected)
-                anchor = caret == selected.Offset ? selected.EndOffset : selected.Offset;
+            var (anchor, caret) = EditorSelection();
 
             PendingEdit? made;
             try
             {
                 made = make(structure, anchor, caret);
             }
-            catch (Exception refusal) when (refusal is TypingEditException or FormatEditException)
+            catch (Exception refusal) when (refusal is TypingEditException or FormatEditException or TagEditException or AttributeEditException)
             {
                 typing.Clear();
                 focusLinkOnRead = false;
                 // Backspace at the page's start, or Delete at its end, has nothing to do, and says nothing.
                 if (Refusal(refusal) is { } words)
                     ShowStatus(words, isProblem: true);
+                // A control the refusal came from, such as Format, goes back to what the page says.
+                ShowChosen();
                 return changed;
             }
 
@@ -900,28 +905,40 @@ public sealed partial class MainWindow : Window
         FormatEditException { Problem: FormatEditProblem.NotInText } => Words.Get(TextKeys.TypingNotInText),
         FormatEditException { Problem: FormatEditProblem.NothingSelected } => Words.Get(TextKeys.FormatNothingSelected),
         FormatEditException { Problem: FormatEditProblem.NotFormatted } => Words.Get(TextKeys.FormatNoLink),
+        FormatEditException { Problem: FormatEditProblem.NoBlock } => Words.Get(TextKeys.FormatNoBlock),
+        TagEditException tag => Describe(tag),
+        AttributeEditException attribute => Describe(attribute),
         _ => null,
     };
 
     // The design view shows the editor's caret and selection while the structure it draws is the text's.
     private void ShowDesignCaret()
     {
+        var (anchor, caret) = EditorSelection();
+        Design.ShowCaret(anchor, caret, StructureIsCurrent ? structure : null);
+    }
+
+    // The editor's selection, where it began and where the caret is; both the caret when nothing's selected.
+    private (int Anchor, int Caret) EditorSelection()
+    {
         var area = Editor.TextArea;
         var caret = area.Caret.Offset;
         var anchor = caret;
         if (!area.Selection.IsEmpty && area.Selection.SurroundingSegment is { } selected)
             anchor = caret == selected.Offset ? selected.EndOffset : selected.Offset;
-        Design.ShowCaret(anchor, caret, StructureIsCurrent ? structure : null);
+        return (anchor, caret);
     }
 
-    // Makes an inspector edit to the element it shows, as one change to the text that one Undo takes back, then reads
-    // the page again at once. Refused, it's reported and the page is left as it was.
-    // A designer edit to the chosen element, from the inspector or Properties. After a rename, the element is chosen
-    // again by the selection the outline made, which the edit falls inside, rather than by its old name.
-    private bool EditChosen(Func<string, PageElement, TextEdit> makeEdit)
+    // An inspector edit to the element it shows.
+    private bool EditChosen(Func<string, PageElement, TextEdit> makeEdit) =>
+        Inspector.Element is { } element && EditElement(element, makeEdit);
+
+    // Makes a designer edit to an element's tag, as one change to the text that one Undo takes back, then reads the
+    // page again at once. Refused, it's reported and the page is left as it was. The chosen element stays chosen;
+    // after a rename, it's chosen again by the selection the outline made, which the edit falls inside, rather than
+    // by its old name.
+    private bool EditElement(PageElement element, Func<string, PageElement, TextEdit> makeEdit)
     {
-        if (Inspector.Element is not { } element)
-            return false;
         // The element's places are only right for the text they were read from.
         if (!StructureIsCurrent)
         {
@@ -950,8 +967,9 @@ public sealed partial class MainWindow : Window
         if (edit.IsEmpty)
             return true;
         var index = Outline.SelectedIndex;
+        var chosen = index >= 0 && index < structure.Elements.Count ? structure.Elements[index].Name : null;
         Editor.Document.Replace(edit.Offset, edit.Length, edit.Text);
-        inspectedEdit = (index, element.Name, edits);
+        inspectedEdit = chosen is null ? null : (index, chosen, edits);
         structureTimer.Stop();
         RequestStructure();
         return true;
@@ -1209,6 +1227,15 @@ public sealed partial class MainWindow : Window
         if (change.Property == NativeMenu.IsNativeMenuExportedProperty && MenuButton is not null)
             MenuButton.IsVisible = !NativeMenu.GetIsNativeMenuExported(this);
     }
+
+    private static PageAttribute? FindAttribute(PageElement element, string name) =>
+        element.Attributes.FirstOrDefault(attribute => string.Equals(attribute.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    // Sets an attribute's value, adding it when the element hasn't got it.
+    private static TextEdit SetOrAdd(string text, PageElement element, string name, string value) =>
+        FindAttribute(element, name) is { } attribute
+            ? AttributeEdits.SetValue(text, element, attribute, value)
+            : AttributeEdits.Add(text, element, name, value);
 }
 
 /// <summary>An edit worked out from the page and the selection, and the selection after it.</summary>

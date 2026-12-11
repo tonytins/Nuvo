@@ -40,7 +40,7 @@ public static class FormatEdits
         ArgumentNullException.ThrowIfNull(structure);
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(alike);
-        var (from, to) = Ordered(structure, start, end);
+        var (from, to) = Markup.Ordered(structure, start, end);
         if (Markup.RunIndexAt(structure, from) is null)
             throw new FormatEditException(FormatEditProblem.NotInText);
         if (Around(structure, from, to, alike) is { } formatted)
@@ -58,7 +58,7 @@ public static class FormatEdits
     public static FormatEdit Link(PageStructure structure, int start, int end)
     {
         ArgumentNullException.ThrowIfNull(structure);
-        var (from, to) = Ordered(structure, start, end);
+        var (from, to) = Markup.Ordered(structure, start, end);
         if (Markup.RunIndexAt(structure, from) is null)
             throw new FormatEditException(FormatEditProblem.NotInText);
         if (from == to)
@@ -71,7 +71,7 @@ public static class FormatEdits
     public static FormatEdit Unlink(PageStructure structure, int start, int end)
     {
         ArgumentNullException.ThrowIfNull(structure);
-        var (from, to) = Ordered(structure, start, end);
+        var (from, to) = Markup.Ordered(structure, start, end);
         if (Around(structure, from, to, Links) is not { } link)
             throw new FormatEditException(FormatEditProblem.NotFormatted);
         return Unwrap(structure, from, to, link, whole: true);
@@ -85,7 +85,7 @@ public static class FormatEdits
     {
         ArgumentNullException.ThrowIfNull(structure);
         ArgumentNullException.ThrowIfNull(names);
-        var (from, to) = Ordered(structure, start, end);
+        var (from, to) = Markup.Ordered(structure, start, end);
         if (structure.ElementAround(from, to) is not { } inner)
             return null;
         var chain = structure.AncestorsOf(inner);
@@ -104,7 +104,7 @@ public static class FormatEdits
     private static FormatEdit Wrap(PageStructure structure, int from, int to, string startTag, string name, IReadOnlyCollection<string> alike)
     {
         var text = structure.Text;
-        List<Change> changes = [];
+        List<Markup.Change> changes = [];
         Stack<(int From, int To, int? Container)> work = new();
         work.Push((from, to, structure.ElementAround(from, to)));
         while (work.TryPop(out var piece))
@@ -163,17 +163,17 @@ public static class FormatEdits
             {
                 if (groupStart is { } at && Markup.HasContent(structure, at, groupEnd))
                 {
-                    changes.Add(new Change(at, 0, startTag));
-                    changes.Add(new Change(groupEnd, 0, $"</{name}>"));
+                    changes.Add(new Markup.Change(at, 0, startTag));
+                    changes.Add(new Markup.Change(groupEnd, 0, $"</{name}>"));
                     foreach (var element in structure.Elements)
                     {
                         if (element.Start >= groupEnd)
                             break;
                         if (element.Start < at || element.End > groupEnd || !alike.Contains(element.Name))
                             continue;
-                        changes.Add(new Change(element.Start, element.StartTagEnd - element.Start, ""));
+                        changes.Add(new Markup.Change(element.Start, element.StartTagEnd - element.Start, ""));
                         if (Markup.EndTagStart(text, element) is { } endTag)
-                            changes.Add(new Change(endTag, element.End - endTag, ""));
+                            changes.Add(new Markup.Change(endTag, element.End - endTag, ""));
                     }
                 }
 
@@ -181,7 +181,7 @@ public static class FormatEdits
             }
         }
 
-        return Made(text, changes, from, to);
+        return Markup.Made(text, changes, from, to);
     }
 
     // Takes the element at formatted away from from to to: wholly, or, for part of it, by closing it before the
@@ -199,16 +199,16 @@ public static class FormatEdits
         var chainTo = Inside(structure, formatted, to);
         var keepsBefore = !whole && (chainFrom.Count > 0 || Markup.HasContent(structure, element.StartTagEnd, from));
         var keepsAfter = !whole && (chainTo.Count > 0 || Markup.HasContent(structure, to, Markup.ContentEnd(text, element)));
-        List<Change> changes = [];
+        List<Markup.Change> changes = [];
         if (keepsBefore)
-            changes.Add(new Change(from, 0, Close(structure, chainFrom) + $"</{element.Name}>" + Open(structure, chainFrom)));
+            changes.Add(new Markup.Change(from, 0, Close(structure, chainFrom) + $"</{element.Name}>" + Open(structure, chainFrom)));
         else
-            changes.Add(new Change(element.Start, element.StartTagEnd - element.Start, ""));
+            changes.Add(new Markup.Change(element.Start, element.StartTagEnd - element.Start, ""));
         if (keepsAfter)
-            changes.Add(new Change(to, 0, Close(structure, chainTo) + Markup.StartTagWithoutId(text, element) + Open(structure, chainTo)));
+            changes.Add(new Markup.Change(to, 0, Close(structure, chainTo) + Markup.StartTagWithoutId(text, element) + Open(structure, chainTo)));
         else if (Markup.EndTagStart(text, element) is { } endTag)
-            changes.Add(new Change(endTag, element.End - endTag, ""));
-        return Made(text, changes, from, to);
+            changes.Add(new Markup.Change(endTag, element.End - endTag, ""));
+        return Markup.Made(text, changes, from, to);
     }
 
     // The elements inside formatted that place is in, outermost first.
@@ -274,45 +274,4 @@ public static class FormatEdits
         items.Sort((one, other) => one.Start.CompareTo(other.Start));
         return items;
     }
-
-    // The changes as one edit, from the first to the last, and the selection over the same text: its start after
-    // what's put in where it starts, so inside a new element, and its end before what's put in where it ends.
-    private static FormatEdit Made(string text, List<Change> changes, int from, int to)
-    {
-        if (changes.Count == 0)
-            return new FormatEdit(new TextEdit(from, 0, ""), from, to);
-        changes.Sort((one, other) => one.Offset != other.Offset ? one.Offset.CompareTo(other.Offset) : one.Length.CompareTo(other.Length));
-        var first = changes[0].Offset;
-        var last = changes.Max(change => change.Offset + change.Length);
-        var written = new StringBuilder();
-        var at = first;
-        var start = from;
-        var end = to;
-        foreach (var change in changes)
-        {
-            // Changes never overlap; one that did would be a mistake here, and is left out rather than garbling the page.
-            if (change.Offset < at)
-                continue;
-            written.Append(text, at, change.Offset - at).Append(change.Text);
-            at = change.Offset + change.Length;
-            var grows = change.Text.Length - change.Length;
-            if (change.Offset < from || (change.Offset == from && change.Length == 0))
-                start += grows;
-            if (change.Offset + change.Length <= to && !(change.Length == 0 && change.Offset == to))
-                end += grows;
-        }
-
-        written.Append(text, at, last - at);
-        return new FormatEdit(new TextEdit(first, last - first, written.ToString()), start, Math.Max(start, end));
-    }
-
-    private static (int From, int To) Ordered(PageStructure structure, int start, int end)
-    {
-        var length = structure.Text.Length;
-        start = Math.Clamp(start, 0, length);
-        end = Math.Clamp(end, 0, length);
-        return start <= end ? (start, end) : (end, start);
-    }
-
-    private readonly record struct Change(int Offset, int Length, string Text);
 }

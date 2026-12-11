@@ -92,10 +92,19 @@ public static class TextKeys
     // The bottom panel, under the page in Design and Split views
     public const string PaneProperties = "pane properties";
     public const string PropertiesHint = "properties hint";
-    public const string PropertiesNothingHere = "properties nothing here";
     public const string PropertiesFormat = "properties format";
     public const string PropertiesLink = "properties link";
     public const string PropertiesLinkTip = "properties link tip";
+    public const string PropertiesTarget = "properties target";
+    public const string PropertiesTargetNone = "properties target none";
+    public const string PropertiesAlignLeft = "properties align left";
+    public const string PropertiesAlignCenter = "properties align center";
+    public const string PropertiesAlignRight = "properties align right";
+    public const string PropertiesAlignJustify = "properties align justify";
+    public const string PropertiesBulletedList = "properties bulleted list";
+    public const string PropertiesNumberedList = "properties numbered list";
+    public const string PropertiesMore = "properties more";
+    public const string PropertiesLess = "properties less";
     public const string FormatParagraph = "format paragraph";
     public const string FormatHeading = "format heading";
     public const string FormatPreformatted = "format preformatted";
@@ -126,6 +135,7 @@ public static class TextKeys
     public const string TypingNotInText = "typing not in text";
     public const string TypingCrossesBlock = "typing crosses block";
     public const string FormatNothingSelected = "format nothing selected";
+    public const string FormatNoBlock = "format no block";
     public const string FormatNoLink = "format no link";
     public const string StatusDesignFailed = "status design failed";
     public const string StatusRendererStopped = "status renderer stopped";

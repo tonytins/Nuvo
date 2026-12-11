@@ -1,3 +1,4 @@
+using System.Text;
 using Nuvo.Core.Structure;
 
 namespace Nuvo.Core.Editing;
@@ -100,4 +101,45 @@ internal static class Markup
             return plain;
         }
     }
+
+    // The changes as one edit, from the first to the last, and the selection over the same text: its start after
+    // what's put in where it starts, so inside a new element, and its end before what's put in where it ends.
+    internal static FormatEdit Made(string text, List<Change> changes, int from, int to)
+    {
+        if (changes.Count == 0)
+            return new FormatEdit(new TextEdit(from, 0, ""), from, to);
+        changes.Sort((one, other) => one.Offset != other.Offset ? one.Offset.CompareTo(other.Offset) : one.Length.CompareTo(other.Length));
+        var first = changes[0].Offset;
+        var last = changes.Max(change => change.Offset + change.Length);
+        var written = new StringBuilder();
+        var at = first;
+        var start = from;
+        var end = to;
+        foreach (var change in changes)
+        {
+            // Changes never overlap; one that did would be a mistake here, and is left out rather than garbling the page.
+            if (change.Offset < at)
+                continue;
+            written.Append(text, at, change.Offset - at).Append(change.Text);
+            at = change.Offset + change.Length;
+            var grows = change.Text.Length - change.Length;
+            if (change.Offset < from || (change.Offset == from && change.Length == 0))
+                start += grows;
+            if (change.Offset + change.Length <= to && !(change.Length == 0 && change.Offset == to))
+                end += grows;
+        }
+
+        written.Append(text, at, last - at);
+        return new FormatEdit(new TextEdit(first, last - first, written.ToString()), start, Math.Max(start, end));
+    }
+
+    internal static (int From, int To) Ordered(PageStructure structure, int start, int end)
+    {
+        var length = structure.Text.Length;
+        start = Math.Clamp(start, 0, length);
+        end = Math.Clamp(end, 0, length);
+        return start <= end ? (start, end) : (end, start);
+    }
+
+    internal readonly record struct Change(int Offset, int Length, string Text);
 }
