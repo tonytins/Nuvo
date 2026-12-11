@@ -10,12 +10,14 @@ using Avalonia.Threading;
 using AvaloniaEdit.Editing;
 using AvaloniaEdit.TextMate;
 using FluentIcons.Common;
+using Nuvo.Core.Design;
 using Nuvo.Core.Editing;
 using Nuvo.Core.Pages;
 using Nuvo.Core.Rendering;
 using Nuvo.Core.Structure;
 using Nuvo.Gui.Design;
 using Nuvo.Gui.Files;
+using Nuvo.Gui.Insert;
 using Nuvo.Gui.Inspector;
 using Nuvo.Gui.Menus;
 using Nuvo.Gui.Structure;
@@ -171,6 +173,16 @@ public sealed partial class MainWindow : Window
             value is not null ? SetOrAdd(text, element, "target", value)
             : FindAttribute(element, "target") is { } target ? AttributeEdits.Remove(text, element, target)
             : new TextEdit(element.Start, 0, ""));
+        Common.Insert = InsertCommon;
+        Snippets.Insert = snippet =>
+        {
+            InsertPiece(snippet.Piece, block: true);
+            // The list had the keyboard; what's typed next goes in the snippet.
+            if (DesignPane.IsVisible)
+                Design.Focus();
+            else
+                Editor.TextArea.Focus();
+        };
         Editor.TextArea.Caret.PositionChanged += (_, _) =>
         {
             OutlineCaret();
@@ -197,6 +209,7 @@ public sealed partial class MainWindow : Window
         AskWhatToOpen = AskWhatToOpenAsync;
         AskWhereToSave = AskWhereToSaveAsync;
         AskAboutChanges = name => new UnsavedDialog(name).ShowDialog<UnsavedChoice>(this);
+        AskForImage = AskForImageAsync;
 
         Menus = BuildMenus();
         NativeMenu.SetMenu(this, nativeMenu);
@@ -280,6 +293,9 @@ public sealed partial class MainWindow : Window
 
     /// <summary>Asks what to do with unsaved changes to the page of this name; tests answer it themselves.</summary>
     public Func<string, Task<UnsavedChoice>> AskAboutChanges { get; set; }
+
+    /// <summary>Asks which image to put in, giving its path, or <see langword="null"/>; tests answer it themselves.</summary>
+    public Func<Task<string?>> AskForImage { get; set; }
 
     /// <summary>How the page is shown: its design, its code, or both.</summary>
     public PageView View
@@ -547,6 +563,24 @@ public sealed partial class MainWindow : Window
             FileTypeFilter =
             [
                 new FilePickerFileType(Words.Get(TextKeys.FilesPages)) { Patterns = ["*.html", "*.htm", "*.xhtml"] },
+                new FilePickerFileType(Words.Get(TextKeys.FilesAll)) { Patterns = ["*"] },
+            ],
+        });
+        return files is [var file] ? file.TryGetLocalPath() : null;
+    }
+
+    private async Task<string?> AskForImageAsync()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Words.Get(TextKeys.ChooseImage),
+            AllowMultiple = false,
+            SuggestedStartLocation = page.Path is { } open && Path.GetDirectoryName(open) is { } folder
+                ? await StorageProvider.TryGetFolderFromPathAsync(folder)
+                : null,
+            FileTypeFilter =
+            [
+                new FilePickerFileType(Words.Get(TextKeys.FilesImages)) { Patterns = ["*.png", "*.gif", "*.jpg", "*.jpeg", "*.webp", "*.svg", "*.bmp"] },
                 new FilePickerFileType(Words.Get(TextKeys.FilesAll)) { Patterns = ["*"] },
             ],
         });
@@ -915,6 +949,63 @@ public sealed partial class MainWindow : Window
 
         return Formatted(FormatEdits.Link(read, anchor, caret));
     });
+
+    // The Common bar's pieces: blocks go after the block the caret is in, the rest at the caret.
+    private void InsertCommon(CommonPiece piece)
+    {
+        switch (piece)
+        {
+            case CommonPiece.Link:
+                InsertLink();
+                break;
+            case CommonPiece.Image:
+                Fire(InsertImageAsync);
+                break;
+            case CommonPiece.Table:
+                InsertPiece(Pieces.Table, block: true);
+                break;
+            case CommonPiece.Rule:
+                InsertPiece(Pieces.Rule, block: true);
+                break;
+            case CommonPiece.LineBreak:
+                InsertPiece(Pieces.LineBreak, block: false);
+                break;
+            case CommonPiece.Division:
+                InsertPiece(Pieces.Division, block: true);
+                break;
+        }
+    }
+
+    private void InsertPiece(HtmlPiece piece, bool block) => Enqueue((read, _, caret) =>
+        Formatted(block ? InsertEdits.Block(read, caret, piece) : InsertEdits.Inline(read, caret, piece)));
+
+    // A selection becomes a link, as Make Link makes it; at a caret, a new link's words are put in, selected for
+    // typing over. Either way the Properties panel's Link then has the keyboard for its address.
+    private void InsertLink()
+    {
+        var (anchor, caret) = EditorSelection();
+        if (anchor != caret)
+        {
+            MakeLink();
+            return;
+        }
+
+        var words = Words.Get(TextKeys.CommonLinkWords);
+        Enqueue((read, _, at) =>
+        {
+            focusLinkOnRead = true;
+            return Formatted(InsertEdits.Inline(read, at, Pieces.Link(words)));
+        });
+    }
+
+    // Asks for an image and puts it in at the caret, named as the page names files beside it.
+    private async Task InsertImageAsync()
+    {
+        if (await AskForImage() is not { } path)
+            return;
+        var folder = page.Path is { } open ? Path.GetDirectoryName(open) : null;
+        InsertPiece(Pieces.Image(PageResources.Reference(folder, path)), block: false);
+    }
 
     private void RemoveLink() => Enqueue((read, anchor, caret) => Formatted(FormatEdits.Unlink(read, anchor, caret)));
 

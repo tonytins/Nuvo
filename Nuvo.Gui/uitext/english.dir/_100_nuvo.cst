@@ -154,3 +154,31 @@ page too large ^%s is larger than %s, the most Nuvo opens.^
 page not text ^%s isn't a text file, so it can't be a web page.^
 page unencodable ^Couldn't save %s: it's written in %s, which has no “%s”. Write it as %s instead.^
 page unwritable ^Couldn't save %s: %s^
+
+// The Common bar over the design view, after Dreamweaver's Insert bar
+common bar ^Insert^
+common link ^Link: makes the selection a link, or puts one in at the caret^
+common image ^Image: puts a picture in at the caret^
+common table ^Table: puts a table after the block the caret is in^
+common rule ^Horizontal rule: a break between sections, after the block the caret is in^
+common line break ^Line break: starts a new line in the same paragraph^
+common division ^Division: a block to group others in, after the block the caret is in^
+common link words ^link^
+choose image ^Choose an Image^
+files images ^Images^
+
+// The Snippets group: ready-made blocks
+pane snippets ^Snippets^
+snippets insert ^Insert^
+snippet section ^Section^
+snippet section tip ^A heading and a paragraph, as a section of the page^
+snippet navigation ^Navigation^
+snippet navigation tip ^A list of links, marked as the page's navigation^
+snippet figure ^Figure^
+snippet figure tip ^A picture with a caption^
+snippet quotation ^Quotation^
+snippet quotation tip ^A quotation from somewhere else, as a block^
+snippet definitions ^Definitions^
+snippet definitions tip ^Terms, each with what it means^
+snippet address ^Address^
+snippet address tip ^How to reach the page's author^

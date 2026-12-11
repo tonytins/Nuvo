@@ -15,7 +15,9 @@ arrow keys select, typing, Backspace, and Delete change the text, Enter splits a
 image or between blocks chooses an element; are edited as HTML in the Code view, with an outline, warnings, and
 the files beside the page, from which another page opens, an inspector for the chosen element's attributes, a Properties panel under the page, after
 Dreamweaver's, for the format, alignment, list, and link of the text the caret is in, a tag selector in the status
-bar, and a Format menu that makes a selection strong, emphasized, or a link; and save. The design view doesn't join blocks yet: that goes through the code.
+bar, a Format menu that makes a selection strong, emphasized, or a link, a Common bar over the
+design, after Dreamweaver's Insert bar, that puts in links, images, tables, rules, line breaks, and divisions, and a
+Snippets group of ready-made blocks; and save. The design view doesn't join blocks yet: that goes through the code.
 The layout below is what exists today; update it as the project grows.
 
 - `Nuvo.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
@@ -31,10 +33,11 @@ The layout below is what exists today; update it as the project grows.
   another that each minimize to their title row, after Dreamweaver's panel groups, with the edge between two open
   groups dragged to share the height differently, and a detail at the title row's right, such as the warnings'
   count or the inspector's tag; each side is one, with Outline,
-  Warnings, and Files at the left, Inspector at the right, and Properties at the bottom. `Properties/` holds
+  Warnings, and Files at the left, Inspector and Snippets at the right, and Properties at the bottom. `Properties/` holds
   `PropertiesPane`, after Dreamweaver's Properties, in two rows for the text the caret or selection is in: Format
   (paragraph, heading, or preformatted), Strong, Emphasis, alignment, and Link, then, behind an arrow, lists and
-  Target. `Inspector/` holds `InspectorPane`, which shows the chosen element's attributes and asks the window to
+  Target. `Insert/` holds `CommonBar`, over the design view, and `SnippetsPane`, the
+  Snippets group under the inspector. `Inspector/` holds `InspectorPane`, which shows the chosen element's attributes and asks the window to
   set, add, or remove them. `Menus/` holds the menus, shown in the desktop's global menu bar or behind ☰.
   `WindowTitleBar`, `TitleBarPanel`, `TitleBars`, and `TitleBarStyles.axaml` make Roundhouse's blue title bar, which
   is the toolbar, and `MacTitleBar` centres macOS's window buttons in it. `StartupArguments` reads the command line
@@ -50,7 +53,8 @@ The layout below is what exists today; update it as the project grows.
   `PageStructure`'s places, `TagEdits` renames an element in its start and end tags, `TypingEdits` makes what's
   typed in the design view, and `FormatEdits` adds or takes away `<strong>`, `<em>`, and links, nesting properly
   and never around a block, and `BlockEdits` changes the blocks a selection is in: their format, their alignment
-  (CSS's `text-align` in `style`), and lists; each keeps every tag it needn't change; `Markup` is what they know of
+  (CSS's `text-align` in `style`), and lists; `InsertEdits` puts new markup in, inline pieces at the caret and blocks after the block the
+  caret is in, from `Pieces`, the Common bar's pieces and the snippets; each keeps every tag it needn't change; `Markup` is what they know of
   HTML's elements. `Design/` holds `PageResources`, which finds the stylesheets and images beside a page.
   `Rendering/` talks to `pgmk`, which draws the design view: `PageTree` is the page as one flat list of
   elements and runs of text that the renderer reads, `DrawnText` works out a run's character references and leads

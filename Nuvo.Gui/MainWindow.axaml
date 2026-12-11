@@ -9,6 +9,7 @@
         xmlns:panels="using:Nuvo.Gui.Panels"
         xmlns:properties="using:Nuvo.Gui.Properties"
         xmlns:files="using:Nuvo.Gui.Files"
+        xmlns:insert="using:Nuvo.Gui.Insert"
         x:Class="Nuvo.Gui.MainWindow"
         Title="{local:Words 'app name'}"
         Width="1100" Height="720"
@@ -121,9 +122,11 @@
                            Padding="4,4,0,0"/>
           </Panel>
           <GridSplitter x:Name="PaneSplitter" Grid.Row="1" ResizeDirection="Rows"/>
-          <Panel x:Name="DesignPane" Grid.Row="0" Background="{DynamicResource canvasBackground}">
+          <!-- The Common bar over the design, after Dreamweaver's Insert bar over its document. -->
+          <DockPanel x:Name="DesignPane" Grid.Row="0" Background="{DynamicResource canvasBackground}">
+            <insert:CommonBar x:Name="Common" DockPanel.Dock="Top"/>
             <design:DesignView x:Name="Design"/>
-          </Panel>
+          </DockPanel>
         </Grid>
         <Border x:Name="BottomEdge" Grid.Row="1" Classes="paneEdge"/>
         <GridSplitter x:Name="BottomSplitter" Grid.Row="1" Classes="paneEdge" ResizeDirection="Rows"/>
@@ -144,9 +147,12 @@
         <ic:SymbolIcon x:Name="InspectorTabIcon" IconVariant="Filled"/>
       </Button>
       <Border x:Name="InspectorSide" Grid.Column="4" Classes="sidebar">
-        <panels:PanelStack>
-          <panels:PanelGroup x:Name="InspectorGroup" Title="{local:Words 'pane inspector'}">
+        <panels:PanelStack x:Name="RightStack">
+          <panels:PanelGroup x:Name="InspectorGroup" Title="{local:Words 'pane inspector'}" Weight="2">
             <inspector:InspectorPane x:Name="Inspector"/>
+          </panels:PanelGroup>
+          <panels:PanelGroup x:Name="SnippetsGroup" Title="{local:Words 'pane snippets'}">
+            <insert:SnippetsPane x:Name="Snippets"/>
           </panels:PanelGroup>
         </panels:PanelStack>
       </Border>

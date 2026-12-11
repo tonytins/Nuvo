@@ -43,6 +43,22 @@ public static class PageResources
     }
 
     /// <summary>
+    /// How a page in <paramref name="folder"/> names the file at <paramref name="path"/>: a relative address, with
+    /// <c>/</c> between folders and each name escaped, so it works on any server; or a <c>file:</c> address when there's
+    /// no relative one, as from an untitled page or to another drive. <see cref="Find"/> reads it back.
+    /// </summary>
+    public static string Reference(string? folder, string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var full = Path.GetFullPath(path);
+        var relative = folder is null ? null : Path.GetRelativePath(Path.GetFullPath(folder), full);
+        if (relative is null || Path.IsPathRooted(relative))
+            return new Uri(full).AbsoluteUri;
+        var names = relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        return string.Join('/', names.Select(name => name == ".." ? name : Uri.EscapeDataString(name)));
+    }
+
+    /// <summary>
     /// Reads the stylesheet at <paramref name="path"/>, in whatever encoding it's in, or gives <see langword="null"/>
     /// when it's missing, unreadable, larger than <see cref="MaximumStylesheetSize"/>, or not text.
     /// </summary>

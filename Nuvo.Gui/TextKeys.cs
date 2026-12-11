@@ -158,4 +158,32 @@ public static class TextKeys
     public const string PageNotText = "page not text";
     public const string PageUnencodable = "page unencodable";
     public const string PageUnwritable = "page unwritable";
+
+    // The Common bar over the design view
+    public const string CommonBar = "common bar";
+    public const string CommonLink = "common link";
+    public const string CommonImage = "common image";
+    public const string CommonTable = "common table";
+    public const string CommonRule = "common rule";
+    public const string CommonLineBreak = "common line break";
+    public const string CommonDivision = "common division";
+    public const string CommonLinkWords = "common link words";
+    public const string ChooseImage = "choose image";
+    public const string FilesImages = "files images";
+
+    // The Snippets group; each snippet's name is its key in Nuvo.Core's Pieces, and its tooltip that key and " tip".
+    public const string PaneSnippets = "pane snippets";
+    public const string SnippetsInsert = "snippets insert";
+    public const string SnippetSection = "snippet section";
+    public const string SnippetSectionTip = "snippet section tip";
+    public const string SnippetNavigation = "snippet navigation";
+    public const string SnippetNavigationTip = "snippet navigation tip";
+    public const string SnippetFigure = "snippet figure";
+    public const string SnippetFigureTip = "snippet figure tip";
+    public const string SnippetQuotation = "snippet quotation";
+    public const string SnippetQuotationTip = "snippet quotation tip";
+    public const string SnippetDefinitions = "snippet definitions";
+    public const string SnippetDefinitionsTip = "snippet definitions tip";
+    public const string SnippetAddress = "snippet address";
+    public const string SnippetAddressTip = "snippet address tip";
 }

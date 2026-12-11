@@ -35,6 +35,16 @@ public sealed partial class WordsTests
         Assert.Equal([], Keys.Where(key => !entries.Contains(key)));
     }
 
+    // Nuvo.Core names its snippets by key, since it has no table of its own; each name and its tooltip must be in
+    // TextKeys, and so in the table.
+    [Fact]
+    public void EverySnippetsNameAndTipHaveKeys()
+    {
+        var snippetKeys = Nuvo.Core.Editing.Pieces.Snippets.SelectMany(snippet => (string[])[snippet.Key, snippet.Key + " tip"]).ToList();
+
+        Assert.Equal([], snippetKeys.Where(key => !Keys.Contains(key)));
+    }
+
     // Only a warning: the table may get words ahead of the code that uses them, and an entry nothing asks for
     // harms nothing. It's still worth knowing about, since it may be a key that was renamed in one place only.
     [Fact]
