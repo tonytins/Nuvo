@@ -6,8 +6,9 @@ OmniPage (a working title) is a website designer in the spirit of FrontPage and 
 Roundhouse, VentureOS's IDE, unified blue toolbar included. It edits `.html` files the way Roundhouse and
 [Depot](https://github.com/tonytins/Depot) edit `.uix` files: by changing the document's text in place.
 
-It's early: pages open, are edited as HTML in the Code view with an outline and warnings beside it and an
-inspector for the chosen element's attributes, and save, but the design view doesn't draw them yet.
+It's early: pages open, are drawn in the Design view, where clicking an element chooses it, are edited as HTML
+in the Code view, with an outline and warnings beside them and an inspector for the chosen element's attributes,
+and save. The design view draws but doesn't edit yet: changes go through the code or the inspector.
 The layout below is what exists today; update it as the project grows.
 
 - `OmniPage.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
@@ -15,7 +16,9 @@ The layout below is what exists today; update it as the project grows.
   `PageView` switches between, the outline and warnings at the left, the inspector at the right, and the status
   bar; it opens and saves pages
   through `OmniPage.Core`, and `UnsavedDialog` asks about unsaved changes. `Structure/` holds `StructureQueue`, which
-  reads a page's structure off the window's thread, and the outline's and warnings' rows. `Inspector/` holds `InspectorPane`, which shows the chosen element's
+  reads a page's structure off the window's thread, and the outline's and warnings' rows. `Design/` holds
+  `DesignView`, which draws the page with HtmlRenderer and outlines the chosen element, and `DesignHitTest`, which
+  finds the element under a click from element rectangles, since HtmlRenderer's own hit test doesn't. `Inspector/` holds `InspectorPane`, which shows the chosen element's
   attributes and asks the window to set, add, or remove them. `Menus/` holds the menus, shown in the desktop's global menu bar or
   behind ☰. `WindowTitleBar`, `TitleBarPanel`, `TitleBars`, and `TitleBarStyles.axaml` make Roundhouse's blue
   title bar, which is the toolbar, and `MacTitleBar` centres macOS's window buttons in it. `StartupArguments` reads
@@ -27,7 +30,9 @@ The layout below is what exists today; update it as the project grows.
   reads a page's elements, where each starts and ends, their attributes, and warnings: `PageStructure` uses
   Html Agility Pack (HAP) for where things are, and works out what HAP gets wrong, such as where an element whose
   end tag is left out ends. `Editing/` turns a designer edit into one `TextEdit`: `AttributeEdits` sets, adds,
-  and removes attributes at `PageStructure`'s places, changing only the characters it has to.
+  and removes attributes at `PageStructure`'s places, changing only the characters it has to. `Design/` prepares
+  a page for drawing: `DesignCopy` is the render-only copy (an `id` on every element, the end tags HAP works out,
+  frames' sources renamed), and `PageResources` finds the stylesheets and images beside a page.
 - `tests/OmniPage.Core.Tests` covers `OmniPage.Core`, and `tests/OmniPage.Gui.Tests` covers the app, driving its
   window off-screen with `Avalonia.Headless`. Each new test project goes under `tests/`, named after the project
   it covers.
@@ -87,6 +92,13 @@ building on top of it.
   of unclosed elements, and can't be stopped, so pages are read through `StructureQueue`: one read at a time, the
   newest text winning, after a pause in typing.
 - **Walk trees without recursion.** Pages can nest elements thousands deep; use an explicit stack.
+- **Don't hand HtmlRenderer what it can't take.** It lays out and draws on the window's thread, by recursion, so a
+  page nested about 2,000 deep overflows the stack, which ends the process and can't be caught. The design view
+  draws only pages up to `DesignView.MaximumLength` long and `MaximumNesting` deep, measured on the copy it would
+  draw, and says why it doesn't draw the rest; the Code view always shows them.
+- **Never fetch from the web to draw a page.** Opening a page saved from the web mustn't tell anyone. The design
+  view loads only stylesheets and images beside the page, reads stylesheets off the window's thread, and renames
+  frames' sources in its copy, since HtmlRenderer fetches for frames on its own.
 
 ### Never Lose Work
 
@@ -102,6 +114,8 @@ building on top of it.
 - **Every change is a change to the text**, typed or designed, so Undo takes it back. A designer edit is worked
   out in `OmniPage.Core` as a `TextEdit`, made only while the structure it was worked out from is current, and
   applied as one `Document.Replace`, which is one Undo.
+- **What's drawn is never saved.** The design view draws a `DesignCopy`, never the page's text, and nothing in the
+  copy finds its way back into the editor or a file.
 - **HAP reads; it never writes.** Its own output doesn't reproduce a page exactly, so nothing OmniPage saves comes
   from it. Take only places from it, and check them against the text: `OuterLength` is wrong wherever an end tag
   is left out, and `EndNode` counts only when the text there really is that end tag.

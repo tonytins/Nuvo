@@ -199,6 +199,19 @@ public sealed class PageStructureTests
         Assert.Null(PageStructure.Read("<b>x</b> words").ElementAround(9, 13));
 
     [Fact]
+    public void ChildrenAreTheElementsDirectlyInside()
+    {
+        var structure = PageStructure.Read("<div><p>a <b>b</b></p><p>c</p></div><hr>");
+
+        Assert.Equal([0, 4], structure.ChildrenOf(null));
+        Assert.Equal([1, 3], structure.ChildrenOf(0));
+        Assert.Equal([2], structure.ChildrenOf(1));
+        Assert.Empty(structure.ChildrenOf(2));
+        Assert.Empty(structure.ChildrenOf(99));
+        Assert.Empty(structure.ChildrenOf(-1));
+    }
+
+    [Fact]
     public void TextWithoutMarkupHasNoElements()
     {
         Assert.Empty(PageStructure.Read("just words").Elements);

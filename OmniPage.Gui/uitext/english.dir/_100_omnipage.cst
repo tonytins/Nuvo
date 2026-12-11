@@ -51,7 +51,8 @@ unsaved dont save ^Don't Save^
 unsaved cancel ^Cancel^
 
 // The panes
-design not drawn ^Pages aren't drawn here yet. The page's HTML is in Code.^
+design too large ^This page is longer than %s characters, the most the design view draws. The Code view shows it.^
+design too deep ^This page nests elements %s deep, and the design view draws pages up to %s deep. The Code view shows it.^
 pane outline ^Outline^
 pane warnings ^Warnings (%s)^
 outline empty ^This page has no elements yet.^
@@ -89,6 +90,7 @@ attribute invalid name ^“%s” can't be an attribute's name. Names can't be em
 attribute already there ^<%s> already has %s.^
 attribute tag not found ^<%s> wasn't changed, since its start tag isn't finished.^
 attribute behind ^The outline is still catching up with the page. Try again in a moment.^
+status design failed ^Couldn't draw all of the page: %s^
 status unexpected ^Something went wrong: %s^
 
 // Why a page couldn't be opened or saved

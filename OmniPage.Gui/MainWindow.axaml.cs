@@ -44,6 +44,8 @@ public sealed partial class MainWindow : Window
     // The outline row the inspector last changed, its tag's name, and the edit that made the change, so the same
     // element is chosen again once the page has been read, rather than whichever the caret is in.
     private (int Index, string Name, int Edit)? inspectedEdit;
+    // Set while a click in the design view chooses an element, which needn't be scrolled to: it's under the pointer.
+    private bool choosingInDesign;
 
     /// <summary>How tall the warnings list is when there are any.</summary>
     public const double WarningsHeight = 140;
@@ -96,8 +98,10 @@ public sealed partial class MainWindow : Window
             SelectOutlined();
             // While the outline is being filled or follows the caret, the inspector is shown once that's done.
             if (!syncingSelection)
-                ShowInspected();
+                ShowChosen();
         };
+        Design.ElementClicked += ChooseFromDesign;
+        Design.RenderFailed += problem => ShowStatus(Words.Get(TextKeys.StatusDesignFailed, problem), isProblem: true);
         Inspector.SetAttribute = (attribute, value) =>
             EditInspected(attribute.Name, (text, element) => AttributeEdits.SetValue(text, element, attribute, value));
         Inspector.AddAttribute = (name, value) =>
@@ -139,8 +143,8 @@ public sealed partial class MainWindow : Window
 
         Closing += OnClosing;
 
-        // Code, since the design view doesn't draw pages yet.
-        view = PageView.Code;
+        // Design, as FrontPage and Dreamweaver start.
+        view = PageView.Design;
         ShowView();
         ShowPage(page, Words.Get(TextKeys.StatusStart));
     }
@@ -496,7 +500,7 @@ public sealed partial class MainWindow : Window
                 syncingSelection = false;
             }
 
-            ShowInspected();
+            ShowChosen();
         }
         else
         {
@@ -504,11 +508,50 @@ public sealed partial class MainWindow : Window
         }
 
         inspectedEdit = null;
+        // Last, once the choice is settled, since drawing can finish at once and show the choice.
+        DrawDesign();
     }
 
-    // The inspector shows the outline's choice, as the outline was last filled.
-    private void ShowInspected() =>
-        Inspector.Show(Outline.SelectedIndex is >= 0 and var index && index < structure.Elements.Count ? structure.Elements[index] : null);
+    // The inspector and the design view show the outline's choice, as the outline was last filled. The design view
+    // shows it only when it's drawing the same structure, since its places are that structure's.
+    private void ShowChosen()
+    {
+        int? chosen = Outline.SelectedIndex is >= 0 and var index && index < structure.Elements.Count ? index : null;
+        Inspector.Show(chosen is { } element ? structure.Elements[element] : null);
+        Design.Choose(Design.Copy?.Structure == structure ? chosen : null, bringIntoView: !choosingInDesign);
+    }
+
+    // Draws the page in the design view when it's shown and isn't drawing this structure already.
+    private void DrawDesign()
+    {
+        if (!DesignPane.IsVisible || Design.Shown == structure)
+            return;
+        var drawing = structure;
+        var folder = page.Path is { } path ? Path.GetDirectoryName(path) : null;
+        Fire(async () =>
+        {
+            await Design.ShowAsync(drawing, folder);
+            if (drawing == structure)
+                ShowChosen();
+        });
+    }
+
+    private void ChooseFromDesign(int index)
+    {
+        // A click on an older drawing would choose by that drawing's places.
+        if (Design.Copy?.Structure != structure || index >= structure.Elements.Count)
+            return;
+        choosingInDesign = true;
+        try
+        {
+            Outline.SelectedIndex = index;
+            Outline.ScrollIntoView(index);
+        }
+        finally
+        {
+            choosingInDesign = false;
+        }
+    }
 
     // Makes an inspector edit to the element it shows, as one change to the text that one Undo takes back, then reads
     // the page again at once. Refused, it's reported and the page is left as it was.
@@ -586,7 +629,7 @@ public sealed partial class MainWindow : Window
             syncingSelection = false;
         }
 
-        ShowInspected();
+        ShowChosen();
     }
 
     // A warning's choice puts the caret where it is.
@@ -642,6 +685,8 @@ public sealed partial class MainWindow : Window
         foreach (var (shown, toggle) in viewToggles)
             toggle.IsChecked = shown == view;
         RefreshMenus();
+        // The design isn't drawn while it's hidden, so it may be behind the page.
+        DrawDesign();
     }
 
     private List<AppMenuGroup> BuildMenus()

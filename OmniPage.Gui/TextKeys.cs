@@ -55,7 +55,8 @@ public static class TextKeys
     public const string UnsavedCancel = "unsaved cancel";
 
     // The panes
-    public const string DesignNotDrawn = "design not drawn";
+    public const string DesignTooLarge = "design too large";
+    public const string DesignTooDeep = "design too deep";
     public const string PaneOutline = "pane outline";
     public const string PaneWarnings = "pane warnings";
     public const string OutlineEmpty = "outline empty";
@@ -93,6 +94,7 @@ public static class TextKeys
     public const string AttributeAlreadyThere = "attribute already there";
     public const string AttributeTagNotFound = "attribute tag not found";
     public const string AttributeBehind = "attribute behind";
+    public const string StatusDesignFailed = "status design failed";
     public const string StatusUnexpected = "status unexpected";
 
     // Why a page couldn't be opened or saved

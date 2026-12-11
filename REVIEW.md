@@ -29,7 +29,10 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
 - **Boundaries:** Are files, command-line arguments, and settings validated before use? Are sizes checked before a
   whole file is read into memory?
 - **Responsiveness:** Can the change hang the window, or show a late result for the wrong document? Does reading
-  a page's structure still go through `StructureQueue`? Does anything recurse over a page's elements?
+  a page's structure still go through `StructureQueue`? Does anything recurse over a page's elements? Can
+  HtmlRenderer be handed a page longer or deeper than the design view's limits?
+- **Design view:** Does drawing still use only the `DesignCopy`, and never fetch from the web? Is anything from
+  the copy written into the page?
 - **HAP:** Is anything written from HAP's output? Is every place taken from HAP checked against the text?
 - **Work:** Can the change lose someone's work? Does saving still write the text exactly, in the page's own
   encoding, and leave the file as it was when it fails? Is every edit a change to the text that Undo takes back? Are unsaved changes still asked

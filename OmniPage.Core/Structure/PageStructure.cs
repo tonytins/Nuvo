@@ -16,11 +16,14 @@ public sealed class PageStructure
     /// <summary>The longest <see cref="PageWarning.Source"/>.</summary>
     public const int MaximumSourceLength = 80;
 
+    private readonly Lazy<List<int>[]> children;
+
     private PageStructure(string text, IReadOnlyList<PageElement> elements, IReadOnlyList<PageWarning> warnings)
     {
         Text = text;
         Elements = elements;
         Warnings = warnings;
+        children = new(ListChildren);
     }
 
     /// <summary>An empty page's structure.</summary>
@@ -31,6 +34,41 @@ public sealed class PageStructure
 
     /// <summary>The page's elements, in the order they start, each with its depth.</summary>
     public IReadOnlyList<PageElement> Elements { get; }
+
+    /// <summary>
+    /// The elements directly inside the element at <paramref name="parent"/>, or, for <see langword="null"/>, the ones
+    /// inside none, in the order they start. An index the structure doesn't have has none.
+    /// </summary>
+    public IReadOnlyList<int> ChildrenOf(int? parent)
+    {
+        var lists = children.Value;
+        return parent switch
+        {
+            null => lists[0],
+            >= 0 and var index when index < Elements.Count => lists[index + 1],
+            _ => [],
+        };
+    }
+
+    // Each element's children, at its index plus one; the elements inside none come first. Worked out the first time
+    // they're asked for, from the depths, with a stack of the elements still open.
+    private List<int>[] ListChildren()
+    {
+        var lists = new List<int>[Elements.Count + 1];
+        for (var index = 0; index < lists.Length; index++)
+            lists[index] = [];
+        var open = new Stack<int>();
+        for (var index = 0; index < Elements.Count; index++)
+        {
+            var depth = Elements[index].Depth;
+            while (open.Count > depth)
+                open.Pop();
+            lists[open.Count == 0 ? 0 : open.Peek() + 1].Add(index);
+            open.Push(index);
+        }
+
+        return lists;
+    }
 
     /// <summary>What looks wrong, in the order it's found in the text.</summary>
     public IReadOnlyList<PageWarning> Warnings { get; }

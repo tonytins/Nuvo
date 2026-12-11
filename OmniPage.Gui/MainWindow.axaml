@@ -4,6 +4,7 @@
         xmlns:local="using:OmniPage.Gui"
         xmlns:structure="using:OmniPage.Gui.Structure"
         xmlns:inspector="using:OmniPage.Gui.Inspector"
+        xmlns:design="using:OmniPage.Gui.Design"
         x:Class="OmniPage.Gui.MainWindow"
         Title="{local:Words 'app name'}"
         Width="1100" Height="720"
@@ -66,8 +67,7 @@
         </Panel>
         <GridSplitter x:Name="PaneSplitter" Grid.Row="1" ResizeDirection="Rows"/>
         <Panel x:Name="DesignPane" Grid.Row="0" Background="{DynamicResource canvasBackground}">
-          <TextBlock Classes="secondary" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
-                     TextWrapping="Wrap" TextAlignment="Center" Text="{local:Words 'design not drawn'}"/>
+          <design:DesignView x:Name="Design"/>
         </Panel>
       </Grid>
       <GridSplitter Grid.Column="3" ResizeDirection="Columns"/>

@@ -8,15 +8,14 @@ namespace OmniPage.Gui.Tests;
 public sealed class MainWindowTests
 {
     [Fact]
-    public void ItStartsInCodeViewOnANewPage() => TestApp.Run(() =>
+    public void ItStartsInDesignViewOnANewPage() => TestApp.Run(() =>
     {
         MainWindow window = new();
 
-        // Code, until the design view draws pages.
-        Assert.Equal(PageView.Code, window.View);
-        Assert.True(window.CodePane.IsVisible);
-        Assert.False(window.DesignPane.IsVisible);
-        Assert.True(window.CodeToggle.IsChecked);
+        Assert.Equal(PageView.Design, window.View);
+        Assert.True(window.DesignPane.IsVisible);
+        Assert.False(window.CodePane.IsVisible);
+        Assert.True(window.DesignToggle.IsChecked);
         Assert.True(window.Page.IsUntitled);
         Assert.Equal(window.Page.SavedText, window.Text);
         Assert.False(window.HasUnsavedChanges);

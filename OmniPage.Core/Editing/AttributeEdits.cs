@@ -128,9 +128,13 @@ public static class AttributeEdits
     // The structure's places are only used while the text still agrees with them.
     private static void CheckTag(string text, PageElement element, string attribute)
     {
-        if (element.Start < 0 || element.StartTagEnd > text.Length || element.Start + 1 + element.Name.Length > text.Length
-            || text[element.Start] != '<'
-            || string.Compare(text, element.Start + 1, element.Name, 0, element.Name.Length, StringComparison.OrdinalIgnoreCase) != 0)
+        if (!StartTagIsAt(text, element))
             throw new AttributeEditException(AttributeEditProblem.TagNotFound, element.Name, attribute);
     }
+
+    /// <summary>Whether <paramref name="text"/> has <paramref name="element"/>'s start tag where it says.</summary>
+    internal static bool StartTagIsAt(string text, PageElement element) =>
+        element.Start >= 0 && element.StartTagEnd <= text.Length && element.Start + 1 + element.Name.Length <= text.Length
+        && text[element.Start] == '<'
+        && string.Compare(text, element.Start + 1, element.Name, 0, element.Name.Length, StringComparison.OrdinalIgnoreCase) == 0;
 }

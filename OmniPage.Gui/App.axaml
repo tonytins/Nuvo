@@ -21,6 +21,8 @@
           <!-- OmniPage's own: the status bar, and what's behind the page in the design view. -->
           <SolidColorBrush x:Key="statusBar" Color="#2E2E32"/>
           <SolidColorBrush x:Key="canvasBackground" Color="#303030"/>
+          <!-- The chosen element's outline in the design view: Roundhouse's blue, drawn over the page, which is usually light. -->
+          <SolidColorBrush x:Key="chosenOutline" Color="#3584E4"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="text" Color="#333338"/>
@@ -32,6 +34,7 @@
           <SolidColorBrush x:Key="border" Color="#26333338"/>
           <SolidColorBrush x:Key="statusBar" Color="#EBEBED"/>
           <SolidColorBrush x:Key="canvasBackground" Color="#F2F2F3"/>
+          <SolidColorBrush x:Key="chosenOutline" Color="#3584E4"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
