@@ -83,12 +83,12 @@
     </Style>
     <!--
       The edge between a side pane and the page, after Dreamweaver's: a bar to drag, with a tab in its middle that
-      hides or shows the pane. The bar draws the edge, so the splitter in it needn't.
+      hides or shows the pane. The bar draws the edge, so the splitter over it needn't.
     -->
-    <Style Selector="Panel.paneEdge">
+    <Style Selector="Border.paneEdge">
       <Setter Property="Background" Value="{DynamicResource border}"/>
     </Style>
-    <Style Selector="Panel.paneEdge > GridSplitter">
+    <Style Selector="GridSplitter.paneEdge">
       <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector="Button.edgeTab">

@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using FluentIcons.Common;
 using Avalonia.Media;
@@ -121,6 +124,54 @@ public sealed class SidesTests
         Assert.False(window.SidebarSplitter.IsVisible);
         Assert.False(window.InspectorSplitter.IsVisible);
     });
+
+    [Theory]
+    [InlineData(true, 60)]
+    [InlineData(false, -60)]
+    public void DraggingAnEdgeResizesItsSide(bool outline, double by) => TestApp.Run(() =>
+    {
+        MainWindow window = new() { Width = 1100, Height = 720 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var column = window.Columns.ColumnDefinitions[outline ? 0 : 4];
+        var before = column.ActualWidth;
+        GridSplitter splitter = outline ? window.SidebarSplitter : window.InspectorSplitter;
+        // Away from the tab in the middle.
+        var at = splitter.TranslatePoint(new Point(4, 100), window) ?? throw new InvalidOperationException("Not shown.");
+
+        Drag(window, at, new Point(by, 0));
+
+        // The outline grows as its edge moves right; the inspector as its edge moves left.
+        Assert.Equal(before + Math.Abs(by), column.ActualWidth, 1);
+        window.Close();
+    });
+
+    [Fact]
+    public void ASideComesBackAtTheWidthItWasReallyDraggedTo() => TestApp.Run(() =>
+    {
+        MainWindow window = new() { Width = 1100, Height = 720 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var at = window.SidebarSplitter.TranslatePoint(new Point(4, 100), window) ?? throw new InvalidOperationException("Not shown.");
+        Drag(window, at, new Point(50, 0));
+        var dragged = window.Columns.ColumnDefinitions[0].ActualWidth;
+
+        window.ShowsOutline = false;
+        window.ShowsOutline = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(dragged, window.Columns.ColumnDefinitions[0].ActualWidth, 1);
+        window.Close();
+    });
+
+    private static void Drag(Window window, Point at, Point by)
+    {
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseMove(at + by / 2);
+        window.MouseMove(at + by);
+        window.MouseUp(at + by, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
 
     [Fact]
     public void ASideComesBackAtTheWidthItWasDraggedTo() => TestApp.Run(() =>

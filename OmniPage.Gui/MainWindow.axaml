@@ -68,12 +68,15 @@
           </panels:PanelGroup>
         </panels:PanelStack>
       </Border>
-      <Panel Grid.Column="1" Classes="paneEdge">
-        <GridSplitter x:Name="SidebarSplitter" ResizeDirection="Columns"/>
-        <Button x:Name="OutlineTab" Classes="edgeTab">
-          <ic:SymbolIcon x:Name="OutlineTabIcon" IconVariant="Filled"/>
-        </Button>
-      </Panel>
+      <!--
+        An edge: the bar, the splitter that drags it, and the tab on top. They're the Grid's own children, since a
+        GridSplitter only resizes the Grid it's directly in.
+      -->
+      <Border Grid.Column="1" Classes="paneEdge"/>
+      <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" Classes="paneEdge" ResizeDirection="Columns"/>
+      <Button x:Name="OutlineTab" Grid.Column="1" Classes="edgeTab">
+        <ic:SymbolIcon x:Name="OutlineTabIcon" IconVariant="Filled"/>
+      </Button>
       <!-- The design over its code; MainWindow sets the rows for the view in use. -->
       <Grid x:Name="Panes" Grid.Column="2" RowDefinitions="*,4,*">
         <Panel x:Name="CodePane" Grid.Row="2" Background="{DynamicResource inputBackground}">
@@ -89,12 +92,11 @@
           <design:DesignView x:Name="Design"/>
         </Panel>
       </Grid>
-      <Panel Grid.Column="3" Classes="paneEdge">
-        <GridSplitter x:Name="InspectorSplitter" ResizeDirection="Columns"/>
-        <Button x:Name="InspectorTab" Classes="edgeTab">
-          <ic:SymbolIcon x:Name="InspectorTabIcon" IconVariant="Filled"/>
-        </Button>
-      </Panel>
+      <Border Grid.Column="3" Classes="paneEdge"/>
+      <GridSplitter x:Name="InspectorSplitter" Grid.Column="3" Classes="paneEdge" ResizeDirection="Columns"/>
+      <Button x:Name="InspectorTab" Grid.Column="3" Classes="edgeTab">
+        <ic:SymbolIcon x:Name="InspectorTabIcon" IconVariant="Filled"/>
+      </Button>
       <Border x:Name="InspectorSide" Grid.Column="4" Classes="sidebar">
         <panels:PanelStack>
           <panels:PanelGroup x:Name="InspectorGroup" Title="{local:Words 'pane inspector'}">
