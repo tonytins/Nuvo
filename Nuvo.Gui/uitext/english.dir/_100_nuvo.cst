@@ -117,7 +117,7 @@ format preformatted ^Preformatted^
 // What looks wrong in a page's markup. The first %s is the line, the second the markup.
 warning no start tag ^Line %s: %s has no start tag.^
 warning not closed ^Line %s: %s is never closed.^
-warning end tag not needed ^Line %s: %s isn't needed; that element has no end tag.^
+warning end tag not needed ^Line %s: %s shouldn't be there.^
 warning end tag not allowed ^Line %s: %s isn't allowed here.^
 warning other ^Line %s: %s looks wrong.^
 
@@ -126,25 +126,25 @@ status start ^Ready^
 status new page ^New page^
 status opening ^Opening %s…^
 status opened ^Opened %s.^
-status opened encoding ^Opened %s, which is written in %s. Saving keeps it that way.^
+status opened encoding ^%s was encoded with %s.^
 status open stopped ^%s wasn't opened.^
 status saved ^Saved %s.^
 status unsaved failed ^Couldn't ask about unsaved changes: %s^
 status structure failed ^Couldn't work out the page's outline: %s^
-attribute invalid name ^“%s” can't be an attribute's name. Names can't be empty or have spaces, quotes, =, /, <, or > in them.^
+attribute invalid name ^“%s” can't be an attribute's name.^
 attribute already there ^<%s> already has %s.^
 tag not changed ^<%s> wasn't changed.^
 attribute behind ^The outline is still catching up with the page.^
 tag invalid name ^“%s” can't be a tag's name.^
 typing not in text ^Nothing was typed.^
-typing crosses block ^The design view doesn't join blocks yet. The Code view can.^
+typing crosses block ^Only the Code view can join blocks.^
 format nothing selected ^Select some text first.^
 format no block ^This text isn't in a paragraph or list that can change that way.^
 format no link ^There's no link here to remove.^
 status design failed ^pgmk couldn't draw the page: %s^
-status renderer stopped ^pgmk stopped while drawing the page. It starts again with the next change.^
-status renderer stopped saying ^pgmk stopped while drawing the page, saying: %s. It starts again with the next change.^
-status renderer timed out ^pgmk was stopped after %s seconds of drawing the page. It starts again with the next change.^
+status renderer stopped ^pgmk stopped while drawing the page.^
+status renderer stopped saying ^pgmk stopped while drawing the page: %s^
+status renderer timed out ^pgmk was stopped after %s seconds.^
 status unexpected ^Something went wrong: %s^
 
 // Why a page couldn't be opened or saved
