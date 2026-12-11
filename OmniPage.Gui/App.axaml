@@ -31,6 +31,13 @@
             to 1 or better when selected, except Dark+'s grey punctuation (2.9, and 4.2 unselected).
           -->
           <SolidColorBrush x:Key="codeSelection" Color="#2B3A4E"/>
+          <!--
+            A panel group's title row, a step off the panel so it reads as a bar, and under the pointer. Its title is
+            secondaryText, which reaches 4.5 to 1 on groupTitle in both looks, just (4.6 light, 5.3 dark); darker
+            light ones fail.
+          -->
+          <SolidColorBrush x:Key="groupTitle" Color="#2C2C30"/>
+          <SolidColorBrush x:Key="groupTitleHover" Color="#36363B"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="text" Color="#333338"/>
@@ -44,6 +51,8 @@
           <SolidColorBrush x:Key="canvasBackground" Color="#F2F2F3"/>
           <SolidColorBrush x:Key="chosenOutline" Color="#3584E4"/>
           <SolidColorBrush x:Key="codeSelection" Color="#CCE4FF"/>
+          <SolidColorBrush x:Key="groupTitle" Color="#EEEEF0"/>
+          <SolidColorBrush x:Key="groupTitleHover" Color="#E4E4E7"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -132,6 +141,38 @@
       <Setter Property="Padding" Value="8,3"/>
       <Setter Property="MinHeight" Value="0"/>
       <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <!-- A panel group's title row, which minimizes or opens the group, after Dreamweaver's. -->
+    <Style Selector="Button.groupTitle">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Padding" Value="8,4"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="BorderThickness" Value="0,0,0,1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
+      <Setter Property="Background" Value="{DynamicResource groupTitle}"/>
+      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+    </Style>
+    <Style Selector="Button.groupTitle:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource groupTitleHover}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
+    </Style>
+    <Style Selector="Button.groupTitle:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource groupTitleHover}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
+    </Style>
+    <Style Selector="Button.groupTitle ic|SymbolIcon">
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="TextBlock.groupTitle">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+    </Style>
+    <Style Selector="Button.groupTitle:pointerover TextBlock.groupTitle">
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
     </Style>
     <Style Selector="Border.sidebar">
       <Setter Property="Background" Value="{DynamicResource panel}"/>
