@@ -6,6 +6,9 @@ Nuvo is a website designer in the spirit of FrontPage and Dreamweaver, named in 
 [Nvu](https://en.wikipedia.org/wiki/Nvu), Mozilla's short-lived editor. Its look comes from
 Roundhouse, VentureOS's IDE, unified blue toolbar included. It edits `.html` files the way Roundhouse and
 [Depot](https://github.com/tonytins/Depot) edit `.uix` files: by changing the document's text in place.
+Its design view is [WYSIWYM](https://en.wikipedia.org/wiki/WYSIWYM), what you see is what you mean: it shows
+and edits what a page's parts are, drawn close to how a browser shows them, rather than promising a browser's
+exact picture.
 
 It's early: pages open, are drawn in the Design view, where clicking an element chooses it, are edited as HTML
 in the Code view, with an outline and warnings beside them, an inspector for the chosen element's attributes,
@@ -139,6 +142,21 @@ building on top of it.
   from it. Take only places from it, and check them against the text: `OuterLength` is wrong wherever an end tag
   is left out, and `EndNode` counts only when the text there really is that end tag.
 - **Ask about unsaved changes** before closing or opening another document.
+
+### What You See Is What You Mean
+
+The design view is WYSIWYM, not WYSIWYG. Pages are written for many browsers and screens, none of which agree to the
+pixel, so Nuvo doesn't chase one exact picture. It shows what the page means, drawn close enough to work by.
+
+- **Edit meaning, not looks.** A designer edit says what text is: a heading, a paragraph, strong, emphasised, a
+  link, a list. Nuvo writes the element that means it (`<h2>`, `<strong>`, `<em>`, `<a>`), never a `<font>` or an
+  inline `style` that only imitates the look. Looks belong to the page's stylesheets.
+- **Show what's there, even when it can't be drawn exactly.** pgmk draws what it knows and draws the rest as
+  plain content (its [README](PageMake/README.md) lists what it leaves out). An element is always in the outline
+  and the code, and can be chosen, whatever it looks like.
+- **Near enough is the goal.** A page that looks a little different from a browser is pgmk's limit, not a bug.
+  It's worth fixing when it misleads: when it hides content, misplaces what a click chooses, or shows a structure
+  the page doesn't have.
 
 ### Design Language
 
