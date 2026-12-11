@@ -1,8 +1,14 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Platform.Storage;
+using Avalonia.Styling;
+using AvaloniaEdit.TextMate;
+using OmniPage.Core.Pages;
 using OmniPage.Gui.Menus;
+using TextMateSharp.Grammars;
 
 namespace OmniPage.Gui;
 
@@ -14,7 +20,14 @@ public sealed partial class MainWindow : Window
 {
     private readonly NativeMenu nativeMenu = new();
     private readonly Dictionary<PageView, ToggleButton> viewToggles;
-    private PageView view = PageView.Design;
+    private PageView view;
+    private PageDocument page = PageDocument.Untitled();
+    // Counts opens and new pages, so an open that finishes after a later one began isn't shown.
+    private int latestOpen;
+    // Counts edits, so an open that finishes after the page was typed in doesn't throw the typing away.
+    private int edits;
+    private bool closingConfirmed;
+    private (bool Unsaved, bool CanUndo, bool CanRedo) shownState;
 
     public MainWindow()
     {
@@ -28,12 +41,36 @@ public sealed partial class MainWindow : Window
 
         TitleBar.Attach(this, TitleBars.Merges());
 
+        // HTML highlighting, in colors that follow the light or dark look.
+        RegistryOptions highlightOptions = new(HighlightTheme());
+        var highlighting = Editor.InstallTextMate(highlightOptions);
+        highlighting.SetGrammar(highlightOptions.GetScopeByLanguageId(highlightOptions.GetLanguageByExtension(".html").Id));
+        ActualThemeVariantChanged += (_, _) => highlighting.SetTheme(highlightOptions.LoadTheme(HighlightTheme()));
+        Editor.TextChanged += (_, _) =>
+        {
+            edits++;
+            ShowEdited();
+        };
+
+        AskWhatToOpen = AskWhatToOpenAsync;
+        AskWhereToSave = AskWhereToSaveAsync;
+        AskAboutChanges = name => new UnsavedDialog(name).ShowDialog<UnsavedChoice>(this);
+
         Menus = BuildMenus();
         NativeMenu.SetMenu(this, nativeMenu);
-        foreach (var (key, run) in (ReadOnlySpan<(Key, Action)>)[(Key.W, Close), (Key.Q, Close)])
+        foreach (var (key, modifiers, run) in (ReadOnlySpan<(Key, KeyModifiers, Action)>)
+                 [
+                     (Key.N, KeyModifiers.Control, () => Fire(NewPageAsync)),
+                     (Key.O, KeyModifiers.Control, () => Fire(ChooseAndOpenAsync)),
+                     (Key.S, KeyModifiers.Control, () => Fire(SaveAsync)),
+                     (Key.S, KeyModifiers.Control | KeyModifiers.Shift, () => Fire(ChooseAndSaveAsAsync)),
+                     (Key.W, KeyModifiers.Control, Close),
+                     (Key.Q, KeyModifiers.Control, Close),
+                 ])
         {
-            // Bound to the window, so they act only when the focused control hasn't already.
-            KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(key, KeyModifiers.Control), Command = AppMenu.Command(run) });
+            // Bound to the window, so they act only when the focused control, such as the editor, hasn't already.
+            // Undo and Redo are the editor's own.
+            KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(key, modifiers), Command = AppMenu.Command(run) });
         }
 
         MenuButton.Click += (_, _) =>
@@ -45,17 +82,40 @@ public sealed partial class MainWindow : Window
         foreach (var (shown, toggle) in viewToggles)
             toggle.Click += (_, _) => View = shown;
 
+        Closing += OnClosing;
+
+        // Code, since the design view doesn't draw pages yet.
+        view = PageView.Code;
         ShowView();
+        ShowPage(page, Words.Get(TextKeys.StatusStart));
     }
 
     /// <summary>The menus, as the global menu bar and the ☰ button show them.</summary>
     public IReadOnlyList<AppMenuGroup> Menus { get; }
+
+    /// <summary>The page open.</summary>
+    public PageDocument Page => page;
+
+    /// <summary>The page's text as it's being edited.</summary>
+    public string Text => Editor.Text;
+
+    /// <summary>Whether the text differs from what's saved.</summary>
+    public bool HasUnsavedChanges => Editor.Text != page.SavedText;
 
     /// <summary>What the status bar says.</summary>
     public string? StatusText => Status.Text;
 
     /// <summary>Whether the status bar is reporting a problem.</summary>
     public bool StatusIsProblem => Status.Classes.Contains("problem");
+
+    /// <summary>Asks which page to open, giving its path, or <see langword="null"/>; tests answer it themselves.</summary>
+    public Func<Task<string?>> AskWhatToOpen { get; set; }
+
+    /// <summary>Asks where to save the page, giving the path, or <see langword="null"/>; tests answer it themselves.</summary>
+    public Func<Task<string?>> AskWhereToSave { get; set; }
+
+    /// <summary>Asks what to do with unsaved changes to the page of this name; tests answer it themselves.</summary>
+    public Func<string, Task<UnsavedChoice>> AskAboutChanges { get; set; }
 
     /// <summary>How the page is shown: its design, its code, or both.</summary>
     public PageView View
@@ -68,12 +128,266 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>The name a page goes by in titles and messages.</summary>
+    public static string NameOf(PageDocument page) => page.FileName ?? Words.Get(TextKeys.PageUntitled);
+
+    /// <summary>What to tell someone about a page that couldn't be opened or saved.</summary>
+    public static string Describe(PageFileException failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        var reason = failure.InnerException?.Message ?? "";
+        return failure.Problem switch
+        {
+            PageFileProblem.Missing => Words.Get(TextKeys.PageMissing, failure.Path),
+            PageFileProblem.Unreadable => Words.Get(TextKeys.PageUnreadable, failure.Name, reason),
+            PageFileProblem.TooLarge => Words.Get(TextKeys.PageTooLarge, failure.Name,
+                string.Format(CultureInfo.CurrentCulture, "{0:N0} MB", PageDocument.MaximumSize / (1024 * 1024))),
+            PageFileProblem.NotText => Words.Get(TextKeys.PageNotText, failure.Name),
+            PageFileProblem.Unencodable when failure.InnerException is UnencodableTextException unencodable =>
+                Words.Get(TextKeys.PageUnencodable, failure.Name, unencodable.Encoding, unencodable.CharacterText, unencodable.CharacterReference),
+            _ => Words.Get(TextKeys.PageUnwritable, failure.Name, reason),
+        };
+    }
+
+    /// <summary>Opens <paramref name="path"/> in the background, as the command line asks; a failure is reported.</summary>
+    public void BeginOpen(string path) => Fire(() => OpenAsync(path));
+
+    /// <summary>
+    /// Opens a page in place of the one open, without asking about unsaved changes, which the menu's Open does first.
+    /// The file is read off the window's thread; if another page is opened or the text is edited meanwhile, this one
+    /// isn't shown.
+    /// </summary>
+    /// <returns>Whether it was shown; when it wasn't, the status bar says why.</returns>
+    public async Task<bool> OpenAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var ticket = ++latestOpen;
+        var editsBefore = edits;
+        var name = Path.GetFileName(path);
+        ShowStatus(Words.Get(TextKeys.StatusOpening, name), isProblem: false);
+
+        PageDocument opened;
+        try
+        {
+            opened = await PageDocument.OpenAsync(path);
+        }
+        catch (PageFileException failure)
+        {
+            if (ticket == latestOpen)
+                ShowStatus(Describe(failure), isProblem: true);
+            return false;
+        }
+
+        if (ticket != latestOpen)
+            return false;
+        if (edits != editsBefore)
+        {
+            ShowStatus(Words.Get(TextKeys.StatusOpenStopped, name), isProblem: true);
+            return false;
+        }
+
+        ShowPage(opened, opened.Encoding.IsUtf8
+            ? Words.Get(TextKeys.StatusOpened, NameOf(opened))
+            : Words.Get(TextKeys.StatusOpenedEncoding, NameOf(opened), opened.Encoding));
+        return true;
+    }
+
+    /// <summary>Starts a new, untitled page, after asking about unsaved changes.</summary>
+    /// <returns>Whether it did; not when the unsaved changes were kept.</returns>
+    public async Task<bool> NewPageAsync()
+    {
+        if (!await LetGoOfChangesAsync())
+            return false;
+        latestOpen++;
+        ShowPage(PageDocument.Untitled(), Words.Get(TextKeys.StatusNewPage));
+        return true;
+    }
+
+    /// <summary>
+    /// Saves the text exactly as it is, in the page's encoding; an untitled page asks where it goes.
+    /// </summary>
+    /// <returns>Whether it saved; when it didn't, the status bar says why.</returns>
+    public async Task<bool> SaveAsync()
+    {
+        if (page.IsUntitled)
+            return await ChooseAndSaveAsAsync();
+
+        var saving = page;
+        try
+        {
+            await saving.SaveAsync(Editor.Text);
+        }
+        catch (PageFileException failure)
+        {
+            ShowStatus(Describe(failure), isProblem: true);
+            return false;
+        }
+
+        if (saving == page)
+            ShowSaved();
+        return true;
+    }
+
+    /// <summary>Saves the text to <paramref name="path"/>, which becomes the page's file.</summary>
+    /// <returns>Whether it saved; when it didn't, the status bar says why.</returns>
+    public async Task<bool> SaveAsAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var from = page;
+        PageDocument saved;
+        try
+        {
+            saved = await from.SaveAsAsync(path, Editor.Text);
+        }
+        catch (PageFileException failure)
+        {
+            ShowStatus(Describe(failure), isProblem: true);
+            return false;
+        }
+
+        // Another page may have been opened while it saved; the file was still written.
+        if (from == page)
+        {
+            page = saved;
+            ShowSaved();
+        }
+
+        return true;
+    }
+
     /// <summary>Reports an exception nothing handled, so the window carries on and says what happened.</summary>
     public void ShowUnexpected(Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
         ShowStatus(Words.Get(TextKeys.StatusUnexpected, exception.Message), isProblem: true);
     }
+
+    private async Task<bool> ChooseAndOpenAsync()
+    {
+        if (!await LetGoOfChangesAsync())
+            return false;
+        return await AskWhatToOpen() is { } path && await OpenAsync(path);
+    }
+
+    /// <summary>Asks where the page goes, and saves it there.</summary>
+    /// <returns>Whether it was saved; not choosing a file is not saving.</returns>
+    private async Task<bool> ChooseAndSaveAsAsync() =>
+        await AskWhereToSave() is { } path && await SaveAsAsync(PageDocument.WithHtmlExtension(path));
+
+    private async Task<string?> AskWhatToOpenAsync()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Words.Get(TextKeys.ChooseOpen),
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType(Words.Get(TextKeys.FilesPages)) { Patterns = ["*.html", "*.htm", "*.xhtml"] },
+                new FilePickerFileType(Words.Get(TextKeys.FilesAll)) { Patterns = ["*"] },
+            ],
+        });
+        return files is [var file] ? file.TryGetLocalPath() : null;
+    }
+
+    private async Task<string?> AskWhereToSaveAsync()
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = Words.Get(TextKeys.ChooseSaveAs),
+            SuggestedFileName = page.FileName ?? "index.html",
+            DefaultExtension = "html",
+            ShowOverwritePrompt = true,
+            FileTypeChoices = [new FilePickerFileType(Words.Get(TextKeys.FilesPages)) { Patterns = ["*.html", "*.htm"] }],
+        });
+        return file?.TryGetLocalPath();
+    }
+
+    // Whether whatever's unsaved has been saved or let go of, asking if there's any.
+    private async Task<bool> LetGoOfChangesAsync()
+    {
+        if (!HasUnsavedChanges)
+            return true;
+        return await AskAboutChanges(NameOf(page)) switch
+        {
+            UnsavedChoice.Save => await SaveAsync(),
+            UnsavedChoice.DontSave => true,
+            _ => false,
+        };
+    }
+
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (closingConfirmed || !HasUnsavedChanges)
+            return;
+        e.Cancel = true;
+        try
+        {
+            if (await LetGoOfChangesAsync())
+            {
+                closingConfirmed = true;
+                Close();
+            }
+        }
+        catch (Exception exception)
+        {
+            // Asking failed, so the window stays open and the work with it.
+            ShowStatus(Words.Get(TextKeys.StatusUnsavedFailed, exception.Message), isProblem: true);
+        }
+    }
+
+    // Runs a command from a menu or a key. Commands report their own failures; anything that slips past is shown
+    // rather than lost, since nothing awaits a command.
+    private async void Fire(Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch (Exception exception)
+        {
+            ShowUnexpected(exception);
+        }
+    }
+
+    private void Fire(Func<Task<bool>> work) => Fire(async () => { await work(); });
+
+    // Shows a page in place of the one open, with nothing to undo.
+    private void ShowPage(PageDocument shown, string status)
+    {
+        page = shown;
+        Editor.Text = shown.SavedText;
+        Editor.Document.UndoStack.ClearAll();
+        Editor.ScrollToHome();
+        Editor.TextArea.Caret.Offset = 0;
+        ShowState();
+        ShowStatus(status, isProblem: false);
+    }
+
+    private void ShowSaved()
+    {
+        ShowState();
+        ShowStatus(Words.Get(TextKeys.StatusSaved, NameOf(page)), isProblem: false);
+    }
+
+    // After an edit, the title and menus follow only when what's unsaved or undoable changed, so typing doesn't
+    // rebuild the menus at every key.
+    private void ShowEdited()
+    {
+        if ((HasUnsavedChanges, Editor.CanUndo, Editor.CanRedo) != shownState)
+            ShowState();
+    }
+
+    // Shows what's unsaved and undoable in the title and menus, and remembers it for ShowEdited. Anything that
+    // changes it without an edit, such as saving or opening, must come through here.
+    private void ShowState()
+    {
+        shownState = (HasUnsavedChanges, Editor.CanUndo, Editor.CanRedo);
+        ShowTitle();
+        RefreshMenus();
+    }
+
+    private void ShowTitle() =>
+        Title = Words.Get(HasUnsavedChanges ? TextKeys.TitlePageEdited : TextKeys.TitlePage, NameOf(page));
 
     private void ShowView()
     {
@@ -95,15 +409,26 @@ public sealed partial class MainWindow : Window
 
     private List<AppMenuGroup> BuildMenus()
     {
-        KeyGesture Ctrl(Key key) => new(key, KeyModifiers.Control);
+        KeyGesture Ctrl(Key key, KeyModifiers more = KeyModifiers.None) => new(key, KeyModifiers.Control | more);
         MenuCommand ViewItem(PageView shown, string key) => new(Words.Get(key), () => View = shown, IsChecked: () => View == shown);
 
         return
         [
             new(Words.Get(TextKeys.MenuFile),
             [
+                new MenuCommand(Words.Get(TextKeys.ItemNewPage), () => Fire(NewPageAsync), Ctrl(Key.N)),
+                new MenuCommand(Words.Get(TextKeys.ItemOpen), () => Fire(ChooseAndOpenAsync), Ctrl(Key.O)),
+                new MenuSeparator(),
+                new MenuCommand(Words.Get(TextKeys.ItemSave), () => Fire(SaveAsync), Ctrl(Key.S), () => HasUnsavedChanges || page.IsUntitled),
+                new MenuCommand(Words.Get(TextKeys.ItemSaveAs), () => Fire(ChooseAndSaveAsAsync), Ctrl(Key.S, KeyModifiers.Shift)),
+                new MenuSeparator(),
                 new MenuCommand(Words.Get(TextKeys.ItemCloseWindow), Close, Ctrl(Key.W)),
                 new MenuCommand(Words.Get(TextKeys.ItemQuit), Close, Ctrl(Key.Q)),
+            ]),
+            new(Words.Get(TextKeys.MenuEdit),
+            [
+                new MenuCommand(Words.Get(TextKeys.ItemUndo), () => Editor.Undo(), Ctrl(Key.Z), () => Editor.CanUndo),
+                new MenuCommand(Words.Get(TextKeys.ItemRedo), () => Editor.Redo(), Ctrl(Key.Z, KeyModifiers.Shift), () => Editor.CanRedo),
             ]),
             new(Words.Get(TextKeys.MenuView),
             [
@@ -127,6 +452,8 @@ public sealed partial class MainWindow : Window
         Status.Text = message;
         Status.Classes.Set("problem", isProblem);
     }
+
+    private ThemeName HighlightTheme() => ActualThemeVariant == ThemeVariant.Dark ? ThemeName.DarkPlus : ThemeName.LightPlus;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

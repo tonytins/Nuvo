@@ -14,7 +14,13 @@ public sealed partial class App : Application
     {
         Dispatcher.UIThread.UnhandledException += OnUnhandledException;
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new MainWindow();
+        {
+            MainWindow window = new();
+            desktop.MainWindow = window;
+            // OmniPage [page.html]: starts on a new page, then opens the one named; one that can't be opened says why.
+            if (StartupArguments.PagePath(desktop.Args ?? []) is { } path)
+                window.BeginOpen(path);
+        }
 
         base.OnFrameworkInitializationCompleted();
     }

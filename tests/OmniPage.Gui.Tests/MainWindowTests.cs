@@ -7,14 +7,18 @@ namespace OmniPage.Gui.Tests;
 public sealed class MainWindowTests
 {
     [Fact]
-    public void ItStartsInDesignView() => TestApp.Run(() =>
+    public void ItStartsInCodeViewOnANewPage() => TestApp.Run(() =>
     {
         MainWindow window = new();
 
-        Assert.Equal(PageView.Design, window.View);
-        Assert.True(window.DesignPane.IsVisible);
-        Assert.False(window.CodePane.IsVisible);
-        Assert.True(window.DesignToggle.IsChecked);
+        // Code, until the design view draws pages.
+        Assert.Equal(PageView.Code, window.View);
+        Assert.True(window.CodePane.IsVisible);
+        Assert.False(window.DesignPane.IsVisible);
+        Assert.True(window.CodeToggle.IsChecked);
+        Assert.True(window.Page.IsUntitled);
+        Assert.Equal(window.Page.SavedText, window.Text);
+        Assert.False(window.HasUnsavedChanges);
     });
 
     [Theory]
@@ -38,11 +42,11 @@ public sealed class MainWindowTests
         MainWindow window = new();
 
         // A toggle turns itself off when clicked; the window turns it back on, since a view is always in use.
-        window.DesignToggle.IsChecked = false;
-        window.View = PageView.Design;
+        window.CodeToggle.IsChecked = false;
+        window.View = PageView.Code;
 
-        Assert.True(window.DesignToggle.IsChecked);
-        Assert.False(window.CodeToggle.IsChecked);
+        Assert.True(window.CodeToggle.IsChecked);
+        Assert.False(window.DesignToggle.IsChecked);
         Assert.False(window.SplitToggle.IsChecked);
     });
 

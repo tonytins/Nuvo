@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Threading;
 
 namespace OmniPage.Gui.Tests;
 
@@ -21,4 +23,64 @@ public static class TestApp
 
     /// <summary>Runs work on Avalonia's thread and waits for it.</summary>
     public static void Run(Action work) => Session.Dispatch(work, CancellationToken.None).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Runs asynchronous work on Avalonia's thread, letting the thread run while it waits, as the window does while
+    /// a file is read or written.
+    /// </summary>
+    public static void Run(Func<Task> work) => Run(() =>
+    {
+        var task = work();
+        RunUntil(() => task.IsCompleted, TimeSpan.FromSeconds(10));
+        task.GetAwaiter().GetResult();
+    });
+
+    /// <summary>Lets the window's thread run, timers and all, until <paramref name="done"/> holds.</summary>
+    public static void RunUntil(Func<bool> done, TimeSpan limit)
+    {
+        var clock = Stopwatch.StartNew();
+        DispatcherFrame frame = new();
+        DispatcherTimer poll = new(TimeSpan.FromMilliseconds(10), DispatcherPriority.Background, (_, _) =>
+        {
+            if (done() || clock.Elapsed > limit)
+                frame.Continue = false;
+        });
+        poll.Start();
+        try
+        {
+            if (!done())
+                Dispatcher.UIThread.PushFrame(frame);
+        }
+        finally
+        {
+            poll.Stop();
+        }
+
+        if (!done())
+            throw new TimeoutException($"Nothing happened within {limit.TotalSeconds} seconds.");
+    }
+}
+
+/// <summary>A folder of a test's own, removed after it.</summary>
+public sealed class TemporaryFolder : IDisposable
+{
+    public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"omnipage-tests-{Guid.NewGuid():N}");
+
+    public TemporaryFolder() => Directory.CreateDirectory(Path);
+
+    public string File(string name, string text)
+    {
+        var path = System.IO.Path.Combine(Path, name);
+        System.IO.File.WriteAllText(path, text);
+        return path;
+    }
+
+    public string File(string name, byte[] bytes)
+    {
+        var path = System.IO.Path.Combine(Path, name);
+        System.IO.File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    public void Dispose() => Directory.Delete(Path, recursive: true);
 }

@@ -9,8 +9,8 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
 
 - Read the change description and the relevant code, tests, and docs.
 - Identify what the change is meant to do for someone building a website.
-- Run `dotnet build OmniPage.slnx` and every test project under `tests/`, such as
-  `dotnet test --project tests/OmniPage.Gui.Tests`.
+- Run `dotnet build OmniPage.slnx` and every test project under `tests/`:
+  `dotnet test --project tests/OmniPage.Core.Tests` and `dotnet test --project tests/OmniPage.Gui.Tests`.
 - When the change affects what OmniPage shows or how it responds, run it and look. Report checks that couldn't be
   run.
 
@@ -29,8 +29,8 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
 - **Boundaries:** Are files, command-line arguments, and settings validated before use? Are sizes checked before a
   whole file is read into memory?
 - **Responsiveness:** Can the change hang the window, or show a late result for the wrong document?
-- **Work:** Can the change lose someone's work? Does saving still write the text exactly, and leave the file as it
-  was when it fails? Is every edit a change to the text that Undo takes back? Are unsaved changes still asked
+- **Work:** Can the change lose someone's work? Does saving still write the text exactly, in the page's own
+  encoding, and leave the file as it was when it fails? Is every edit a change to the text that Undo takes back? Are unsaved changes still asked
   about?
 - **Faithfulness:** Does a designer edit change only the text it has to? Are whitespace, comments, attribute order
   and quoting, and unknown markup kept byte for byte?

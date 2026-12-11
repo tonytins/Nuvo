@@ -8,6 +8,9 @@ public static class TextKeys
 {
     // The window's title
     public const string AppName = "app name";
+    public const string TitlePage = "title page";
+    public const string TitlePageEdited = "title page edited";
+    public const string PageUntitled = "page untitled";
 
     // The title bar
     public const string BarMenuTip = "bar menu tip";
@@ -26,15 +29,50 @@ public static class TextKeys
 
     // The menus
     public const string MenuFile = "menu file";
+    public const string MenuEdit = "menu edit";
     public const string MenuView = "menu view";
+    public const string ItemNewPage = "item new page";
+    public const string ItemOpen = "item open";
+    public const string ItemSave = "item save";
+    public const string ItemSaveAs = "item save as";
     public const string ItemCloseWindow = "item close window";
     public const string ItemQuit = "item quit";
+    public const string ItemUndo = "item undo";
+    public const string ItemRedo = "item redo";
+
+    // Choosing files
+    public const string ChooseOpen = "choose open";
+    public const string ChooseSaveAs = "choose save as";
+    public const string FilesPages = "files pages";
+    public const string FilesAll = "files all";
+
+    // Unsaved changes
+    public const string UnsavedTitle = "unsaved title";
+    public const string UnsavedQuestion = "unsaved question";
+    public const string UnsavedNote = "unsaved note";
+    public const string UnsavedSave = "unsaved save";
+    public const string UnsavedDontSave = "unsaved dont save";
+    public const string UnsavedCancel = "unsaved cancel";
 
     // The panes
-    public const string DesignEmpty = "design empty";
-    public const string CodeEmpty = "code empty";
+    public const string DesignNotDrawn = "design not drawn";
 
     // The status bar
     public const string StatusStart = "status start";
+    public const string StatusNewPage = "status new page";
+    public const string StatusOpening = "status opening";
+    public const string StatusOpened = "status opened";
+    public const string StatusOpenedEncoding = "status opened encoding";
+    public const string StatusOpenStopped = "status open stopped";
+    public const string StatusSaved = "status saved";
+    public const string StatusUnsavedFailed = "status unsaved failed";
     public const string StatusUnexpected = "status unexpected";
+
+    // Why a page couldn't be opened or saved
+    public const string PageMissing = "page missing";
+    public const string PageUnreadable = "page unreadable";
+    public const string PageTooLarge = "page too large";
+    public const string PageNotText = "page not text";
+    public const string PageUnencodable = "page unencodable";
+    public const string PageUnwritable = "page unwritable";
 }

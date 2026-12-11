@@ -4,6 +4,9 @@
 
 // The window's title
 app name ^OmniPage^
+title page ^%s^
+title page edited ^%s (edited)^
+page untitled ^Untitled^
 
 // The title bar
 bar menu tip ^Menu^
@@ -22,14 +25,49 @@ view split tip ^Show the HTML over the page^
 
 // The menus
 menu file ^File^
+menu edit ^Edit^
 menu view ^View^
+item new page ^New Page^
+item open ^Open…^
+item save ^Save^
+item save as ^Save As…^
 item close window ^Close Window^
 item quit ^Quit^
+item undo ^Undo^
+item redo ^Redo^
+
+// Choosing files
+choose open ^Open a Page^
+choose save as ^Save the Page As^
+files pages ^Web pages^
+files all ^All files^
+
+// Unsaved changes
+unsaved title ^Unsaved Changes^
+unsaved question ^Save the changes to %s?^
+unsaved note ^If you don't, they're lost.^
+unsaved save ^Save^
+unsaved dont save ^Don't Save^
+unsaved cancel ^Cancel^
 
 // The panes
-design empty ^No page is open.^
-code empty ^No page is open.^
+design not drawn ^Pages aren't drawn here yet. The page's HTML is in Code.^
 
 // The status bar
 status start ^Ready^
+status new page ^New page^
+status opening ^Opening %s…^
+status opened ^Opened %s.^
+status opened encoding ^Opened %s, which is written in %s. Saving keeps it that way.^
+status open stopped ^%s wasn't opened, since the page changed while it was being read.^
+status saved ^Saved %s.^
+status unsaved failed ^Couldn't ask about unsaved changes: %s^
 status unexpected ^Something went wrong: %s^
+
+// Why a page couldn't be opened or saved
+page missing ^There's no file at %s.^
+page unreadable ^Couldn't read %s: %s^
+page too large ^%s is larger than %s, the most OmniPage opens.^
+page not text ^%s isn't a text file, so it can't be a web page.^
+page unencodable ^Couldn't save %s: it's written in %s, which has no “%s”. Write it as %s instead.^
+page unwritable ^Couldn't save %s: %s^

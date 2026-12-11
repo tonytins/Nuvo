@@ -6,19 +6,23 @@ OmniPage (a working title) is a website designer in the spirit of FrontPage and 
 Roundhouse, VentureOS's IDE, unified blue toolbar included. It edits `.html` files the way Roundhouse and
 [Depot](https://github.com/tonytins/Depot) edit `.uix` files: by changing the document's text in place.
 
-It's early: the window and its views are in place, but it doesn't open pages yet. The layout below is what exists
-today; update it as the project grows.
+It's early: pages open, are edited as HTML in the Code view, and save, but the design view doesn't draw them yet.
+The layout below is what exists today; update it as the project grows.
 
 - `OmniPage.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
-  title bar, the Code and Design panes, which `PageView` switches between, and the status bar; `Menus/` the menus,
-  shown in the desktop's global menu bar or behind ☰. `WindowTitleBar`, `TitleBarPanel`, `TitleBars`, and
-  `TitleBarStyles.axaml` make Roundhouse's blue title bar, which is the toolbar, and `MacTitleBar` centres macOS's
-  window buttons in it. `App.axaml` holds the color roles; `uitext/english.dir/_100_omnipage.cst` holds the words,
-  which `Words` reads by the keys in `TextKeys`.
-- `OmniPage.Core` is for logic that doesn't need a window, such as reading and editing HTML. It references
-  nothing but the BCL and approved packages, never Avalonia. It's empty for now.
-- `tests/OmniPage.Gui.Tests` covers the app, driving its window off-screen with `Avalonia.Headless`. Each new test
-  project goes under `tests/`, named after the project it covers.
+  title bar, the Code view (an AvaloniaEdit editor with TextMate's HTML highlighting) and the Design view, which
+  `PageView` switches between, and the status bar; it opens and saves pages through `OmniPage.Core`, and
+  `UnsavedDialog` asks about unsaved changes. `Menus/` holds the menus, shown in the desktop's global menu bar or
+  behind ☰. `WindowTitleBar`, `TitleBarPanel`, `TitleBars`, and `TitleBarStyles.axaml` make Roundhouse's blue
+  title bar, which is the toolbar, and `MacTitleBar` centres macOS's window buttons in it. `StartupArguments` reads
+  the command line (`OmniPage [page.html]`). `App.axaml` holds the color roles;
+  `uitext/english.dir/_100_omnipage.cst` holds the words, which `Words` reads by the keys in `TextKeys`.
+- `OmniPage.Core` is the logic that doesn't need a window, and never references Avalonia. `Pages/` opens and saves
+  pages: `PageDocument` reads a file, refusing what's missing, too large, or not text, and saves through a
+  temporary file; `PageEncoding` finds the encoding a file is in and writes it back the same way.
+- `tests/OmniPage.Core.Tests` covers `OmniPage.Core`, and `tests/OmniPage.Gui.Tests` covers the app, driving its
+  window off-screen with `Avalonia.Headless`. Each new test project goes under `tests/`, named after the project
+  it covers.
 - `OmniPage.slnx` lists the projects, and `Directory.Build.props` holds the settings they share: .NET 10, nullable
   on, and warnings as errors.
 
@@ -28,8 +32,9 @@ Never commit build output (`bin/`, `obj/`, `TestResults/`, `artifacts/`).
 
 ```sh
 dotnet build OmniPage.slnx                       # no warnings; they're errors
-dotnet test --project tests/OmniPage.Gui.Tests   # all must pass
-dotnet run --project OmniPage.Gui                # the app
+dotnet test --project tests/OmniPage.Core.Tests  # all must pass
+dotnet test --project tests/OmniPage.Gui.Tests
+dotnet run --project OmniPage.Gui -- page.html   # the app, opening a page
 ```
 
 - Tests don't prove the app works. When a change affects what OmniPage shows or how it responds, run it and look.
@@ -75,7 +80,11 @@ building on top of it.
 ### Never Lose Work
 
 - **Saving writes the editor's text exactly**, through a temporary file that replaces the original only once it's
-  written, so a failed save leaves the file as it was.
+  written, so a failed save leaves the file as it was. A page is saved in the encoding it was opened in, with its
+  byte-order mark if it had one, so a page opened and saved unchanged is byte for byte the same. Text the encoding
+  can't hold is refused with a reason, never replaced with `?`.
+- **A late result never lands on the wrong page.** Files are read and written off the window's thread; an open
+  that finishes after a later one began, or after the page was typed in, isn't shown.
 - **Keep the author's HTML.** A designer edit changes only the text it has to; everything else stays byte for
   byte, including whitespace, comments, attribute order and quoting, and markup OmniPage doesn't understand.
   OmniPage never reformats a page behind someone's back.
@@ -127,8 +136,9 @@ break a test.
 ### Dependencies
 
 Approved: Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent2, Avalonia.Fonts.Inter, and
-AvaloniaUI.DiagnosticsSupport (debug builds only); CSTNet; Html Agility Pack (HtmlAgilityPack), for reading
-HTML; Avalonia.HtmlRenderer, for the design view; and xunit.v3, Avalonia.Headless, and Avalonia.Skia for tests.
+AvaloniaUI.DiagnosticsSupport (debug builds only); Avalonia.AvaloniaEdit and AvaloniaEdit.TextMate, for the Code
+view; CSTNet; Html Agility Pack (HtmlAgilityPack), for reading HTML; Avalonia.HtmlRenderer, for the design view;
+and xunit.v3, Avalonia.Headless, and Avalonia.Skia for tests.
 The owner's own packages (published by `tonytins`) are approved too. Anything else needs the owner's approval.
 Bump versions in a change of their own.
 
