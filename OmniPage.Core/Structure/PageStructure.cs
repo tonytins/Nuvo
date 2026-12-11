@@ -18,22 +18,26 @@ public sealed class PageStructure
 
     private readonly Lazy<List<int>[]> children;
 
-    private PageStructure(string text, IReadOnlyList<PageElement> elements, IReadOnlyList<PageWarning> warnings)
+    private PageStructure(string text, IReadOnlyList<PageElement> elements, IReadOnlyList<PageText> texts, IReadOnlyList<PageWarning> warnings)
     {
         Text = text;
         Elements = elements;
+        Texts = texts;
         Warnings = warnings;
         children = new(ListChildren);
     }
 
     /// <summary>An empty page's structure.</summary>
-    public static PageStructure Empty { get; } = new("", [], []);
+    public static PageStructure Empty { get; } = new("", [], [], []);
 
     /// <summary>The text this was read from; every place in it is an offset into this.</summary>
     public string Text { get; }
 
     /// <summary>The page's elements, in the order they start, each with its depth.</summary>
     public IReadOnlyList<PageElement> Elements { get; }
+
+    /// <summary>The page's runs of text between tags, in the order they start.</summary>
+    public IReadOnlyList<PageText> Texts { get; }
 
     /// <summary>
     /// The elements directly inside the element at <paramref name="parent"/>, or, for <see langword="null"/>, the ones
@@ -81,18 +85,27 @@ public sealed class PageStructure
         document.LoadHtml(text);
 
         List<PageElement> elements = [];
+        List<PageText> texts = [];
         // Walked with a stack, not recursion, so deeply nested markup can't overflow the call stack. Each node comes
-        // with the furthest it can reach: where its next sibling starts, or where its parent's content ends.
-        Stack<(HtmlNode Node, int Depth, int Limit)> pending = new();
-        PushChildren(document.DocumentNode, depth: 0, limit: text.Length);
+        // with the element it's in and the furthest it can reach: where its next sibling starts, or where its
+        // parent's content ends.
+        Stack<(HtmlNode Node, int Depth, int? Parent, int Limit)> pending = new();
+        PushChildren(document.DocumentNode, depth: 0, parentIndex: null, limit: text.Length);
         while (pending.TryPop(out var item))
         {
-            var (node, depth, limit) = item;
+            var (node, depth, parent, limit) = item;
+            if (node.NodeType == HtmlNodeType.Text)
+            {
+                if (TextAt(text, node, parent is { } index ? elements[index].StartTagEnd : 0, limit) is { } run)
+                    texts.Add(run with { Parent = parent });
+                continue;
+            }
+
             if (node.NodeType != HtmlNodeType.Element || ElementAt(text, node, depth, limit) is not { } element)
                 continue;
             elements.Add(element);
             var contentEnd = element.HasEndTag && node.EndNode is { } endNode ? endNode.StreamPosition : element.End;
-            PushChildren(node, depth + 1, contentEnd);
+            PushChildren(node, depth + 1, elements.Count - 1, contentEnd);
         }
 
         ReachPastDescendants(elements);
@@ -101,9 +114,9 @@ public sealed class PageStructure
             .Where(error => error.StreamPosition >= 0 && error.StreamPosition <= text.Length)
             .Select(error => new PageWarning(Kind(error.Code), error.StreamPosition, Source(text, error)))
             .OrderBy(warning => warning.Offset)];
-        return new PageStructure(text, elements, warnings);
+        return new PageStructure(text, elements, texts, warnings);
 
-        void PushChildren(HtmlNode parent, int depth, int limit)
+        void PushChildren(HtmlNode parent, int depth, int? parentIndex, int limit)
         {
             // Pushed last first, so they come off the stack in order.
             var children = parent.ChildNodes;
@@ -111,7 +124,7 @@ public sealed class PageStructure
             {
                 var nextStart = index + 1 < children.Count ? children[index + 1].StreamPosition : limit;
                 var childLimit = nextStart > children[index].StreamPosition && nextStart <= limit ? nextStart : limit;
-                pending.Push((children[index], depth, childLimit));
+                pending.Push((children[index], depth, parentIndex, childLimit));
             }
         }
     }
@@ -219,6 +232,17 @@ public sealed class PageStructure
         }
 
         return new PageElement(node.Name, depth, start, startTagEnd, end, hasEndTag, attributes);
+    }
+
+    // A text node's run, where Html Agility Pack's place for it lies inside its parent's content; text the parent's end
+    // cuts short is cut there too.
+    private static PageText? TextAt(string text, HtmlNode node, int earliest, int limit)
+    {
+        var start = node.OuterStartIndex;
+        var end = Math.Min(start + node.OuterLength, Math.Min(limit, text.Length));
+        if (start < earliest || node.OuterLength <= 0 || end <= start)
+            return null;
+        return new PageText(null, start, end);
     }
 
     private static PageAttribute? AttributeAt(string text, HtmlAttribute attribute, int tagStart, int tagEnd)

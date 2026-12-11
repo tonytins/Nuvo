@@ -33,13 +33,19 @@ The layout below is what exists today; update it as the project grows.
 - `OmniPage.Core` is the logic that doesn't need a window, and never references Avalonia. `Pages/` opens and saves
   pages: `PageDocument` reads a file, refusing what's missing, too large, or not text, and saves through a temporary
   file; `PageEncoding` finds the encoding a file is in and writes it back the same way. `Structure/` reads a page's
-  elements, where each starts and ends, their attributes, and warnings: `PageStructure` uses Html Agility Pack (HAP)
+  elements, where each starts and ends, their attributes, its runs of text, and warnings: `PageStructure` uses Html Agility Pack (HAP)
   for where things are, and works out what HAP gets wrong, such as where an element whose end tag is left out ends.
   `Editing/` turns a designer edit into one `TextEdit`: `AttributeEdits` sets, adds, and removes attributes at
   `PageStructure`'s places, and `TagEdits` renames an element in its start and end tags, each changing only the
   characters it has to. `Design/` prepares a page for drawing: `DesignCopy` is the render-only copy (an `id` on
   every element, the end tags HAP works out, frames' sources renamed), and `PageResources` finds the stylesheets and
-  images beside a page.
+  images beside a page. `Rendering/` talks to `omnipage-render`, which isn't used by the window yet: `PageTree` is
+  the page as one flat list of elements and runs of text that the renderer reads, `DrawnText` works out a run's
+  character references and leads each drawn character back to its place in the text, and `Renderer`,
+  `RenderSession`, `PreviewQueue`, and `RendererLocation` start, ask, and find the renderer, after Depot's.
+- `omnipage-render` is a Swift package, begun from Depot's `depot-render`: a program that lays out and draws a page
+  with raylib-swift and answers where every element and character went, so the design view can place a caret. It's
+  meant to replace HtmlRenderer; see its [README](omnipage-render/README.md) for its requests and limits.
 - `tests/OmniPage.Core.Tests` covers `OmniPage.Core`, and `tests/OmniPage.Gui.Tests` covers the app, driving its
   window off-screen with `Avalonia.Headless`. Each new test project goes under `tests/`, named after the project
   it covers.
@@ -55,6 +61,7 @@ dotnet build OmniPage.slnx                       # no warnings; they're errors
 dotnet test --project tests/OmniPage.Core.Tests  # all must pass
 dotnet test --project tests/OmniPage.Gui.Tests
 dotnet run --project OmniPage.Gui -- page.html   # the app, opening a page
+(cd omnipage-render && swift build && swift test) # the renderer; it needs a display to draw
 ```
 
 - Tests don't prove the app works. When a change affects what OmniPage shows or how it responds, run it and look.
@@ -175,7 +182,8 @@ break a test.
 Approved: Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent2, Avalonia.Fonts.Inter, and
 AvaloniaUI.DiagnosticsSupport (debug builds only); Avalonia.AvaloniaEdit and AvaloniaEdit.TextMate, for the Code
 view; CSTNet; Html Agility Pack (HtmlAgilityPack), for reading HTML; Avalonia.HtmlRenderer, for the design view;
-FluentIcons.Avalonia, for icons; and xunit.v3, Avalonia.Headless, and Avalonia.Skia for tests. The owner's own
+FluentIcons.Avalonia, for icons; and xunit.v3, Avalonia.Headless, and Avalonia.Skia for tests. For
+`omnipage-render`: raylib-swift, and the Open Sans font (Apache 2.0), whose license sits beside it. The owner's own
 packages (published by `tonytins`) are approved too. Anything else needs the owner's approval. Bump versions in a
 change of their own.
 

@@ -1,0 +1,89 @@
+# omnipage-render
+
+`omnipage-render` lays out and draws a page for OmniPage's design view with
+[raylib-swift](https://github.com/tonytins/raylib-swift), writes the picture as a PNG, and reports as JSON where it
+drew every element and every character. That map is what lets the design view say which character is under the
+mouse, which HtmlRenderer, the design view's current renderer, keeps to itself.
+
+It began as [Depot](https://github.com/tonytins/Depot)'s `depot-render`, without Hudini, and it's early: it draws
+text in one font, in blocks and lines that wrap, with a built-in stylesheet. The page's own styles, bold and italic
+faces, images, and tables come next. OmniPage doesn't use it yet.
+
+It runs in its own process, so a page that's too much for it costs a picture, not OmniPage's window. It never reads
+anything from the web: it draws only what the request carries.
+
+It needs a display, even though its window stays hidden, since raylib needs one to draw. Without a desktop, run it
+on a virtual display such as Xvfb.
+
+## Building
+
+```sh
+swift build -c release   # .build/release/omnipage-render
+swift test
+```
+
+On Linux, install the X11 and GL development headers raylib-swift's README lists. The font it draws with,
+Open Sans, is a resource of the `PageRender` target, so its bundle, `omnipage-render_PageRender.bundle` on macOS and
+`omnipage-render_PageRender.resources` on Linux, must stay beside the program.
+
+OmniPage finds it through `OMNIPAGE_RENDER` when that's set, then beside OmniPage, then as a build in this folder
+(the newer of `.build/release` and `.build/debug`), then on the `PATH`.
+
+## Requests
+
+```sh
+omnipage-render [--serve]
+```
+
+It reads one JSON request per line from standard input, and answers each with one line on standard output,
+`{"map": {...}}` or `{"error": "..."}`, a sentence saying what's wrong. A request that fails is answered with its
+error, and the next line is read as usual. Blank lines are skipped. It runs until standard input ends. `--serve` is
+accepted, and is what it always does.
+
+| Field | |
+| --- | --- |
+| `nodes` | The page: its elements and runs of text, in the order they're written. Required. |
+| `width` | How wide to lay the page out, in pixels, from 1 to 8192. Required. |
+| `top` | How far down the page the picture starts: how far it's scrolled. Defaults to 0. |
+| `height` | How tall the picture is, from 1 to 8192: the part of the page that shows. Required. |
+| `output` | Where to write the PNG. Required. |
+
+Each node is an element, `{"name": "p"}`, or a run of text, `{"text": "Café"}`, with its character references
+already worked out. Either can have a `parent`: the node it's in, by its place in the list. A parent always comes
+before what's in it, and is an element. omnipage-render never reads HTML itself; OmniPage does, and sends the tree.
+
+```json
+{"nodes": [{"name": "body"}, {"name": "p", "parent": 0}, {"text": "Hello", "parent": 1}], "width": 800, "height": 600, "output": "/tmp/page.png"}
+```
+
+## The map
+
+Positions are in pixels from the page's top-left corner, not the picture's.
+
+```json
+{
+  "width": 800,
+  "height": 51.2,
+  "boxes": [{"node": 1, "x": 8, "y": 16, "width": 784, "height": 19.2}],
+  "pieces": [{"node": 2, "start": 0, "end": 5, "x": 8, "y": 16, "width": 40.1, "height": 19.2, "advances": [9.8, 8.6, 4.3, 4.3, 9.1]}]
+}
+```
+
+| Field | |
+| --- | --- |
+| `width`, `height` | How wide the page was laid out, and how tall the whole page is, drawn or not. |
+| `boxes` | Where each element is drawn. An inline element that breaks across lines has a box on each line; one with no text, and one that isn't drawn, has none. |
+| `pieces` | A run of text's characters from `start` to `end` drawn on one line, counted in UTF-16 as .NET counts them, with the line's top and height. `advances` says how far each character moves the pen; a character that isn't drawn, such as whitespace collapsed into the space before it, or the second half of a surrogate pair, moves it by nothing. Only pieces in the picture have advances, since only what shows can be clicked, and they're most of a long page's map. |
+
+Set `OMNIPAGE_RENDER_TIMING=1` to have it say on standard error how long each part of each request took.
+
+## Limits
+
+- The layout is CSS's normal flow, much simplified: blocks stack with their vertical margins collapsed, and text
+  fills lines that wrap between words. A word wider than its line overflows it. Tables are drawn as blocks.
+- Every element's look comes from a built-in stylesheet, after the one browsers share. The page's own styles aren't
+  read.
+- Text is drawn in Open Sans Regular, rasterized at 32 pixels and drawn smaller through mipmaps. There's no bold or
+  italic face, no shaping, no right-to-left text, and no fallback font: a character Open
+  Sans hasn't, such as Japanese or emoji, doesn't draw properly.
+- A request takes up to 1,000,000 nodes.
