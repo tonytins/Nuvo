@@ -13,7 +13,7 @@ public static class TextKeys
     public const string BarMenuTip = "bar menu tip";
     public const string WindowClose = "window close";
     public const string WindowMinimize = "window minimize";
-    public const string WindowZoom = "window zoom";
+    public const string WindowMaximize = "window maximize";
     public const string WindowRestore = "window restore";
 
     // The views, in the title bar and the View menu

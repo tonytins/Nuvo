@@ -47,12 +47,14 @@ public sealed class WindowTitleBarTests
     });
 
     [Fact]
-    public void TheButtonsAreVentureOrderedCloseMinimizeZoomBeforeTheItems() => TestApp.Run(() =>
+    public void TheButtonsAreWindowsOrderedMinimizeMaximizeCloseAtTheRightEnd() => TestApp.Run(() =>
     {
         var (_, bar, item) = Make();
 
-        Assert.Equal([bar.CloseButton, bar.MinimizeButton, bar.MaximizeButton], bar.WindowButtons.Children);
-        Assert.Equal([bar.WindowButtons, item], bar.Start);
+        Assert.Equal([bar.MinimizeButton, bar.MaximizeButton, bar.CloseButton], bar.WindowButtons.Children);
+        Assert.Equal(Dock.Right, DockPanel.GetDock(bar.WindowButtons));
+        // The start items are the bar's own; the buttons aren't among them.
+        Assert.Equal([item], bar.Start);
     });
 
     [Fact]
@@ -67,7 +69,7 @@ public sealed class WindowTitleBarTests
     });
 
     [Fact]
-    public void AWindowThatCantBeResizedCantBeZoomed() => TestApp.Run(() =>
+    public void AWindowThatCantBeResizedDoesntOfferToGrow() => TestApp.Run(() =>
     {
         var (window, bar, _) = Make();
         bar.Attach(window, merged: true);

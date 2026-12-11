@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
@@ -14,10 +13,11 @@ namespace OmniPage.Gui;
 
 /// <summary>
 /// OmniPage's title bar, which is also its toolbar: Roundhouse's coloured bar, VentureOS's blue running into its teal,
-/// laid out as VentureOS's own title bar is, with the window's buttons and the <see cref="Start"/> items at the left,
-/// the window's title centred, and the <see cref="End"/> items at the right. Where the desktop allows
-/// (<see cref="TitleBars.Merges()"/>), it's the window's title bar; otherwise it sits under the window manager's.
-/// Adapted from VentureOS's Roundhouse (public domain), with Depot's title binding.
+/// with the <see cref="Start"/> items at the left, the window's title centred, and the <see cref="End"/> items at the
+/// right. Where the desktop allows (<see cref="TitleBars.Merges()"/>), it's the window's title bar; otherwise it sits
+/// under the window manager's. Its window buttons are each platform's own: macOS's and Windows' systems draw theirs
+/// beside the bar, and on Linux OmniPage draws Windows-style minimize, maximize, and close buttons at the right end.
+/// Adapted from VentureOS's Roundhouse (public domain), with Depot's window buttons and title binding.
 /// </summary>
 /// <remarks>Put the items in it, then call <see cref="Attach"/> from the window. Its look is in TitleBarStyles.axaml.</remarks>
 public sealed class WindowTitleBar : Border
@@ -55,11 +55,10 @@ public sealed class WindowTitleBar : Border
             GradientStops = { new GradientStop(Color.Parse("#3584E4"), 0), new GradientStop(Color.Parse("#2190A4"), 1) },
         };
 
-        // VentureOS's red close, orange minimize, and green zoom (its DesktopPalette.Light), drawn where OmniPage
-        // draws the frame.
-        CloseButton = WindowButton("CloseButton", Words.Get(TextKeys.WindowClose), Color.FromRgb(236, 95, 86));
-        MinimizeButton = WindowButton("MinimizeButton", Words.Get(TextKeys.WindowMinimize), Color.FromRgb(245, 178, 50));
-        MaximizeButton = WindowButton("MaximizeButton", Words.Get(TextKeys.WindowZoom), Color.FromRgb(98, 197, 85));
+        MinimizeButton = WindowButton("MinimizeButton", Words.Get(TextKeys.WindowMinimize), "M0,5 L10,5");
+        MaximizeButton = WindowButton("MaximizeButton", Words.Get(TextKeys.WindowMaximize), "M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z");
+        CloseButton = WindowButton("CloseButton", Words.Get(TextKeys.WindowClose), "M0,0 L10,10 M10,0 L0,10");
+        CloseButton.Classes.Add("close");
         CloseButton.Click += (_, _) => host?.Close();
         MinimizeButton.Click += (_, _) =>
         {
@@ -70,40 +69,36 @@ public sealed class WindowTitleBar : Border
         WindowButtons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Margin = new(0, 0, 12, 0),
-            VerticalAlignment = VerticalAlignment.Center,
             IsVisible = false,
-            Children = { CloseButton, MinimizeButton, MaximizeButton },
+            Children = { MinimizeButton, MaximizeButton, CloseButton },
         };
+        DockPanel.SetDock(WindowButtons, Dock.Right);
 
-        // VentureOS's order: the window's buttons first, at the left end, then the start items.
-        startItems.Children.Add(WindowButtons);
         content.Children.Add(startItems);
         content.Children.Add(title);
         content.Children.Add(endItems);
-        Child = content;
+        Child = new DockPanel { Children = { WindowButtons, content } };
         PlaceContent();
         DoubleTapped += OnDoubleTapped;
     }
 
-    /// <summary>The items at the bar's left end, after the window's buttons.</summary>
+    /// <summary>The items at the bar's left end.</summary>
     public Avalonia.Controls.Controls Start => startItems.Children;
 
-    /// <summary>The items at the bar's right end.</summary>
+    /// <summary>The items at the bar's right end, before any window buttons OmniPage draws.</summary>
     public Avalonia.Controls.Controls End => endItems.Children;
 
     /// <summary>The title shown in the bar: the window's own.</summary>
     public string? Title => title.Text;
 
-    /// <summary>The window's buttons, close, minimize, and zoom, shown where OmniPage draws them (<see cref="DrawsWindowButtons"/>).</summary>
+    /// <summary>The window's buttons, minimize, maximize, and close, shown where OmniPage draws them (<see cref="DrawsWindowButtons"/>).</summary>
     public StackPanel WindowButtons { get; }
-
-    public Button CloseButton { get; }
 
     public Button MinimizeButton { get; }
 
     public Button MaximizeButton { get; }
+
+    public Button CloseButton { get; }
 
     /// <summary>Whether the bar is the window's title bar.</summary>
     public bool IsMerged { get; private set; }
@@ -192,10 +187,14 @@ public sealed class WindowTitleBar : Border
             Height = MacHeight(host.WindowDecorationMargin.Top);
     }
 
-    private static Button WindowButton(string name, string tip, Color color)
+    private static Button WindowButton(string name, string tip, string glyph)
     {
-        Button button = new() { Name = name, Content = new Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(color) } };
-        button.Classes.Add("light");
+        Button button = new()
+        {
+            Name = name,
+            Content = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(glyph), StrokeThickness = 1, Width = 10, Height = 10 },
+        };
+        button.Classes.Add("caption");
         ToolTip.SetTip(button, tip);
         return button;
     }
@@ -215,9 +214,9 @@ public sealed class WindowTitleBar : Border
     {
         WindowButtons.IsVisible = DrawsWindowButtons;
 
-        // A window that can't be resized can't be zoomed either, as VentureOS has it.
+        // A window that can't be resized doesn't offer to grow.
         MaximizeButton.IsEnabled = host?.CanResize ?? true;
-        ToolTip.SetTip(MaximizeButton, Words.Get(host?.WindowState == WindowState.Maximized ? TextKeys.WindowRestore : TextKeys.WindowZoom));
+        ToolTip.SetTip(MaximizeButton, Words.Get(host?.WindowState == WindowState.Maximized ? TextKeys.WindowRestore : TextKeys.WindowMaximize));
         PlaceContent();
     }
 
@@ -226,7 +225,8 @@ public sealed class WindowTitleBar : Border
     {
         var system = host is null ? default
             : SystemButtonsInset(IsMerged, DrawsWindowButtons, OperatingSystem.IsMacOS(), host.WindowState, host.WindowDecorationMargin);
-        content.Margin = new Thickness(10 + system.Left, 0, 10 + system.Right, 0);
+        var right = WindowButtons.IsVisible ? 4 : 10;
+        content.Margin = new Thickness(10 + system.Left, 0, right + system.Right, 0);
     }
 
     private void ToggleMaximized()

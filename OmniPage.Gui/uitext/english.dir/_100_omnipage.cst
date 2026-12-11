@@ -1,7 +1,6 @@
 // OmniPage's words, in English. Change a label here, not in the code; OmniPage reads this table when it starts. %s
-// is filled in by OmniPage, in order. TextKeys.cs names every key, and a test checks the two agree. Write in the
-// Venture Design Language's voice: say what happened, plainly and calmly, and give a remedy only when the reader
-// couldn't work it out.
+// is filled in by OmniPage, in order. TextKeys.cs names every key, and a test checks the two agree. Write plainly,
+// after VentureOS's voice: say what happened, calmly, and give a remedy only when the reader couldn't work it out.
 
 // The window's title
 app name ^OmniPage^
@@ -10,7 +9,7 @@ app name ^OmniPage^
 bar menu tip ^Menu^
 window close ^Close^
 window minimize ^Minimize^
-window zoom ^Zoom^
+window maximize ^Maximize^
 window restore ^Restore^
 
 // The views, in the title bar and the View menu

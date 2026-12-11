@@ -82,17 +82,22 @@ building on top of it.
 - **Every change is a change to the text**, typed or designed, so Undo takes it back.
 - **Ask about unsaved changes** before closing or opening another document.
 
-### Follow the Venture Design Language
+### Design Language
 
-OmniPage follows the [Venture Design Language](https://github.com/tonytins/VentureOS/tree/main/docs/design-language)
-as an app outside VentureOS, a cousin of Roundhouse and Depot rather than one of the family: its structure, roles,
-behavior, and voice, in its own paint.
+OmniPage has a design language of its own. It borrows from the
+[Venture Design Language](https://github.com/tonytins/VentureOS/tree/main/docs/design-language) where that has
+proven to work, such as its color roles, its plain voice, and Roundhouse's title bar, and otherwise goes its own way.
+When the two differ, follow OmniPage's and write the decision down here.
 
 - The title bar is the toolbar, in Roundhouse's unified blue. It keeps only what's used constantly or shows what's
   in use; every other command goes in the menus.
+- Window buttons follow the platform: macOS's own (the same style as VentureOS's) on macOS, and Windows-style
+  everywhere else. macOS and Windows draw theirs beside the bar; on Linux, OmniPage draws minimize, maximize, and
+  close at the bar's right end.
 - Draw with named roles defined in one place in `App.axaml`, not with colors in code or scattered through XAML. A
   hex color is for something that must be exactly that color, and says why.
-- Write what people read in the Design Language's plain voice.
+- Write what people read in a plain voice, after VentureOS's: say what happened, calmly, and give a remedy only
+  when the reader couldn't work it out.
 - Put words in the table, with a key in `TextKeys`, not in code: labels, menus, tooltips, and messages someone
   reads. Programmer errors stay in code.
 

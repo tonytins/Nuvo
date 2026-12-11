@@ -3,8 +3,8 @@
              x:Class="OmniPage.Gui.App"
              RequestedThemeVariant="Default">
   <!--
-    OmniPage draws with the Venture Design Language's roles (Foundations ▸ Color roles), keyed by the role's name, so
-    a control asks for secondaryText, not a color. The surfaces are neutral, after Adwaita, so the blue title bar is
+    OmniPage draws with color roles borrowed from the Venture Design Language (Foundations ▸ Color roles), keyed by
+    the role's name, so a control asks for secondaryText, not a color. The surfaces are neutral, after Adwaita, so the blue title bar is
     the app's one strong colour.
   -->
   <Application.Resources>

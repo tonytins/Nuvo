@@ -35,7 +35,7 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
 - **Faithfulness:** Does a designer edit change only the text it has to? Are whitespace, comments, attribute order
   and quoting, and unknown markup kept byte for byte?
 - **Design Language:** Does new interface draw with the roles in `App.axaml`, put its words in the table, and speak
-  in the Design Language's plain voice? Does the toolbar keep only what's used constantly, with the rest in the
+  in a plain voice? Do window buttons still follow the platform? Does the toolbar keep only what's used constantly, with the rest in the
   menus?
 - **Words in tests:** Does a test copy the table's words, or re-test CSTNet, rather than check OmniPage by its keys?
 - **Placement:** Does logic that doesn't need a window live in `OmniPage.Core`, with tests? Does `OmniPage.Core`
