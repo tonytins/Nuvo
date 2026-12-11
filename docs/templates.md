@@ -49,9 +49,9 @@ templates/core2/
   img/favicon.ico
 ```
 
-A static rewrite of Core2, a Blazor WebAssembly template, without .NET or JavaScript. It has a sticky menu bar with
-the current page's link marked, three pages that share their header and footer, and a two-column footer pinned to
-the bottom of the page.
+A static rewrite of [Core2](https://github.com/tonytins/core2), a Blazor WebAssembly template, without .NET or
+JavaScript. It has a sticky menu bar with the current page's link marked, three pages that share their header and
+footer, and a two-column footer pinned to the bottom of the page.
 
 What it tests:
 

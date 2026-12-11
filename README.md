@@ -1,6 +1,6 @@
 <p align="center">
     <picture>
-      <img alt="Simburbia" src="screenshot.png" width="350">
+      <img alt="Nuvo in Split view, with a page's design above its HTML and the Properties panel below" src="screenshot.png" width="350">
     </picture>
 </p>
 
@@ -11,7 +11,51 @@
   WYSIWYM, code split, properties editor
 </p>
 
+Nuvo is a website designer in the spirit of FrontPage and Dreamweaver, named in homage to
+[Nvu](https://en.wikipedia.org/wiki/Nvu), Mozilla's short-lived editor. It runs on Linux, macOS, and Windows.
+
+It edits your HTML in place. Whatever you do in the Design view becomes a change to the page's text, and everything
+it doesn't need to touch, your whitespace, comments, and markup it doesn't understand included, stays exactly as you
+wrote it. The Design view is WYSIWYM, what you see is what you mean: it shows what a page's parts are, drawn close to
+how a browser shows them, rather than promising one browser's exact picture.
+
+## What it does today
+
+Nuvo is early, but it can already:
+
+- open any page, however broken its markup, and save it back in the encoding it came in
+- show it in the Design view, the Code view, or both at once
+- in the Design view, place the caret with a click, select with a drag or the arrow keys, type, delete, and split
+  paragraphs with Enter
+- make text strong, emphasized, or a link, and change a block's format, alignment, or list from the Properties panel
+- choose an element with a click, or from the tag selector in the status bar, and edit its attributes in the
+  inspector
+- insert links, images, tables, rules, line breaks, divisions, and ready-made snippets
+- list the CSS rules that style the chosen element, the page's outline, its warnings, and the files beside it
+
+Joining blocks in the Design view isn't there yet; that goes through the code for now.
+
+## Building
+
+You need the .NET 10 SDK, a Swift 6.3 toolchain for the renderer, and Git.
+
+```sh
+(cd PageMake && swift build)                 # pgmk, the renderer the Design view draws with
+dotnet run --project Nuvo.Gui -- page.html   # Nuvo, opening a page
+```
+
+[CONTRIBUTING](CONTRIBUTING.md) covers the rest: Linux packages, tests, and checking a change.
+
+## Learn more
+
+- [Architecture](docs/architecture.md): how Nuvo is put together.
+- [Principles](docs/principles.md): why it never crashes, never loses work, and never reformats your page.
+- [Templates](docs/templates.md): Core 1 and Core 2, starting points for a site that double as the renderer's
+  benchmarks.
+- [Roadmap](docs/roadmap.md): where it's headed.
+
 # License
 
 I license this project under the MPL-2.0 - see [LICENSE](LICENSE) for details.
+
 The site templates in [templates](templates) are released into the public domain under the Unlicense; each has its own `LICENSE`.
