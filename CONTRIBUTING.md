@@ -25,18 +25,12 @@ dotnet run --project Nuvo.Gui -- page.html   # Nuvo, opening a page
 
 Nuvo finds pgmk in `PageMake`'s build folder on its own. To use another build, set `PGMK` to its path.
 
-pgmk needs a display to draw, even though its window stays hidden. Without a desktop, run it on a virtual one:
-
-```sh
-Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
-export DISPLAY=:99
-```
+pgmk needs a display to draw, even though its window stays hidden.
 
 ## Check that it works
 
-Tests don't prove the app works. When a change affects what Nuvo shows or how it responds, run it and look. Without
-a desktop, run it on Xvfb as above; `import -window root shot.png` (ImageMagick) captures the screen, and `xdotool`
-clicks and types. In the pull request, say what you checked and what you couldn't.
+Tests don't prove the app works. When a change affects what Nuvo shows or how it responds, run it and look. In the
+pull request, say what you checked and what you couldn't.
 
 For a change to pgmk, open the [templates](docs/templates.md) in the Design view and compare them with a browser.
 

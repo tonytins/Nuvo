@@ -27,15 +27,6 @@ Nuvo draws with named roles, defined once in `Nuvo.Gui/App.axaml`, in a dark and
 role, such as `text`, `secondaryText`, `errorText`, `panel`, `border`, or `chosenOutline`, never a color of their
 own. A hex color is only for something that must be exactly that color, with a comment saying why.
 
-## Voice
-
-What people read is written in a plain voice, after VentureOS's: say what happened, calmly, and give a remedy only
-when the reader couldn't work it out. From the words table:
-
-- "Nuvo opens web pages, and notes.pdf isn't one." says what happened, and needs no remedy.
-- "The design view draws with PageMake's pgmk, which wasn't found. Build it in Nuvo's PageMake folder, or name it
-  with PGMK." gives one, since nobody could guess it.
-
 ## The words table
 
 Every word someone reads, whether a label, a menu item, a tooltip, or a message, lives in one table,

@@ -37,7 +37,6 @@ What it tests:
 - `min-width`, `max-width`, percentage widths, and `margin: 0 auto`
 - `@media` queries and `@viewport`, an at-rule browsers no longer read
 - a byte-order mark at the start of the file, and `xmlns` on `<html>`
-- scripts it names that aren't there, which browsers skip
 
 ## Core 2
 

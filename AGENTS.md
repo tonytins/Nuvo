@@ -37,8 +37,18 @@ dotnet run --project Nuvo.Gui -- page.html   # the app, opening a page
 (cd PageMake && swift build && swift test)   # the renderer; it needs a display to draw
 ```
 
-Tests don't prove the app works. When a change affects what Nuvo shows or how it responds, run it and look. Without
-a desktop, use Xvfb on a free display, such as `:99`. Say what you checked and what you couldn't.
+Tests don't prove the app works. When a change affects what Nuvo shows or how it responds, run it and look. Say
+what you checked and what you couldn't.
+
+pgmk needs a display, even though its window stays hidden. Without a desktop, run Nuvo on a virtual one, on a
+display number that's free:
+
+```sh
+Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
+export DISPLAY=:99
+```
+
+`import -window root shot.png` (ImageMagick) captures the screen, and `xdotool` clicks and types.
 
 The version comes from GitInfo: `GitInfo.txt`'s version, its patch counting up with each commit since the file last
 changed. Patches go in feature bands (`1xx`, `2xx`, ...); start a band by changing the file to its first number.
@@ -99,9 +109,17 @@ When the two differ, follow Nuvo's and write the decision down in [docs/design-l
 - Window buttons follow the platform; on Linux, Nuvo draws them at the bar's right end.
 - Draw with the named roles in `App.axaml`. A hex color is for something that must be exactly that color, and
   says why.
-- Write in a plain voice: say what happened, calmly, and give a remedy only when the reader couldn't work it out.
 - Words someone reads go in the table, `uitext/english.dir/_100_nuvo.cst`, with a key in `TextKeys`. Programmer
   errors stay in code.
+
+### Voice
+
+What people read is written in a plain voice, after VentureOS's: say what happened, calmly, and give a remedy only
+when the reader couldn't work it out. From the words table:
+
+- "Nuvo opens web pages, and notes.pdf isn't one." says what happened, and needs no remedy.
+- "The design view draws with PageMake's pgmk, which wasn't found. Build it in Nuvo's PageMake folder, or name it
+  with PGMK." gives one, since nobody could guess it.
 
 ## Code and Tests
 
