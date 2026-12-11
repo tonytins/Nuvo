@@ -59,6 +59,20 @@ public sealed class PageTreeTests
     }
 
     [Fact]
+    public void ElementsCarryTheirAttributesWithReferencesWorkedOut()
+    {
+        var tree = Tree("<p CLASS=\"a &amp; b\" class=second id='x' hidden title=\"&#9731;&bogus;\">t</p><br>");
+
+        var attributes = Assert.IsType<IReadOnlyDictionary<string, string>>(tree.Nodes[0].Attributes, exactMatch: false);
+        Assert.Equal("a & b", attributes["class"]);
+        Assert.Equal("x", attributes["id"]);
+        Assert.Equal("", attributes["hidden"]);
+        Assert.Equal("☃&bogus;", attributes["title"]);
+        Assert.Null(tree.Nodes[1].Attributes);
+        Assert.Null(tree.Nodes[2].Attributes);
+    }
+
+    [Fact]
     public void TextOutsideEveryElementHasNoParent()
     {
         var tree = Tree("Loose <b>bold</b>");

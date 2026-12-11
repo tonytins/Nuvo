@@ -62,7 +62,7 @@ public sealed class PageTree
                 var element = structure.Elements[nextElement];
                 elements[nodes.Count] = nextElement;
                 nodeOfElement[nextElement] = nodes.Count;
-                nodes.Add(new PageNode(element.Name, null, ParentOf(element)));
+                nodes.Add(new PageNode(element.Name, null, ParentOf(element), AttributesOf(element)));
                 nextElement++;
             }
             else
@@ -78,6 +78,18 @@ public sealed class PageTree
 
         return new PageTree(structure, nodes, elements, texts);
 
+        // An element's attributes by name, in lower case, the first of two with one name winning, as browsers have it,
+        // with their character references worked out; none when it has none.
+        static IReadOnlyDictionary<string, string>? AttributesOf(PageElement element)
+        {
+            if (element.Attributes.Count == 0)
+                return null;
+            var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var attribute in element.Attributes)
+                attributes.TryAdd(attribute.Name.ToLowerInvariant(), DrawnText.Read(attribute.Value, new PageText(null, 0, attribute.Value.Length)).Text);
+            return attributes;
+        }
+
         // An element's parent is the nearest element before it that's one level shallower.
         int? ParentOf(PageElement element)
         {
@@ -91,8 +103,12 @@ public sealed class PageTree
 }
 
 /// <summary>
-/// One node of a <see cref="PageTree"/>: an element, with its <see cref="Name"/>, or a run of text, with its
-/// <see cref="Text"/> as it's drawn.
+/// One node of a <see cref="PageTree"/>: an element, with its <see cref="Name"/> and <see cref="Attributes"/>, or a run
+/// of text, with its <see cref="Text"/> as it's drawn.
 /// </summary>
 /// <param name="Parent">The node it's in, by its place in the list, or <see langword="null"/> for none.</param>
-public sealed record PageNode(string? Name, string? Text, int? Parent);
+/// <param name="Attributes">
+/// An element's attributes by name, in lower case, with their character references worked out, the first of two with
+/// one name winning; <see langword="null"/> for an element without any, and for text.
+/// </param>
+public sealed record PageNode(string? Name, string? Text, int? Parent, IReadOnlyDictionary<string, string>? Attributes = null);

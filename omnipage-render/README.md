@@ -6,8 +6,8 @@ drew every element and every character. That map is what lets the design view sa
 mouse, which HtmlRenderer, the design view's current renderer, keeps to itself.
 
 It began as [Depot](https://github.com/tonytins/Depot)'s `depot-render`, without Hudini, and it's early: it draws
-text in one font, in blocks and lines that wrap, with a built-in stylesheet. The page's own styles, bold and italic
-faces, images, and tables come next. OmniPage doesn't use it yet.
+blocks and lines of text styled by CSS, the page's own and a built-in stylesheet after browsers'. Images, tables,
+lists' markers, and text alignment come next. OmniPage doesn't use it yet.
 
 It runs in its own process, so a page that's too much for it costs a picture, not OmniPage's window. It never reads
 anything from the web: it draws only what the request carries.
@@ -22,8 +22,8 @@ swift build -c release   # .build/release/omnipage-render
 swift test
 ```
 
-On Linux, install the X11 and GL development headers raylib-swift's README lists. The font it draws with,
-Open Sans, is a resource of the `PageRender` target, so its bundle, `omnipage-render_PageRender.bundle` on macOS and
+On Linux, install the X11 and GL development headers raylib-swift's README lists. The fonts it draws with are
+resources of the `PageRender` target, so its bundle, `omnipage-render_PageRender.bundle` on macOS and
 `omnipage-render_PageRender.resources` on Linux, must stay beside the program.
 
 OmniPage finds it through `OMNIPAGE_RENDER` when that's set, then beside OmniPage, then as a build in this folder
@@ -43,18 +43,41 @@ accepted, and is what it always does.
 | Field | |
 | --- | --- |
 | `nodes` | The page: its elements and runs of text, in the order they're written. Required. |
+| `stylesheets` | The text of each stylesheet a `<link rel="stylesheet">` names, by the link's place in `nodes`, as a string: `{"4": "p { color: red }"}`. OmniPage reads them; a link without one is left out. |
 | `width` | How wide to lay the page out, in pixels, from 1 to 8192. Required. |
 | `top` | How far down the page the picture starts: how far it's scrolled. Defaults to 0. |
 | `height` | How tall the picture is, from 1 to 8192: the part of the page that shows. Required. |
 | `output` | Where to write the PNG. Required. |
 
-Each node is an element, `{"name": "p"}`, or a run of text, `{"text": "Café"}`, with its character references
-already worked out. Either can have a `parent`: the node it's in, by its place in the list. A parent always comes
+Each node is an element, `{"name": "p", "attributes": {"class": "note"}}`, or a run of text, `{"text": "Café"}`, with
+character references already worked out in both. An element's attributes are named in lower case, the first of two
+with one name winning. Either can have a `parent`: the node it's in, by its place in the list. A parent always comes
 before what's in it, and is an element. omnipage-render never reads HTML itself; OmniPage does, and sends the tree.
 
 ```json
-{"nodes": [{"name": "body"}, {"name": "p", "parent": 0}, {"text": "Hello", "parent": 1}], "width": 800, "height": 600, "output": "/tmp/page.png"}
+{"nodes": [{"name": "body"}, {"name": "p", "attributes": {"style": "color: navy"}, "parent": 0}, {"text": "Hello", "parent": 1}], "width": 800, "height": 600, "output": "/tmp/page.png"}
 ```
+
+## Styles
+
+Each element's style comes from CSS's cascade: the built-in stylesheet, then what HTML's old attributes ask for
+(`bgcolor`, `text` on `body`, `<font color size face>`, `width` on tables and rules, `hidden`), then the page's
+`<style>` elements and linked stylesheets in the order it has them, then `style` attributes, with `!important` above
+each.
+
+- **Selectors:** type, class, id, `*`, and `:link`, joined by descendant and child combinators. A selector with
+  anything else, such as `[href]`, `:hover`, `::before`, or `+`, is dropped, and with it its whole list, as browsers
+  drop a list with a selector they can't read. Classes and ids match whatever their case, as in quirks mode.
+- **At-rules:** `@media` applies when it may be for screens; `media` on a `<style>` or `<link>` is read the same way.
+  `@import`, `@font-face`, and the rest are skipped.
+- **Properties:** `display` (`none`, block, or inline); `color`, `background-color` and `background`'s color;
+  `font-family`, `font-size`, `font-weight`, `font-style`, `font`, and `line-height`; `text-decoration`; `margin`,
+  `padding`, and `border` and their sides; `width` and `max-width`. Anything else is skipped.
+- **Fonts:** the Liberation fonts (SIL OFL 1.1), Serif, Sans, and Mono, each regular, bold, italic, and bold italic.
+  They match the widths of Times New Roman, Arial, and Courier New, so pages of FrontPage's and Dreamweaver's day wrap
+  where they did. A `font-family` is drawn in the first family in it that's known, such as Verdana as Sans; one with
+  none known is drawn in Serif, as browsers' default. The generic `monospace` is drawn at 13 pixels where other text
+  is 16, as browsers draw it.
 
 ## The map
 
@@ -72,18 +95,19 @@ Positions are in pixels from the page's top-left corner, not the picture's.
 | Field | |
 | --- | --- |
 | `width`, `height` | How wide the page was laid out, and how tall the whole page is, drawn or not. |
-| `boxes` | Where each element is drawn. An inline element that breaks across lines has a box on each line; one with no text, and one that isn't drawn, has none. |
+| `boxes` | Where each element is drawn: a block's border box, and an inline element's text on each line it's on. One with no text, and one that isn't drawn, has none. |
 | `pieces` | A run of text's characters from `start` to `end` drawn on one line, counted in UTF-16 as .NET counts them, with the line's top and height. `advances` says how far each character moves the pen; a character that isn't drawn, such as whitespace collapsed into the space before it, or the second half of a surrogate pair, moves it by nothing. Only pieces in the picture have advances, since only what shows can be clicked, and they're most of a long page's map. |
 
 Set `OMNIPAGE_RENDER_TIMING=1` to have it say on standard error how long each part of each request took.
 
 ## Limits
 
-- The layout is CSS's normal flow, much simplified: blocks stack with their vertical margins collapsed, and text
-  fills lines that wrap between words. A word wider than its line overflows it. Tables are drawn as blocks.
-- Every element's look comes from a built-in stylesheet, after the one browsers share. The page's own styles aren't
-  read.
-- Text is drawn in Open Sans Regular, rasterized at 32 pixels and drawn smaller through mipmaps. There's no bold or
-  italic face, no shaping, no right-to-left text, and no fallback font: a character Open
-  Sans hasn't, such as Japanese or emoji, doesn't draw properly.
+- The layout is CSS's normal flow, simplified: blocks stack with their vertical margins collapsed, and text fills
+  lines that wrap between words and sit on one baseline. A word wider than its line overflows it. Tables, list
+  items, and `inline-block`s are drawn as blocks or inline text; there are no floats, positioning, heights, or text
+  alignment yet.
+- Inline elements draw their background, but not their margins, padding, or borders. Every border is drawn solid.
+- Text is rasterized at 48 pixels and drawn smaller through mipmaps. There's no kerning, no shaping, no right-to-left
+  text, and no fallback font: a character the Liberation fonts haven't, such as Japanese or emoji, doesn't draw
+  properly.
 - A request takes up to 1,000,000 nodes.

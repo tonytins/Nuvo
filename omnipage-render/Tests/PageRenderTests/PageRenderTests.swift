@@ -4,14 +4,21 @@ import Testing
 typealias Node = RenderRequest.Node
 
 // Every character half as wide as the text is tall, so widths are easy to work out: 8 pixels at 16.
-func layout(_ nodes: [Node], width: Float = 800) -> PageLayout {
-    PageLayout(nodes: nodes, width: width) { _, size in size / 2 }
+/// Every character half an em wide, so widths are easy to work out (8 pixels at 16), and a line of text 1.2 ems
+/// tall, as a browser's normal line height about is.
+struct FixedFonts: Fonts {
+    func advance(of scalar: Unicode.Scalar, in face: Face) -> Float { 0.5 }
+    func metrics(of face: Face) -> FontMetrics { FontMetrics(ascent: 1.0, descent: 0.2) }
+}
+
+func layout(_ nodes: [Node], width: Float = 800, linked: [Int: String] = [:]) -> PageLayout {
+    PageLayout(nodes: nodes, width: width, linked: linked, fonts: FixedFonts())
 }
 
 /// html > body > the nodes given, whose parents count from body as 0.
 func page(_ inside: [Node]) -> [Node] {
     [Node(name: "html"), Node(name: "body", parent: 0)]
-        + inside.map { Node(name: $0.name, text: $0.text, parent: ($0.parent ?? -1) + 2) }
+        + inside.map { Node(name: $0.name, attributes: $0.attributes, text: $0.text, parent: ($0.parent ?? -1) + 2) }
 }
 
 @Suite("Requests")

@@ -69,6 +69,23 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
+    public async Task AttributesAndLinkedStylesheetsAreWrittenByNode()
+    {
+        StringWriter input = new();
+        RenderSession session = new(input, new StringReader(MapLine + "\n"), TimeSpan.FromSeconds(5));
+
+        await session.RenderAsync(Request with
+        {
+            Nodes = [new PageNode("link", null, null, new Dictionary<string, string> { ["rel"] = "stylesheet" })],
+            Stylesheets = new Dictionary<int, string> { [0] = "p { color: red }" },
+        });
+
+        using var json = JsonDocument.Parse(input.ToString());
+        Assert.Equal("stylesheet", json.RootElement.GetProperty("nodes")[0].GetProperty("attributes").GetProperty("rel").GetString());
+        Assert.Equal("p { color: red }", json.RootElement.GetProperty("stylesheets").GetProperty("0").GetString());
+    }
+
+    [Fact]
     public async Task TheMapSaysWhereEverythingWent()
     {
         RenderSession session = new(new StringWriter(), new StringReader(MapLine + "\n"), TimeSpan.FromSeconds(5));

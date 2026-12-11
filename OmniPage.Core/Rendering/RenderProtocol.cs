@@ -12,6 +12,12 @@ public sealed record RenderRequest
     /// <summary>The page, as <see cref="PageTree.Nodes"/>.</summary>
     public required IReadOnlyList<PageNode> Nodes { get; init; }
 
+    /// <summary>
+    /// The text of each stylesheet a <c>&lt;link&gt;</c> names, by the link's place in <see cref="Nodes"/>. OmniPage
+    /// reads them, since omnipage-render reads nothing but its requests; a link without one is left out.
+    /// </summary>
+    public IReadOnlyDictionary<int, string>? Stylesheets { get; init; }
+
     /// <summary>How wide the page is laid out, in pixels.</summary>
     public required float Width { get; init; }
 

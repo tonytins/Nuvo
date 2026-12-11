@@ -6,21 +6,28 @@ import Foundation
 /// OmniPage reads the HTML and sends its elements and runs of text as one list in the order they're written, each
 /// naming its parent by its place in the list. omnipage-render never reads HTML itself.
 public struct RenderRequest: Codable, Sendable, Equatable {
-    /// An element, with its `name`, or a run of text, with its `text` as it's drawn (references worked out).
+    /// An element, with its `name` and `attributes`, or a run of text, with its `text` as it's drawn (references
+    /// worked out).
     public struct Node: Codable, Sendable, Equatable {
         public var name: String?
+        /// By name, in lower case, with references in their values worked out; the first of two with one name.
+        public var attributes: [String: String]?
         public var text: String?
         /// The node it's in, by its place in the list; it always comes earlier, and is an element.
         public var parent: Int?
 
-        public init(name: String? = nil, text: String? = nil, parent: Int? = nil) {
+        public init(name: String? = nil, attributes: [String: String]? = nil, text: String? = nil, parent: Int? = nil) {
             self.name = name
+            self.attributes = attributes
             self.text = text
             self.parent = parent
         }
     }
 
     public var nodes: [Node]
+    /// The text of each stylesheet a `<link>` names, by the link's node, as a string; OmniPage reads them, since
+    /// omnipage-render reads nothing but its requests.
+    public var stylesheets: [String: String]?
     /// How wide the page is laid out, in pixels.
     public var width: Float
     /// How far down the page the picture starts: how far it's scrolled.
@@ -30,8 +37,9 @@ public struct RenderRequest: Codable, Sendable, Equatable {
     /// Where to write the PNG.
     public var output: String
 
-    public init(nodes: [Node], width: Float, top: Float? = nil, height: Float, output: String) {
+    public init(nodes: [Node], stylesheets: [String: String]? = nil, width: Float, top: Float? = nil, height: Float, output: String) {
         self.nodes = nodes
+        self.stylesheets = stylesheets
         self.width = width
         self.top = top
         self.height = height
@@ -43,6 +51,11 @@ public struct RenderRequest: Codable, Sendable, Equatable {
 
     /// The most nodes a page may have, far beyond the longest page OmniPage draws, so a runaway request is refused.
     public static let maximumNodes = 1_000_000
+
+    /// The linked stylesheets by node, once ``validate()`` has checked them.
+    public var linked: [Int: String] {
+        Dictionary(uniqueKeysWithValues: (stylesheets ?? [:]).compactMap { key, text in Int(key).map { ($0, text) } })
+    }
 
     /// Refuses a request that doesn't make sense, before anything is laid out.
     public func validate() throws(RenderError) {
@@ -65,6 +78,9 @@ public struct RenderRequest: Codable, Sendable, Equatable {
             guard (node.name == nil) != (node.text == nil) else {
                 throw .invalidRequest("node \(index) must have a name or a text, not both or neither")
             }
+            if node.attributes != nil, node.name == nil {
+                throw .invalidRequest("node \(index) is text, which has no attributes")
+            }
             if let parent = node.parent {
                 guard parent >= 0, parent < index else {
                     throw .invalidRequest("node \(index) is in node \(parent), which doesn't come before it")
@@ -72,6 +88,11 @@ public struct RenderRequest: Codable, Sendable, Equatable {
                 guard nodes[parent].name != nil else {
                     throw .invalidRequest("node \(index) is in node \(parent), which is text")
                 }
+            }
+        }
+        for key in (stylesheets ?? [:]).keys {
+            guard let index = Int(key), index >= 0, index < nodes.count, nodes[index].name != nil else {
+                throw .invalidRequest("it has a stylesheet for \"\(key)\", which isn't one of its elements")
             }
         }
     }
