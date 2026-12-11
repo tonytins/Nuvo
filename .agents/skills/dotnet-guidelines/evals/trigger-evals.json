@@ -1,0 +1,22 @@
+[
+  {"query": "Build fails with \"NETSDK1045: The current .NET SDK does not support targeting .NET 11.0\" on my laptop but works on CI. What's going on?", "should_trigger": true},
+  {"query": "Review this diff to my C# library before I merge. It adds a new public parser API and an optional parameter to an existing method.", "should_trigger": true},
+  {"query": "I keep getting \"warning CA1416: This call site is reachable on all platforms\" when building on my Mac. Can I just suppress it?", "should_trigger": true},
+  {"query": "My class library targets net8.0 and net10.0. Should I drop net8.0 now that it's out of support?", "should_trigger": true},
+  {"query": "Refactor src/Commis/Ledger.cs. It's full of `!` after nullable properties, nested ifs, and catch (Exception) blocks that swallow everything.", "should_trigger": true},
+  {"query": "Write xUnit tests for the ISO week calculation in my .NET CLI. There's no test project yet.", "should_trigger": true},
+  {"query": "What should go in global.json? I want CI and my machine to use the same SDK without breaking every time a patch ships.", "should_trigger": true},
+  {"query": "Getting \"CS9124: Parameter 'owner' is captured into the state of the enclosing type\" on a primary constructor. What does it mean?", "should_trigger": true},
+  {"query": "Should I use the new C# 14 extension blocks or keep my old static extension methods? The project targets net10.0.", "should_trigger": true},
+  {"query": "This async method in my WPF app freezes the UI. It calls .Result on an HttpClient task inside a button handler.", "should_trigger": true},
+  {"query": "Port this Kotlin data class and its coroutine-based repository to idiomatic Swift with async/await.", "should_trigger": false},
+  {"query": "My Rust crate fails to compile with \"cannot borrow `x` as mutable more than once at a time\".", "should_trigger": false},
+  {"query": "Write a README for my project explaining how to install it with Homebrew.", "should_trigger": false},
+  {"query": "Set up a GitHub Actions workflow that runs pytest on Python 3.12 and 3.13.", "should_trigger": false},
+  {"query": "Explain how Go's goroutines and channels compare to threads in Java.", "should_trigger": false},
+  {"query": "Fix the TypeScript error \"Object is possibly 'undefined'\" in src/store.ts.", "should_trigger": false},
+  {"query": "Write a .gitignore for a Godot project that uses GDScript.", "should_trigger": false},
+  {"query": "My Swift struct is public but other modules say it isn't Sendable. Why?", "should_trigger": false},
+  {"query": "How do I configure Neovim's LSP for clangd with a compile_commands.json?", "should_trigger": false},
+  {"query": "Convert this Java Spring Boot controller to a Kotlin Ktor route.", "should_trigger": false}
+]
