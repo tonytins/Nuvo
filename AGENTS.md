@@ -72,6 +72,9 @@ The layout below is what exists today; update it as the project grows.
   lines, list markers, images, floats) and laying out tables in `Tables` and each float and positioned box in a
   flow of its own, then placing positioned boxes in layers drawn over the page, `Fonts` reads the bundled fonts' metrics,
   `ImageFile` reads an image's kind and size from its header, and `Renderer` draws with raylib.
+- `templates/` holds the site templates, Core 1 and Core 2: plain HTML and CSS, each under the Unlicense with its
+  own `LICENSE`. They're starting points for a site and pages pgmk should draw close to a browser, so a change to
+  one is a change to what the renderer is measured against. Nuvo doesn't offer them yet.
 - `tests/Nuvo.Core.Tests` covers `Nuvo.Core`, and `tests/Nuvo.Gui.Tests` covers the app, driving its
   window off-screen with `Avalonia.Headless`, with `FakeRenderer` standing in for pgmk. Each new test project goes under `tests/`, named after the project
   it covers.

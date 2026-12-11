@@ -1,0 +1,58 @@
+/*
+    This project licenses this file to you under the Unlicense.
+    See the LICENSE file in the project root for more information.
+
+    The default theme: dark, or light where the reader's system asks for it.
+*/
+
+body {
+    background-color: #1d1e20;
+}
+
+a {
+    color: lightblue;
+}
+
+.page {
+    color: white;
+}
+
+.container h1,
+.container h2,
+.container h3,
+.container h4 {
+    color: #F87F11;
+}
+
+.topnav {
+    background-color: #0078A4;
+}
+
+    .topnav a {
+        color: white;
+    }
+
+        .topnav a:hover {
+            background-color: white;
+            color: #0078A4;
+        }
+
+        .topnav a.active {
+            background-color: white;
+            color: black;
+        }
+
+@media screen and (prefers-color-scheme: light) {
+
+    body {
+        background-color: #eef0f1;
+    }
+
+    a {
+        color: darkblue;
+    }
+
+    .page {
+        color: black;
+    }
+}

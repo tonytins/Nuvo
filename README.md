@@ -14,3 +14,4 @@
 # License
 
 I license this project under the MPL-2.0 - see [LICENSE](LICENSE) for details.
+The site templates in [templates](templates) are released into the public domain under the Unlicense; each has its own `LICENSE`.

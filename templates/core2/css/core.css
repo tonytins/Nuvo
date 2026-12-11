@@ -1,0 +1,76 @@
+/*
+    This project licenses this file to you under the Unlicense.
+    See the LICENSE file in the project root for more information.
+
+    Layout. Colors are in default.core.css, so a theme replaces only that file.
+*/
+
+body {
+    font-family: "Verdana", Geneva, sans-serif;
+    font-size: 0.938em;
+}
+
+.page {
+    margin: auto;
+    width: 90%;
+    padding: 10px;
+    position: relative;
+    min-width: 800px;
+    max-width: 1024px;
+}
+
+.container {
+    min-height: 100vh;
+    margin-top: 1vh;
+    margin-bottom: 15vh;
+}
+
+    .container img {
+        margin: 5px;
+        object-fit: contain;
+    }
+
+footer {
+    margin-top: 5vh;
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+}
+
+.row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    flex-basis: 100%;
+    flex: 1;
+}
+
+/* Menu bar: stays at the top as the page scrolls. */
+header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-width: 800px;
+    max-width: 1024px;
+}
+
+.topnav {
+    width: 100%;
+    overflow: hidden;
+    height: 42px;
+    box-shadow: 0 0 0.5em rgba(0, 0, 0, 0.5);
+}
+
+    .topnav a {
+        float: left;
+        text-align: center;
+        padding: 9px 16px;
+        text-decoration: none;
+        font-size: 17px;
+    }
