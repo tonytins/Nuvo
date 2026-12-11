@@ -1,35 +1,34 @@
 using Avalonia;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
-using Avalonia.VisualTree;
-using OmniPage.Core.Design;
+using OmniPage.Core.Rendering;
 using OmniPage.Core.Structure;
-using OmniPage.Gui.Design;
 
 namespace OmniPage.Gui.Tests;
 
-/// <summary>The design view: the page drawn, clicked to choose an element, and never anything it can't draw safely.</summary>
+/// <summary>
+/// The design view: the page drawn by omnipage-render, here a stand-in, clicked to choose an element, and a renderer
+/// that's missing or fails said so without losing the window.
+/// </summary>
 public sealed class DesignTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
 
-    // A shown window, in Design view, once the page is read and drawn.
-    private static MainWindow Drawing(string text)
+    // A shown window, in Design view, once the page is read and drawn, with its own stand-in renderer.
+    private static (MainWindow Window, FakeRenderer Renderer) Drawing(string text)
     {
-        MainWindow window = new() { Width = 1100, Height = 720 };
+        FakeRenderer renderer = new();
+        MainWindow window = new(PageStructure.Read, renderer.RenderAsync) { Width = 1100, Height = 720 };
         window.Show();
         window.Editor.Text = text;
         WaitForDrawing(window);
-        return window;
+        return (window, renderer);
     }
 
     private static void WaitForDrawing(MainWindow window)
     {
         TestApp.RunUntil(() => window.StructureIsCurrent && window.Design.Shown == window.Structure
-            && (window.Design.Copy?.Structure == window.Structure || window.Design.Message is not null), Limit);
+            && (window.Design.Drawn?.Tree.Structure == window.Structure || window.Design.Message is not null), Limit);
         window.UpdateLayout();
     }
 
@@ -52,21 +51,24 @@ public sealed class DesignTests
     }
 
     [Fact]
-    public void ThePageIsDrawnFromItsCopy() => TestApp.Run(() =>
+    public void ThePageIsDrawnFromItsTree() => TestApp.Run(() =>
     {
-        var window = Drawing("<body><h1>Hi</h1><p>Some <b>bold</b> words</p></body>");
+        var (window, renderer) = Drawing("<body><h1>Hi</h1><p>Some <b>bold</b> words</p></body>");
 
-        Assert.NotNull(window.Design.Copy);
-        Assert.Equal(window.Design.Copy.Html, window.Design.Html.Text);
+        Assert.NotNull(window.Design.Picture.Source);
         Assert.Null(window.Design.Message);
-        // The copy is only drawn; the page's text is as it was.
-        Assert.DoesNotContain(DesignCopy.IdPrefix, window.Text, StringComparison.Ordinal);
+        var request = renderer.Requests[^1];
+        Assert.Same(window.Design.Drawn?.Tree.Nodes, request.Nodes);
+        // As wide and tall as the view, from its top.
+        Assert.Equal(Math.Floor(window.Design.Bounds.Width - window.Design.ScrollBar.Bounds.Width), request.Width);
+        Assert.Equal(0, request.Top);
+        Assert.Equal("<body><h1>Hi</h1><p>Some <b>bold</b> words</p></body>", window.Text);
     });
 
     [Fact]
     public void ClickingAnElementChoosesIt() => TestApp.Run(() =>
     {
-        var window = Drawing("<body><h1>Hi</h1><p>Some <b>bold words</b> here, and <a href=\"x.html\">a link</a>.</p></body>");
+        var (window, _) = Drawing("<body><h1>Hi</h1><p>Some <b>bold words</b> here, and <a href=\"x.html\">a link</a>.</p></body>");
 
         Click(window, Drawn(window, "b").Center);
 
@@ -81,23 +83,35 @@ public sealed class DesignTests
     });
 
     [Fact]
-    public void ClickingWorksOnAScrolledPage() => TestApp.Run(() =>
+    public void ScrollingAsksForThePartThatShowsAndClicksFollowIt() => TestApp.Run(() =>
     {
-        var window = Drawing("<body><div style=\"height:3000px\">tall</div><p>Far <b>down</b></p></body>");
-        var bar = window.Design.Html.GetVisualChildren().OfType<ScrollBar>().First(found => found.Orientation == Avalonia.Layout.Orientation.Vertical);
+        var (window, renderer) = Drawing("<body><div style=\"height:3000px\">tall</div><p>Far <b>down</b></p></body>");
+        var bar = window.Design.ScrollBar;
 
+        Assert.True(bar.IsEnabled);
         bar.Value = bar.Maximum;
         window.UpdateLayout();
-        Click(window, Drawn(window, "b").Center);
 
-        Assert.True(bar.Value > 0);
+        Assert.Equal((float)bar.Maximum, renderer.Requests[^1].Top);
+        Click(window, Drawn(window, "b").Center);
         Assert.Equal("b", window.Inspector.Element?.Name);
+    });
+
+    [Fact]
+    public void TheWheelScrollsThePage() => TestApp.Run(() =>
+    {
+        var (window, _) = Drawing("<body><div style=\"height:3000px\">tall</div></body>");
+        var inside = window.Design.TranslatePoint(new Point(100, 100), window) ?? default;
+
+        window.MouseWheel(inside, new Vector(0, -1));
+
+        Assert.True(window.Design.ScrollBar.Value > 0);
     });
 
     [Fact]
     public void TheChosenElementIsOutlined() => TestApp.Run(() =>
     {
-        var window = Drawing("<body><h1>Hi</h1><p>Some <b>bold</b> words</p></body>");
+        var (window, _) = Drawing("<body><h1>Hi</h1><p>Some <b>bold</b> words</p></body>");
 
         window.Outline.SelectedIndex = IndexOf(window, "h1");
         window.UpdateLayout();
@@ -115,7 +129,7 @@ public sealed class DesignTests
     [Fact]
     public void ChoosingAnElementOutOfSightScrollsToIt() => TestApp.Run(() =>
     {
-        var window = Drawing("<body><div style=\"height:3000px\">tall</div><p>Far <b>down</b></p></body>");
+        var (window, _) = Drawing("<body><div style=\"height:3000px\">tall</div><p>Far <b>down</b></p></body>");
 
         window.Outline.SelectedIndex = IndexOf(window, "b");
         window.UpdateLayout();
@@ -126,141 +140,119 @@ public sealed class DesignTests
     });
 
     [Fact]
-    public void APageTooDeepToDrawSaysSo() => TestApp.Run(() =>
-    {
-        var depth = DesignView.MaximumNesting + 10;
-        var window = Drawing(string.Concat(Enumerable.Repeat("<div>x", depth)));
-
-        Assert.Null(window.Design.Copy);
-        Assert.Equal(Words.Get(TextKeys.DesignTooDeep, depth, DesignView.MaximumNesting), window.Design.Message);
-        Assert.False(window.Design.Html.IsVisible);
-    });
-
-    [Fact]
-    public void APageTooLongToDrawSaysSo() => TestApp.Run(() =>
-    {
-        var window = Drawing("<p>" + new string('x', DesignView.MaximumLength) + "</p>");
-
-        Assert.Null(window.Design.Copy);
-        Assert.Equal(Words.Get(TextKeys.DesignTooLarge, DesignView.MaximumLength.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)), window.Design.Message);
-    });
-
-    [Fact]
-    public void APageThatShrinksIsDrawnAgain() => TestApp.Run(() =>
-    {
-        var window = Drawing(string.Concat(Enumerable.Repeat("<div>x", DesignView.MaximumNesting + 10)));
-
-        window.Editor.Text = "<p>fine</p>";
-        WaitForDrawing(window);
-
-        Assert.Null(window.Design.Message);
-        Assert.NotNull(window.Design.Copy);
-        Assert.True(window.Design.Html.IsVisible);
-    });
-
-    [Fact]
     public void TheCodeViewDoesntDrawUntilTheDesignIsShown() => TestApp.Run(() =>
     {
-        MainWindow window = new() { View = PageView.Code };
+        FakeRenderer renderer = new();
+        MainWindow window = new(PageStructure.Read, renderer.RenderAsync) { View = PageView.Code };
         window.Show();
         window.Editor.Text = "<p>x</p>";
         TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
 
         Assert.NotEqual(window.Structure, window.Design.Shown);
+        Assert.Empty(renderer.Requests);
 
         window.View = PageView.Split;
         WaitForDrawing(window);
 
-        Assert.Equal(window.Structure, window.Design.Copy?.Structure);
+        Assert.Equal(window.Structure, window.Design.Drawn?.Tree.Structure);
     });
 
     [Fact]
-    public void AStylesheetBesideThePageIsUsed() => TestApp.Run(async () =>
+    public void StylesheetsAndImagesBesideThePageAreSent() => TestApp.Run(async () =>
     {
         using TemporaryFolder folder = new();
-        await File.WriteAllTextAsync(Path.Combine(folder.Path, "site.css"), "#box { height: 321px; }");
-        var page = Path.Combine(folder.Path, "page.html");
-        await File.WriteAllTextAsync(page, "<html><head><link rel=\"stylesheet\" href=\"site.css\"></head><body><div id=\"box\">x</div></body></html>");
-        MainWindow window = new() { Width = 1100, Height = 720 };
+        folder.File("site.css", "#box { height: 321px; }");
+        var image = folder.File("picture.png", [1, 2, 3]);
+        var page = folder.File("page.html",
+            "<html><head><link rel=\"stylesheet\" href=\"site.css\"></head><body><img src=\"picture.png\"></body></html>");
+        FakeRenderer renderer = new();
+        MainWindow window = new(PageStructure.Read, renderer.RenderAsync) { Width = 1100, Height = 720 };
         window.Show();
 
         Assert.True(await window.OpenAsync(page));
         WaitForDrawing(window);
 
-        Assert.Equal(321, Drawn(window, "div").Height, precision: 0);
+        var request = renderer.Requests[^1];
+        Assert.Equal(["#box { height: 321px; }"], request.Stylesheets?.Values ?? []);
+        Assert.Equal([image], request.Images?.Values ?? []);
     });
 
     [Fact]
-    public void AnImageBesideThePageIsDrawn() => TestApp.Run(async () =>
+    public void NothingIsSentFromTheWeb() => TestApp.Run(() =>
     {
-        using TemporaryFolder folder = new();
-        using (var image = new WriteableBitmap(new PixelSize(37, 23), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul))
-            image.Save(Path.Combine(folder.Path, "picture.png"), new PngBitmapEncoderOptions());
-        var page = Path.Combine(folder.Path, "page.html");
-        await File.WriteAllTextAsync(page, "<body><img src=\"picture.png\"></body>");
-        MainWindow window = new() { Width = 1100, Height = 720 };
+        var (_, renderer) = Drawing("<html><head><link rel=\"stylesheet\" href=\"http://example.com/a.css\"></head>" +
+            "<body><img src=\"https://example.com/a.png\"><iframe src=\"http://example.com/frame\"></iframe></body></html>");
+
+        Assert.Null(renderer.Requests[^1].Stylesheets);
+        Assert.Null(renderer.Requests[^1].Images);
+    });
+
+    [Fact]
+    public void WithoutARendererTheViewSaysWhereToPutIt() => TestApp.Run(() =>
+    {
+        MainWindow window = new(PageStructure.Read, render: null) { Width = 1100, Height = 720 };
         window.Show();
-
-        Assert.True(await window.OpenAsync(page));
+        window.Editor.Text = "<p>x</p>";
         WaitForDrawing(window);
-        TestApp.RunUntil(() =>
-        {
-            window.UpdateLayout();
-            return Math.Abs(Drawn(window, "img").Width - 37) < 0.5;
-        }, Limit);
 
-        Assert.Equal(23, Drawn(window, "img").Height, precision: 0);
+        Assert.Equal(Words.Get(TextKeys.DesignNoRenderer, RendererLocation.Variable), window.Design.Message);
+        Assert.Null(window.Design.Drawn);
     });
 
     [Fact]
-    public void NothingIsFetchedFromTheWeb() => TestApp.Run(() =>
+    public void ARendererThatCantStartSaysWhy() => TestApp.Run(() =>
     {
-        // A server on this computer stands in for the web: the page asks it for a frame, an image, a stylesheet,
-        // and a background, and it should hear nothing.
-        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-        listener.Start();
-        try
-        {
-            var web = $"http://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}";
-            Drawing($"<html><head><link rel=\"stylesheet\" href=\"{web}/a.css\"></head><body>" +
-                $"<iframe src=\"{web}/frame\" width=200 height=100></iframe><img src=\"{web}/a.png\">" +
-                $"<div style=\"background-image: url({web}/b.png); height: 20px\">x</div></body></html>");
-            Assert.Throws<TimeoutException>(() => TestApp.RunUntil(listener.Pending, TimeSpan.FromSeconds(2)));
+        var (window, renderer) = Drawing("<p>one</p>");
 
-            Assert.False(listener.Pending());
-        }
-        finally
-        {
-            listener.Stop();
-        }
+        renderer.FailNext = new RendererException(RendererProblem.CantStart, "it isn't a program");
+        window.Editor.Text = "<p>two</p>";
+        TestApp.RunUntil(() => window.StructureIsCurrent && renderer.FailNext is null, Limit);
+
+        Assert.Equal(Words.Get(TextKeys.DesignCantStart, "it isn't a program"), window.Design.Message);
+        Assert.Null(window.Design.Drawn);
     });
 
     [Fact]
-    public void TheHitTestFindsTheInnermostElement() => TestApp.Run(() =>
+    public void ARendererThatStopsIsReportedAndDrawsTheNextChange() => TestApp.Run(() =>
     {
-        // html(0) > head(1), body(2) > div(3) > b(4); body > p(5), drawn over the div.
-        var structure = PageStructure.Read("<html><head></head><body><div><b>x</b></div><p>y</p></body></html>");
-        Rect?[] rectangles =
-        [
-            new Rect(0, 0, 100, 100), null, new Rect(0, 0, 100, 100),
-            new Rect(0, 0, 100, 50), new Rect(10, 10, 20, 10), new Rect(0, 40, 100, 20),
-        ];
-        Rect? RectangleOf(int index) => rectangles[index];
+        var (window, renderer) = Drawing("<p>one</p>");
+        var before = window.Design.Drawn;
 
-        Assert.Equal(4, DesignHitTest.Find(structure, RectangleOf, new Point(15, 15)));
-        Assert.Equal(3, DesignHitTest.Find(structure, RectangleOf, new Point(80, 20)));
-        Assert.Equal(5, DesignHitTest.Find(structure, RectangleOf, new Point(80, 45)));
-        Assert.Equal(2, DesignHitTest.Find(structure, RectangleOf, new Point(80, 80)));
-        Assert.Null(DesignHitTest.Find(structure, RectangleOf, new Point(500, 500)));
+        renderer.FailNext = new RendererException(RendererProblem.Lost) { Said = "Segmentation fault\nlayout ran out" };
+        window.Editor.Text = "<p>two</p>";
+        TestApp.RunUntil(() => window.StructureIsCurrent && renderer.FailNext is null, Limit);
+
+        Assert.Equal(Words.Get(TextKeys.StatusRendererStoppedSaying, "layout ran out"), window.StatusText);
+        // The last picture stays until there's a new one.
+        Assert.Same(before, window.Design.Drawn);
+
+        window.Editor.Text = "<p>three</p>";
+        WaitForDrawing(window);
+
+        Assert.Equal(window.Structure, window.Design.Drawn?.Tree.Structure);
     });
 
     [Fact]
-    public void TheHitTestLooksThroughWhatIsntDrawn() => TestApp.Run(() =>
+    public void ARendererThatTakesTooLongIsReported() => TestApp.Run(() =>
     {
-        // A div that isn't drawn, such as one whose id is shared, still has a drawn child.
-        var structure = PageStructure.Read("<body><div><span>x</span></div></body>");
-        Rect?[] rectangles = [new Rect(0, 0, 100, 100), null, new Rect(5, 5, 10, 10)];
+        var (window, renderer) = Drawing("<p>one</p>");
 
-        Assert.Equal(2, DesignHitTest.Find(structure, index => rectangles[index], new Point(8, 8)));
+        renderer.FailNext = new RendererException(RendererProblem.TimedOut);
+        window.Editor.Text = "<p>two</p>";
+        TestApp.RunUntil(() => window.StructureIsCurrent && renderer.FailNext is null, Limit);
+
+        Assert.Equal(Words.Get(TextKeys.StatusRendererTimedOut, Renderer.Timeout.TotalSeconds), window.StatusText);
+    });
+
+    [Fact]
+    public void APageTheRendererRefusesIsReported() => TestApp.Run(() =>
+    {
+        var (window, renderer) = Drawing("<p>one</p>");
+
+        renderer.RefuseNext = "it has too many nodes";
+        window.Editor.Text = "<p>two</p>";
+        TestApp.RunUntil(() => window.StructureIsCurrent && renderer.RefuseNext is null, Limit);
+
+        Assert.Equal(Words.Get(TextKeys.StatusDesignFailed, "it has too many nodes"), window.StatusText);
     });
 }

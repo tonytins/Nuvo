@@ -9,6 +9,9 @@ namespace OmniPage.Core.Rendering;
 /// </summary>
 public sealed record RenderRequest
 {
+    /// <summary>The widest and tallest picture omnipage-render draws, in pixels.</summary>
+    public const float MaximumSide = 8192;
+
     /// <summary>The page, as <see cref="PageTree.Nodes"/>.</summary>
     public required IReadOnlyList<PageNode> Nodes { get; init; }
 

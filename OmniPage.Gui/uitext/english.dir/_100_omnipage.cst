@@ -54,8 +54,9 @@ unsaved dont save ^Don't Save^
 unsaved cancel ^Cancel^
 
 // The panes
-design too large ^This page is longer than %s characters, the most the design view draws. The Code view shows it.^
-design too deep ^This page nests elements %s deep, and the design view draws pages up to %s deep. The Code view shows it.^
+design no renderer ^The design view draws with omnipage-render, which wasn't found. Build it in OmniPage's omnipage-render folder, or name it with %s.^
+design cant start ^omnipage-render couldn't start: %s^
+design no folder ^There's nowhere to put the drawing of the page: %s^
 pane outline ^Outline^
 pane warnings ^Warnings (%s)^
 outline empty ^This page has no elements yet.^
@@ -113,7 +114,10 @@ attribute tag not found ^<%s> wasn't changed, since its start tag isn't finished
 attribute behind ^The outline is still catching up with the page. Try again in a moment.^
 tag invalid name ^“%s” can't be a tag's name.^
 tag no end tag ^<%s> wasn't changed, since its end tag is left out.^
-status design failed ^Couldn't draw all of the page: %s^
+status design failed ^omnipage-render couldn't draw the page: %s^
+status renderer stopped ^omnipage-render stopped while drawing the page. It starts again with the next change.^
+status renderer stopped saying ^omnipage-render stopped while drawing the page, saying: %s. It starts again with the next change.^
+status renderer timed out ^omnipage-render took longer than %s seconds to draw the page, so it was stopped. It starts again with the next change.^
 status unexpected ^Something went wrong: %s^
 
 // Why a page couldn't be opened or saved

@@ -11,7 +11,9 @@ using AvaloniaEdit.TextMate;
 using FluentIcons.Common;
 using OmniPage.Core.Editing;
 using OmniPage.Core.Pages;
+using OmniPage.Core.Rendering;
 using OmniPage.Core.Structure;
+using OmniPage.Gui.Design;
 using OmniPage.Gui.Inspector;
 using OmniPage.Gui.Menus;
 using OmniPage.Gui.Structure;
@@ -61,7 +63,13 @@ public sealed partial class MainWindow : Window
     public MainWindow() : this(PageStructure.Read) { }
 
     /// <summary>A window that reads pages' structure with <paramref name="readStructure"/>, such as a test's own.</summary>
-    internal MainWindow(Func<string, PageStructure> readStructure)
+    internal MainWindow(Func<string, PageStructure> readStructure) : this(readStructure, DesignRenderer.Render) { }
+
+    /// <summary>
+    /// A window that reads pages' structure with <paramref name="readStructure"/> and draws them with
+    /// <paramref name="render"/>, such as a test's stand-in, or draws nothing without one.
+    /// </summary>
+    internal MainWindow(Func<string, PageStructure> readStructure, Func<RenderRequest, Task<RenderReply>>? render)
     {
         structures = new(readStructure);
         InitializeComponent();
@@ -108,8 +116,9 @@ public sealed partial class MainWindow : Window
             if (!syncingSelection)
                 ShowChosen();
         };
+        Design.Attach(render);
         Design.ElementClicked += ChooseFromDesign;
-        Design.RenderFailed += problem => ShowStatus(Words.Get(TextKeys.StatusDesignFailed, problem), isProblem: true);
+        Design.RenderFailed += problem => ShowStatus(problem, isProblem: true);
         Inspector.SetAttribute = (attribute, value) =>
             EditChosen((text, element) => AttributeEdits.SetValue(text, element, attribute, value));
         Inspector.AddAttribute = (name, value) =>
@@ -600,7 +609,7 @@ public sealed partial class MainWindow : Window
         var shown = chosen is { } element ? structure.Elements[element] : null;
         Inspector.Show(shown);
         Properties.Show(shown);
-        Design.Choose(Design.Copy?.Structure == structure ? chosen : null, bringIntoView: !choosingInDesign);
+        Design.Choose(chosen, structure, bringIntoView: !choosingInDesign);
     }
 
     // Draws the page in the design view when it's shown and isn't drawing this structure already.
@@ -621,7 +630,7 @@ public sealed partial class MainWindow : Window
     private void ChooseFromDesign(int index)
     {
         // A click on an older drawing would choose by that drawing's places.
-        if (Design.Copy?.Structure != structure || index >= structure.Elements.Count)
+        if (Design.Drawn?.Tree.Structure != structure || index >= structure.Elements.Count)
             return;
         choosingInDesign = true;
         try

@@ -2,12 +2,12 @@
 
 `omnipage-render` lays out and draws a page for OmniPage's design view with
 [raylib-swift](https://github.com/tonytins/raylib-swift), writes the picture as a PNG, and reports as JSON where it
-drew every element and every character. That map is what lets the design view say which character is under the
-mouse, which HtmlRenderer, the design view's current renderer, keeps to itself.
+drew every element and every character. That map is what lets the design view say which element and which character
+are under the mouse, which HtmlRenderer, the design view's renderer before it, kept to itself.
 
 It began as [Depot](https://github.com/tonytins/Depot)'s `depot-render`, without Hudini, and it's early: it draws
 blocks, lines of text, lists, tables, and images, styled by CSS, the page's own and a built-in stylesheet after
-browsers'. OmniPage doesn't use it yet.
+browsers'. OmniPage's design view draws with it.
 
 It runs in its own process, so a page that's too much for it costs a picture, not OmniPage's window. It never reads
 anything from the web: it draws only what the request carries, and the image files it names.
@@ -136,3 +136,5 @@ Set `OMNIPAGE_RENDER_TIMING=1` to have it say on standard error how long each pa
   text, and no fallback font: a character the Liberation fonts haven't, such as Japanese or emoji, doesn't draw
   properly.
 - A request takes up to 1,000,000 nodes.
+- The design view shows one pixel of the picture for each CSS pixel, so on a high-density screen it's softer than a
+  browser, and it doesn't scroll sideways: what's wider than the view is cut off.

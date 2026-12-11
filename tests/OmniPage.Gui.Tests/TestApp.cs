@@ -16,10 +16,16 @@ public static class TestApp
     private static readonly HeadlessUnitTestSession Session =
         HeadlessUnitTestSession.StartNew(typeof(TestApp), AvaloniaTestIsolationLevel.PerAssembly);
 
-    /// <summary>Avalonia finds the app here, as it does in Program.</summary>
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
-        .UseSkia()
-        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+    /// <summary>Avalonia finds the app here, as it does in Program. Windows draw with a stand-in, never omnipage-render.</summary>
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        // Not one of TestApp's own fields: this runs on the session's thread while TestApp is still being made, and
+        // waiting for it would never end.
+        OmniPage.Gui.Design.DesignRenderer.UseInstead(FakeRenderer.Shared.RenderAsync);
+        return AppBuilder.Configure<App>()
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+    }
 
     /// <summary>Runs work on Avalonia's thread and waits for it.</summary>
     public static void Run(Action work) => Session.Dispatch(work, CancellationToken.None).GetAwaiter().GetResult();

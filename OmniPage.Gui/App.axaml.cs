@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using OmniPage.Gui.Design;
 
 namespace OmniPage.Gui;
 
@@ -17,6 +18,7 @@ public sealed partial class App : Application
         {
             MainWindow window = new();
             desktop.MainWindow = window;
+            desktop.Exit += (_, _) => DesignRenderer.Close();
             // OmniPage [page.html]: starts on a new page, then opens the one named; one that can't be opened says why.
             if (StartupArguments.PagePath(desktop.Args ?? []) is { } path)
                 window.BeginOpen(path);
