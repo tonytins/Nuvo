@@ -63,7 +63,7 @@ design no renderer ^The design view draws with PageMake's pgmk, which wasn't fou
 design cant start ^pgmk couldn't start: %s^
 design no folder ^There's nowhere to put the drawing of the page: %s^
 pane outline ^Outline^
-pane warnings ^Warnings (%s)^
+pane warnings ^Warnings^
 outline empty ^This page has no elements yet.^
 warnings none ^Nothing in the markup looks wrong.^
 edge hide outline ^Hide the outline^

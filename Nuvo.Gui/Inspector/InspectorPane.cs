@@ -20,7 +20,6 @@ public sealed class InspectorPane : Border
 {
     private const double NameWidth = 84;
 
-    private readonly TextBlock elementName = new() { FontWeight = FontWeight.SemiBold, Margin = new Thickness(10, 0, 10, 6) };
     private readonly TextBlock hint = Note(Words.Get(TextKeys.InspectorHint));
     private readonly TextBlock noAttributes = Note(Words.Get(TextKeys.InspectorNoAttributes));
     private readonly StackPanel rowsPanel = new() { Spacing = 4, Margin = new Thickness(10, 0, 10, 0) };
@@ -51,7 +50,6 @@ public sealed class InspectorPane : Border
 
         var content = new StackPanel();
         content.Children.Add(hint);
-        content.Children.Add(elementName);
         content.Children.Add(noAttributes);
         content.Children.Add(rowsPanel);
         content.Children.Add(addPanel);
@@ -92,7 +90,6 @@ public sealed class InspectorPane : Border
         Element = element;
         var chosen = element is not null;
         hint.IsVisible = !chosen;
-        elementName.IsVisible = chosen;
         noAttributes.IsVisible = element is { Attributes.Count: 0 };
         rowsPanel.IsVisible = chosen;
         addPanel.IsVisible = chosen;
@@ -104,7 +101,6 @@ public sealed class InspectorPane : Border
             return;
         }
 
-        elementName.Text = Words.Get(TextKeys.InspectorElement, element.Name);
         (string, int, string[]) shape = (element.Name, element.Start, [.. element.Attributes.Select(attribute => attribute.Name)]);
         if (shownShape is { } shown && shown.Name == shape.Item1 && shown.Start == shape.Item2 && shown.Attributes.SequenceEqual(shape.Item3))
         {

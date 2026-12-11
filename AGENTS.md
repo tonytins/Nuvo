@@ -28,7 +28,9 @@ The layout below is what exists today; update it as the project grows.
   outline's and warnings' rows. `Design/` holds `DesignView`, which shows the page as pgmk draws it,
   asking for the part that shows as it's scrolled, places the caret, draws the selection, and chooses the element
   under a click from the renderer's map, and outlines the chosen element, and `DesignRenderer`, the one pgmk the app draws with. `Panels/` holds `PanelStack` and `PanelGroup`, groups stacked one above
-  another that each minimize to their title row, after Dreamweaver's panel groups; each side is one, with Outline
+  another that each minimize to their title row, after Dreamweaver's panel groups, with the edge between two open
+  groups dragged to share the height differently, and a detail at the title row's right, such as the warnings'
+  count or the inspector's tag; each side is one, with Outline
   and Warnings at the left, Inspector at the right, and Properties at the bottom. `Properties/` holds
   `PropertiesPane`, after Dreamweaver's Properties, in two rows for the text the caret or selection is in: Format
   (paragraph, heading, or preformatted), Strong, Emphasis, alignment, and Link, then, behind an arrow, lists and

@@ -1,4 +1,6 @@
 using Avalonia.Automation;
+using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using FluentIcons.Common;
@@ -151,5 +153,123 @@ public sealed class PanelStackTests
         Assert.Contains(second, group.Children);
         group.IsOpen = false;
         Assert.False(second.IsVisible);
+    });
+
+    [Fact]
+    public void TheDetailSitsInTheTitleRowAndIsReadWithTheTitle() => TestApp.Run(() =>
+    {
+        PanelGroup group = new() { Title = "Warnings" };
+
+        group.Detail = "3";
+
+        Assert.Equal("Warnings, 3", AutomationProperties.GetName(group.TitleButton));
+        group.Detail = "";
+        Assert.Equal("Warnings", AutomationProperties.GetName(group.TitleButton));
+    });
+
+    private static (Window Window, PanelStack Stack, PanelGroup[] Groups) ThreeGroupsShown()
+    {
+        PanelGroup[] groups = [Group("one"), Group("two"), Group("three")];
+        PanelStack stack = new();
+        foreach (var group in groups)
+            stack.Children.Add(group);
+        Window window = new() { Width = 200, Height = 600, Content = stack };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (window, stack, groups);
+    }
+
+    [Fact]
+    public void OnlyEdgesWithAnOpenGroupOnEachSideCanBeDragged() => TestApp.Run(() =>
+    {
+        var (window, stack, groups) = ThreeGroupsShown();
+
+        // The top group has nothing above it.
+        Assert.Equal([false, true, true], groups.Select(group => group.Grip.IsVisible));
+
+        groups[0].IsOpen = false;
+
+        // The second's edge has only a minimized group above; the third's sizes the second against itself.
+        Assert.Equal([false, false, true], groups.Select(group => group.Grip.IsVisible));
+        Assert.Null(stack.Sides(groups[1]));
+        Assert.Equal((groups[1], groups[2]), stack.Sides(groups[2]));
+        window.Close();
+    });
+
+    [Fact]
+    public void AnEdgeBetweenOpenGroupsPassesOverAMinimizedOne() => TestApp.Run(() =>
+    {
+        var (window, stack, groups) = ThreeGroupsShown();
+
+        groups[1].IsOpen = false;
+
+        Assert.Equal((groups[0], groups[2]), stack.Sides(groups[1]));
+        Assert.Equal((groups[0], groups[2]), stack.Sides(groups[2]));
+        window.Close();
+    });
+
+    [Fact]
+    public void DraggingAnEdgeSizesTheGroupsEitherSideAndLeavesTheRest() => TestApp.Run(() =>
+    {
+        var (window, stack, groups) = ThreeGroupsShown();
+        var heights = groups.Select(group => group.Bounds.Height).ToArray();
+
+        stack.MoveEdge(groups[1], 60, heights[0], heights[1]);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(heights[0] + 60, groups[0].Bounds.Height, 1);
+        Assert.Equal(heights[1] - 60, groups[1].Bounds.Height, 1);
+        Assert.Equal(heights[2], groups[2].Bounds.Height, 1);
+        window.Close();
+    });
+
+    [Fact]
+    public void AnEdgeStopsWhereAGroupWouldLoseItsContent() => TestApp.Run(() =>
+    {
+        var (window, stack, groups) = ThreeGroupsShown();
+        var heights = groups.Select(group => group.Bounds.Height).ToArray();
+
+        stack.MoveEdge(groups[1], 10_000, heights[0], heights[1]);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(groups[1].TitleButton.Bounds.Height + PanelStack.MinimumBody, groups[1].Bounds.Height, 1);
+        Assert.Equal(heights[0] + heights[1], groups[0].Bounds.Height + groups[1].Bounds.Height, 1);
+        window.Close();
+    });
+
+    [Fact]
+    public void ADraggedShareIsKeptWhenAGroupIsMinimizedAndOpenedAgain() => TestApp.Run(() =>
+    {
+        var (window, stack, groups) = ThreeGroupsShown();
+        var heights = groups.Select(group => group.Bounds.Height).ToArray();
+        stack.MoveEdge(groups[1], 60, heights[0], heights[1]);
+        Dispatcher.UIThread.RunJobs();
+        var dragged = groups.Select(group => group.Bounds.Height).ToArray();
+
+        groups[2].IsOpen = false;
+        Dispatcher.UIThread.RunJobs();
+        groups[2].IsOpen = true;
+        Dispatcher.UIThread.RunJobs();
+
+        for (var i = 0; i < groups.Length; i++)
+            Assert.Equal(dragged[i], groups[i].Bounds.Height, 1);
+        window.Close();
+    });
+
+    [Fact]
+    public void ThePointerDragsAnEdge() => TestApp.Run(() =>
+    {
+        var (window, _, groups) = ThreeGroupsShown();
+        var before = groups[0].Bounds.Height;
+        var grip = groups[1].Grip;
+        var at = grip.TranslatePoint(new Avalonia.Point(50, 2), window) ?? default;
+
+        window.MouseDown(at, Avalonia.Input.MouseButton.Left);
+        window.MouseMove(at + new Avalonia.Point(0, 50));
+        window.MouseUp(at + new Avalonia.Point(0, 50), Avalonia.Input.MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(before + 50, groups[0].Bounds.Height, 1);
+        window.Close();
     });
 }

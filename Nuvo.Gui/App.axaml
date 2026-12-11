@@ -206,6 +206,21 @@
     <Style Selector="Button.groupTitle:pointerover TextBlock.groupTitle">
       <Setter Property="Foreground" Value="{DynamicResource text}"/>
     </Style>
+    <!-- What a title row says at its right, such as a count: as quiet as the title, and not bold. -->
+    <Style Selector="TextBlock.groupDetail">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Margin" Value="8,0,0,0"/>
+      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+    </Style>
+    <!--
+      The edge between two open groups, over the top of the lower one's title row. It's clear, since the row above
+      already ends in a border; the pointer says it can be dragged.
+    -->
+    <Style Selector="Border.groupGrip">
+      <Setter Property="Height" Value="5"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Cursor" Value="SizeNorthSouth"/>
+    </Style>
     <Style Selector="Border.sidebar">
       <Setter Property="Background" Value="{DynamicResource panel}"/>
     </Style>

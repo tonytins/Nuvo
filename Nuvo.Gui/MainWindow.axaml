@@ -61,8 +61,8 @@
                          Text="{local:Words 'outline empty'}"/>
             </Panel>
           </panels:PanelGroup>
-          <!-- Its title, with the count, is set as the page is read. -->
-          <panels:PanelGroup x:Name="WarningsGroup">
+          <!-- Its count, at the title's right, is set as the page is read. -->
+          <panels:PanelGroup x:Name="WarningsGroup" Title="{local:Words 'pane warnings'}">
             <Panel>
               <ListBox x:Name="WarningList" Classes="compact" Background="Transparent">
                 <ListBox.ItemTemplate>

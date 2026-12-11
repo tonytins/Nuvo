@@ -602,7 +602,7 @@ public sealed partial class MainWindow : Window
     // The group stays when there are none, so the outline doesn't jump as warnings come and go.
     private void ShowWarningCount(int count)
     {
-        WarningsGroup.Title = Words.Get(TextKeys.PaneWarnings, count);
+        WarningsGroup.Detail = count.ToString(CultureInfo.CurrentCulture);
         WarningsNone.IsVisible = count == 0;
     }
 
@@ -673,6 +673,7 @@ public sealed partial class MainWindow : Window
         int? chosen = Outline.SelectedIndex is >= 0 and var index && index < structure.Elements.Count ? index : null;
         var shown = chosen is { } element ? structure.Elements[element] : null;
         Inspector.Show(shown);
+        InspectorGroup.Detail = shown is null ? "" : Words.Get(TextKeys.InspectorElement, shown.Name);
         var (anchor, caret) = EditorSelection();
         Properties.Show(shown, structure, BlockEdits.PropertiesOf(structure, anchor, caret));
         Design.Choose(chosen, structure, bringIntoView: !choosingInDesign);

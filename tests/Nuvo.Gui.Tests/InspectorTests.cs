@@ -41,6 +41,8 @@ public sealed class InspectorTests
         Assert.Equal("a", window.Inspector.Element?.Name);
         Assert.Equal(["a.html", "Hi"], window.Inspector.ValueBoxes.Select(box => box.Text));
         Assert.False(window.Inspector.Hint.IsVisible);
+        // Its tag is in the group's title row, as the early mock had it.
+        Assert.Equal(Words.Get(TextKeys.InspectorElement, "a"), window.InspectorGroup.Detail);
     });
 
     [Fact]
@@ -51,6 +53,7 @@ public sealed class InspectorTests
         Assert.Null(window.Inspector.Element);
         Assert.True(window.Inspector.Hint.IsVisible);
         Assert.Empty(window.Inspector.ValueBoxes);
+        Assert.Equal("", window.InspectorGroup.Detail);
     });
 
     [Fact]

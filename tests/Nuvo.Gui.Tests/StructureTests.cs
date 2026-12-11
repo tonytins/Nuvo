@@ -105,7 +105,8 @@ public sealed class StructureTests
         Assert.Equal(MainWindow.Describe(new PageWarning(PageWarningKind.NoStartTag, 16, "</i>"), line: 2), row.Text);
         Assert.True(window.WarningsGroup.IsOpen);
         Assert.False(window.WarningsNone.IsVisible);
-        Assert.Equal(Words.Get(TextKeys.PaneWarnings, 1), window.WarningsGroup.Title);
+        Assert.Equal(Words.Get(TextKeys.PaneWarnings), window.WarningsGroup.Title);
+        Assert.Equal("1", window.WarningsGroup.Detail);
 
         window.WarningList.SelectedIndex = 0;
 
@@ -118,7 +119,8 @@ public sealed class StructureTests
         var window = Showing("<p>fine</p>");
 
         Assert.Contains(window.WarningsGroup, window.Sidebar.Groups);
-        Assert.Equal(Words.Get(TextKeys.PaneWarnings, 0), window.WarningsGroup.Title);
+        Assert.Equal(Words.Get(TextKeys.PaneWarnings), window.WarningsGroup.Title);
+        Assert.Equal("0", window.WarningsGroup.Detail);
         Assert.True(window.WarningsNone.IsVisible);
         Assert.Empty(window.WarningList.ItemsSource as IEnumerable<WarningRow> ?? []);
     });
@@ -132,7 +134,8 @@ public sealed class StructureTests
         window.Editor.Text = "<p>two</p>";
         TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
 
-        Assert.Equal(Words.Get(TextKeys.PaneWarnings, 0), window.WarningsGroup.Title);
+        Assert.Equal(Words.Get(TextKeys.PaneWarnings), window.WarningsGroup.Title);
+        Assert.Equal("0", window.WarningsGroup.Detail);
         Assert.True(window.WarningsNone.IsVisible);
     });
 
@@ -145,7 +148,8 @@ public sealed class StructureTests
         Assert.True(window.OutlineGroup.Weight > window.WarningsGroup.Weight);
         Assert.Equal(Words.Get(TextKeys.PaneOutline), window.OutlineGroup.Title);
         // Before the page is first read.
-        Assert.Equal(Words.Get(TextKeys.PaneWarnings, 0), window.WarningsGroup.Title);
+        Assert.Equal(Words.Get(TextKeys.PaneWarnings), window.WarningsGroup.Title);
+        Assert.Equal("0", window.WarningsGroup.Detail);
     });
 
     [Theory]
