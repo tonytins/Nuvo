@@ -6,6 +6,7 @@
         xmlns:inspector="using:OmniPage.Gui.Inspector"
         xmlns:design="using:OmniPage.Gui.Design"
         xmlns:ic="using:FluentIcons.Avalonia"
+        xmlns:panels="using:OmniPage.Gui.Panels"
         x:Class="OmniPage.Gui.MainWindow"
         Title="{local:Words 'app name'}"
         Width="1100" Height="720"
@@ -32,32 +33,40 @@
     <!--
       The outline and warnings at the left and the inspector at the right, after Roundhouse's; the page between. Either
       side can be hidden, from the View menu or the tab on its edge, after Dreamweaver's; MainWindow sets their columns.
-      A hidden side keeps its edge, so its tab can bring it back.
+      A hidden side keeps its edge, so its tab can bring it back. Each side is a stack of groups that minimize to their
+      title rows, after Dreamweaver's panel groups.
     -->
     <Grid x:Name="Columns" ColumnDefinitions="220,8,*,8,260">
       <Border x:Name="SidebarPane" Grid.Column="0" Classes="sidebar">
-        <Grid x:Name="Sidebar" RowDefinitions="Auto,*,Auto,0">
-          <TextBlock Grid.Row="0" Classes="heading" Text="{local:Words 'pane outline'}"/>
-          <Panel Grid.Row="1">
-            <ListBox x:Name="Outline" Classes="compact" Background="Transparent">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="structure:OutlineRow">
-                  <TextBlock Text="{Binding Label}" Margin="{Binding Indent}" TextTrimming="CharacterEllipsis"/>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <TextBlock x:Name="OutlineEmpty" Classes="secondary" Margin="10,4" FontSize="12" TextWrapping="Wrap"
-                       Text="{local:Words 'outline empty'}"/>
-          </Panel>
-          <TextBlock x:Name="WarningsHeading" Grid.Row="2" Classes="heading" IsVisible="False"/>
-          <ListBox x:Name="WarningList" Grid.Row="3" Classes="compact" Background="Transparent" IsVisible="False">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="structure:WarningRow">
-                <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </Grid>
+        <panels:PanelStack x:Name="Sidebar">
+          <panels:PanelGroup x:Name="OutlineGroup" Title="{local:Words 'pane outline'}" Weight="3">
+            <Panel>
+              <ListBox x:Name="Outline" Classes="compact" Background="Transparent">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="structure:OutlineRow">
+                    <TextBlock Text="{Binding Label}" Margin="{Binding Indent}" TextTrimming="CharacterEllipsis"/>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock x:Name="OutlineEmpty" Classes="secondary" Margin="10,4" FontSize="12" TextWrapping="Wrap"
+                         Text="{local:Words 'outline empty'}"/>
+            </Panel>
+          </panels:PanelGroup>
+          <!-- Its title, with the count, is set as the page is read. -->
+          <panels:PanelGroup x:Name="WarningsGroup">
+            <Panel>
+              <ListBox x:Name="WarningList" Classes="compact" Background="Transparent">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="structure:WarningRow">
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock x:Name="WarningsNone" Classes="secondary" Margin="10,4" FontSize="12" TextWrapping="Wrap"
+                         Text="{local:Words 'warnings none'}"/>
+            </Panel>
+          </panels:PanelGroup>
+        </panels:PanelStack>
       </Border>
       <Panel Grid.Column="1" Classes="paneEdge">
         <GridSplitter x:Name="SidebarSplitter" ResizeDirection="Columns"/>
@@ -86,7 +95,13 @@
           <ic:SymbolIcon x:Name="InspectorTabIcon" IconVariant="Filled"/>
         </Button>
       </Panel>
-      <inspector:InspectorPane x:Name="Inspector" Grid.Column="4"/>
+      <Border x:Name="InspectorSide" Grid.Column="4" Classes="sidebar">
+        <panels:PanelStack>
+          <panels:PanelGroup x:Name="InspectorGroup" Title="{local:Words 'pane inspector'}">
+            <inspector:InspectorPane x:Name="Inspector"/>
+          </panels:PanelGroup>
+        </panels:PanelStack>
+      </Border>
     </Grid>
   </DockPanel>
 </Window>

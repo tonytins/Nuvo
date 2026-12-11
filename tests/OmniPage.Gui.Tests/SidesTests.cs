@@ -18,7 +18,7 @@ public sealed class SidesTests
         Assert.True(window.ShowsOutline);
         Assert.True(window.ShowsInspector);
         Assert.True(window.SidebarPane.IsVisible);
-        Assert.True(window.Inspector.IsVisible);
+        Assert.True(window.InspectorSide.IsVisible);
         Assert.True(Item(window, TextKeys.ItemOutline).IsChecked?.Invoke());
         Assert.True(Item(window, TextKeys.ItemInspector).IsChecked?.Invoke());
     });
@@ -40,7 +40,7 @@ public sealed class SidesTests
         Assert.Equal(8, window.Columns.ColumnDefinitions[1].Width.Value);
         Assert.True(window.OutlineTab.IsVisible);
         // The other side stays.
-        Assert.True(window.Inspector.IsVisible);
+        Assert.True(window.InspectorSide.IsVisible);
 
         outline.Run();
 
@@ -59,7 +59,7 @@ public sealed class SidesTests
 
         Assert.False(window.ShowsInspector);
         Assert.False(inspector.IsChecked?.Invoke());
-        Assert.False(window.Inspector.IsVisible);
+        Assert.False(window.InspectorSide.IsVisible);
         Assert.False(window.InspectorSplitter.IsVisible);
         Assert.Equal(0, window.Columns.ColumnDefinitions[4].Width.Value);
         Assert.Equal(8, window.Columns.ColumnDefinitions[3].Width.Value);
@@ -68,7 +68,7 @@ public sealed class SidesTests
 
         inspector.Run();
 
-        Assert.True(window.Inspector.IsVisible);
+        Assert.True(window.InspectorSide.IsVisible);
         Assert.Equal(260, window.Columns.ColumnDefinitions[4].Width.Value);
     });
 
@@ -103,13 +103,13 @@ public sealed class SidesTests
         Click(window.InspectorTab);
 
         Assert.False(window.ShowsInspector);
-        Assert.False(window.Inspector.IsVisible);
+        Assert.False(window.InspectorSide.IsVisible);
         Assert.Equal(Symbol.CaretLeft, window.InspectorTabIcon.Symbol);
         Assert.Equal(Words.Get(TextKeys.EdgeShowInspector), ToolTip.GetTip(window.InspectorTab));
 
         Click(window.InspectorTab);
 
-        Assert.True(window.Inspector.IsVisible);
+        Assert.True(window.InspectorSide.IsVisible);
         Assert.Equal(Symbol.CaretRight, window.InspectorTabIcon.Symbol);
     });
 
@@ -167,6 +167,34 @@ public sealed class SidesTests
         // The syntax colors show through.
         Assert.Null(window.Editor.TextArea.SelectionForeground);
         window.Close();
+    });
+
+    [Fact]
+    public void TheInspectorIsAGroupThatMinimizesToItsTitle() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+        Assert.Equal(Words.Get(TextKeys.PaneInspector), window.InspectorGroup.Title);
+
+        Click(window.InspectorGroup.TitleButton);
+
+        Assert.False(window.InspectorGroup.IsOpen);
+        Assert.False(window.Inspector.IsVisible);
+        // Minimizing a group leaves the side, and its title, in place.
+        Assert.True(window.ShowsInspector);
+        Assert.True(window.InspectorSide.IsVisible);
+    });
+
+    [Fact]
+    public void MinimizedGroupsStayMinimizedWhileTheirSideIsHidden() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+        window.WarningsGroup.IsOpen = false;
+
+        window.ShowsOutline = false;
+        window.ShowsOutline = true;
+
+        Assert.False(window.WarningsGroup.IsOpen);
+        Assert.True(window.OutlineGroup.IsOpen);
     });
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

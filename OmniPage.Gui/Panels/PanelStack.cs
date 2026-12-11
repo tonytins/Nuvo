@@ -38,17 +38,21 @@ public sealed class PanelStack : Grid
     // One row a child, in order. Anything that isn't a group is always open, at a weight of one.
     private void ShowGroups()
     {
-        RowDefinitions.Clear();
+        // The rows are kept and only their heights change: a Grid given new rows in place of the old ones laid a
+        // minimized group out at no height at all.
+        while (RowDefinitions.Count > Children.Count)
+            RowDefinitions.RemoveAt(RowDefinitions.Count - 1);
+        while (RowDefinitions.Count < Children.Count)
+            RowDefinitions.Add(new RowDefinition());
         for (var i = 0; i < Children.Count; i++)
         {
             var child = Children[i];
-            var height = child switch
+            RowDefinitions[i].Height = child switch
             {
                 PanelGroup { IsOpen: false } => GridLength.Auto,
                 PanelGroup group => new GridLength(group.Weight, GridUnitType.Star),
                 _ => GridLength.Star,
             };
-            RowDefinitions.Add(new RowDefinition(height));
             SetRow(child, i);
         }
     }

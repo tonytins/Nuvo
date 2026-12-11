@@ -58,6 +58,7 @@ design too deep ^This page nests elements %s deep, and the design view draws pag
 pane outline ^Outline^
 pane warnings ^Warnings (%s)^
 outline empty ^This page has no elements yet.^
+warnings none ^Nothing in the markup looks wrong.^
 edge hide outline ^Hide the outline^
 edge show outline ^Show the outline^
 edge hide inspector ^Hide the inspector^

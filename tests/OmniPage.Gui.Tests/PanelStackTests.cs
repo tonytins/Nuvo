@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using FluentIcons.Common;
+using Avalonia.Threading;
 using OmniPage.Gui.Panels;
 
 namespace OmniPage.Gui.Tests;
@@ -87,6 +88,24 @@ public sealed class PanelStackTests
         Assert.Equal(0, top.Bounds.Top);
         Assert.Equal(top.Bounds.Bottom, bottom.Bounds.Top);
         Assert.True(bottom.Bounds.Bottom < 100);
+    });
+
+    [Fact]
+    public void AGroupMinimizedAfterLayoutKeepsItsTitleRowOnScreen() => TestApp.Run(() =>
+    {
+        var (stack, _, bottom) = TwoGroups();
+        Window window = new() { Width = 200, Height = 400, Content = stack };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        bottom.IsOpen = false;
+        Dispatcher.UIThread.RunJobs();
+
+        // It sits at the bottom, as tall as its title row.
+        Assert.True(bottom.TitleButton.Bounds.Height > 0);
+        Assert.Equal(bottom.TitleButton.Bounds.Height, bottom.Bounds.Height);
+        Assert.Equal(stack.Bounds.Height, bottom.Bounds.Bottom);
+        window.Close();
     });
 
     [Fact]

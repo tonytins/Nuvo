@@ -32,8 +32,6 @@ public sealed class InspectorPane : Border
 
     public InspectorPane()
     {
-        Classes.Add("sidebar");
-
         AddNameBox = new TextBox { PlaceholderText = Words.Get(TextKeys.InspectorName), Width = NameWidth };
         AddValueBox = new TextBox { PlaceholderText = Words.Get(TextKeys.InspectorValue) };
         AddButton = new Button { Content = Words.Get(TextKeys.InspectorAdd), Margin = new Thickness(0, 4, 0, 0) };
@@ -52,7 +50,6 @@ public sealed class InspectorPane : Border
         addPanel.Children.Add(AddButton);
 
         var content = new StackPanel();
-        content.Children.Add(new TextBlock { Classes = { "heading" }, Text = Words.Get(TextKeys.PaneInspector) });
         content.Children.Add(hint);
         content.Children.Add(elementName);
         content.Children.Add(noAttributes);

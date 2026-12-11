@@ -103,8 +103,9 @@ public sealed class StructureTests
 
         var row = Assert.Single(window.WarningList.ItemsSource as IEnumerable<WarningRow> ?? []);
         Assert.Equal(MainWindow.Describe(new PageWarning(PageWarningKind.NoStartTag, 16, "</i>"), line: 2), row.Text);
-        Assert.True(window.WarningList.IsVisible);
-        Assert.Equal(Words.Get(TextKeys.PaneWarnings, 1), window.WarningsHeading.Text);
+        Assert.True(window.WarningsGroup.IsOpen);
+        Assert.False(window.WarningsNone.IsVisible);
+        Assert.Equal(Words.Get(TextKeys.PaneWarnings, 1), window.WarningsGroup.Title);
 
         window.WarningList.SelectedIndex = 0;
 
@@ -112,13 +113,39 @@ public sealed class StructureTests
     });
 
     [Fact]
-    public void WithoutWarningsTheListIsHidden() => TestApp.Run(() =>
+    public void WithoutWarningsTheGroupStaysAndSaysSo() => TestApp.Run(() =>
     {
         var window = Showing("<p>fine</p>");
 
-        Assert.False(window.WarningList.IsVisible);
-        Assert.False(window.WarningsHeading.IsVisible);
-        Assert.Equal(0, window.Sidebar.RowDefinitions[3].Height.Value);
+        Assert.Contains(window.WarningsGroup, window.Sidebar.Groups);
+        Assert.Equal(Words.Get(TextKeys.PaneWarnings, 0), window.WarningsGroup.Title);
+        Assert.True(window.WarningsNone.IsVisible);
+        Assert.Empty(window.WarningList.ItemsSource as IEnumerable<WarningRow> ?? []);
+    });
+
+    [Fact]
+    public void WarningsThatGoAwayLeaveTheGroupSayingSo() => TestApp.Run(() =>
+    {
+        var window = Showing("<p>two</i></p>");
+        Assert.False(window.WarningsNone.IsVisible);
+
+        window.Editor.Text = "<p>two</p>";
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
+
+        Assert.Equal(Words.Get(TextKeys.PaneWarnings, 0), window.WarningsGroup.Title);
+        Assert.True(window.WarningsNone.IsVisible);
+    });
+
+    [Fact]
+    public void TheOutlineHasMostOfTheSideAndTheWarningsTheRest() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+
+        Assert.Equal([window.OutlineGroup, window.WarningsGroup], window.Sidebar.Groups);
+        Assert.True(window.OutlineGroup.Weight > window.WarningsGroup.Weight);
+        Assert.Equal(Words.Get(TextKeys.PaneOutline), window.OutlineGroup.Title);
+        // Before the page is first read.
+        Assert.Equal(Words.Get(TextKeys.PaneWarnings, 0), window.WarningsGroup.Title);
     });
 
     [Theory]

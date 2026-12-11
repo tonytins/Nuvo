@@ -62,6 +62,7 @@ public static class TextKeys
     public const string PaneOutline = "pane outline";
     public const string PaneWarnings = "pane warnings";
     public const string OutlineEmpty = "outline empty";
+    public const string WarningsNone = "warnings none";
     public const string EdgeHideOutline = "edge hide outline";
     public const string EdgeShowOutline = "edge show outline";
     public const string EdgeHideInspector = "edge hide inspector";

@@ -55,9 +55,6 @@ public sealed partial class MainWindow : Window
     // Set while a click in the design view chooses an element, which needn't be scrolled to: it's under the pointer.
     private bool choosingInDesign;
 
-    /// <summary>How tall the warnings list is when there are any.</summary>
-    public const double WarningsHeight = 140;
-
     public MainWindow() : this(PageStructure.Read) { }
 
     /// <summary>A window that reads pages' structure with <paramref name="readStructure"/>, such as a test's own.</summary>
@@ -157,6 +154,7 @@ public sealed partial class MainWindow : Window
         view = PageView.Design;
         ShowView();
         ShowSides();
+        ShowWarningCount(0);
         ShowPage(page, Words.Get(TextKeys.StatusStart));
     }
 
@@ -495,6 +493,13 @@ public sealed partial class MainWindow : Window
         RequestStructure();
     }
 
+    // The group stays when there are none, so the outline doesn't jump as warnings come and go.
+    private void ShowWarningCount(int count)
+    {
+        WarningsGroup.Title = Words.Get(TextKeys.PaneWarnings, count);
+        WarningsNone.IsVisible = count == 0;
+    }
+
     private void RequestStructure() => structures.Request(Editor.Text, edits);
 
     private void ShowStructure(PageStructure read, int edit)
@@ -516,11 +521,7 @@ public sealed partial class MainWindow : Window
             syncingSelection = false;
         }
 
-        var anyWarnings = read.Warnings.Count > 0;
-        WarningsHeading.Text = Words.Get(TextKeys.PaneWarnings, read.Warnings.Count);
-        WarningsHeading.IsVisible = anyWarnings;
-        WarningList.IsVisible = anyWarnings;
-        Sidebar.RowDefinitions[3].Height = new GridLength(anyWarnings ? WarningsHeight : 0);
+        ShowWarningCount(read.Warnings.Count);
 
         // After an inspector edit, the element it changed stays chosen; it's at the same place in the outline,
         // since an attribute edit adds and removes no elements.
@@ -729,7 +730,7 @@ public sealed partial class MainWindow : Window
     private void ShowSides()
     {
         ShowSide(SidebarPane, SidebarSplitter, 0, showsOutline, ref outlineWidth);
-        ShowSide(Inspector, InspectorSplitter, 4, showsInspector, ref inspectorWidth);
+        ShowSide(InspectorSide, InspectorSplitter, 4, showsInspector, ref inspectorWidth);
         // Each tab's caret points the way its pane would go: toward the window's edge to hide it, back out to show it.
         ShowTab(OutlineTab, OutlineTabIcon, showsOutline ? Symbol.CaretLeft : Symbol.CaretRight,
             showsOutline ? TextKeys.EdgeHideOutline : TextKeys.EdgeShowOutline);
