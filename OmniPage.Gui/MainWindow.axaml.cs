@@ -49,6 +49,9 @@ public sealed partial class MainWindow : Window
     private bool showsInspector = true;
     private GridLength outlineWidth = new(220);
     private GridLength inspectorWidth = new(260);
+    // The same for the bottom panel's height.
+    private bool showsProperties = true;
+    private GridLength propertiesHeight = new(120);
     // The outline row the inspector last changed, its tag's name, and the edit that made the change, so the same
     // element is chosen again once the page has been read, rather than whichever the caret is in.
     private (int Index, string Name, int Edit)? inspectedEdit;
@@ -147,6 +150,12 @@ public sealed partial class MainWindow : Window
             toggle.Click += (_, _) => View = shown;
         OutlineTab.Click += (_, _) => ShowsOutline = !ShowsOutline;
         InspectorTab.Click += (_, _) => ShowsInspector = !ShowsInspector;
+        PropertiesTab.Click += (_, _) => ShowsProperties = !ShowsProperties;
+        PropertiesGroup.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Panels.PanelGroup.IsOpenProperty)
+                ShowBottom();
+        };
 
         Closing += OnClosing;
 
@@ -225,6 +234,22 @@ public sealed partial class MainWindow : Window
                 return;
             showsInspector = value;
             ShowSides();
+        }
+    }
+
+    /// <summary>
+    /// Whether the bottom panel is shown under the page. It's shown only in Design and Split views, so this is what
+    /// it does there; Code view keeps it either way.
+    /// </summary>
+    public bool ShowsProperties
+    {
+        get => showsProperties;
+        set
+        {
+            if (showsProperties == value)
+                return;
+            showsProperties = value;
+            ShowBottom();
         }
     }
 
@@ -723,8 +748,34 @@ public sealed partial class MainWindow : Window
         foreach (var (shown, toggle) in viewToggles)
             toggle.IsChecked = shown == view;
         RefreshMenus();
+        ShowBottom();
         // The design isn't drawn while it's hidden, so it may be behind the page.
         DrawDesign();
+    }
+
+    // The bottom panel goes with the design: Design and Split show it, and Code hides it, edge and all. Hidden from its
+    // tab, it keeps its edge so the tab can bring it back; with its group minimized, it's only the title row, and
+    // there's no height to drag. Called from ShowView in the constructor, before the menus exist.
+    private void ShowBottom()
+    {
+        var rows = PageColumn.RowDefinitions;
+        // The splitter may have changed the height since it was set.
+        if (rows[2].Height is { IsAbsolute: true, Value: > 0 } height)
+            propertiesHeight = height;
+
+        var inView = view != PageView.Code;
+        var shown = inView && showsProperties;
+        if (!shown && BottomSide.IsKeyboardFocusWithin)
+            FocusPage();
+        rows[1].Height = new GridLength(inView ? 8 : 0);
+        rows[2].Height = !shown ? new GridLength(0) : PropertiesGroup.IsOpen ? propertiesHeight : GridLength.Auto;
+        BottomEdge.IsVisible = inView;
+        PropertiesTab.IsVisible = inView;
+        BottomSplitter.IsVisible = shown && PropertiesGroup.IsOpen;
+        BottomSide.IsVisible = shown;
+        ShowTab(PropertiesTab, PropertiesTabIcon, showsProperties ? Symbol.CaretDown : Symbol.CaretUp,
+            showsProperties ? TextKeys.EdgeHideProperties : TextKeys.EdgeShowProperties);
+        RefreshMenus();
     }
 
     private void ShowSides()
@@ -810,6 +861,8 @@ public sealed partial class MainWindow : Window
                 new MenuSeparator(),
                 new MenuCommand(Words.Get(TextKeys.ItemOutline), () => ShowsOutline = !ShowsOutline, IsChecked: () => ShowsOutline),
                 new MenuCommand(Words.Get(TextKeys.ItemInspector), () => ShowsInspector = !ShowsInspector, IsChecked: () => ShowsInspector),
+                new MenuCommand(Words.Get(TextKeys.ItemProperties), () => ShowsProperties = !ShowsProperties,
+                    IsEnabled: () => View != PageView.Code, IsChecked: () => ShowsProperties),
             ]),
         ];
     }

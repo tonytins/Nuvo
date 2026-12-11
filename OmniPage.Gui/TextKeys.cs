@@ -41,6 +41,7 @@ public static class TextKeys
     public const string ItemRedo = "item redo";
     public const string ItemOutline = "item outline";
     public const string ItemInspector = "item inspector";
+    public const string ItemProperties = "item properties";
 
     // Choosing files
     public const string ChooseOpen = "choose open";
@@ -67,6 +68,8 @@ public static class TextKeys
     public const string EdgeShowOutline = "edge show outline";
     public const string EdgeHideInspector = "edge hide inspector";
     public const string EdgeShowInspector = "edge show inspector";
+    public const string EdgeHideProperties = "edge hide properties";
+    public const string EdgeShowProperties = "edge show properties";
 
     // The inspector
     public const string PaneInspector = "pane inspector";
@@ -79,6 +82,10 @@ public static class TextKeys
     public const string InspectorAdd = "inspector add";
     public const string InspectorRemoveTip = "inspector remove tip";
     public const string InspectorValueTip = "inspector value tip";
+
+    // The bottom panel, under the page in Design and Split views
+    public const string PaneProperties = "pane properties";
+    public const string PropertiesHint = "properties hint";
 
     // What looks wrong in a page's markup
     public const string WarningNoStartTag = "warning no start tag";

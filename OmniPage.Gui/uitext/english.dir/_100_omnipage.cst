@@ -37,6 +37,7 @@ item undo ^Undo^
 item redo ^Redo^
 item outline ^Outline^
 item inspector ^Inspector^
+item properties ^Properties^
 
 // Choosing files
 choose open ^Open a Page^
@@ -63,6 +64,8 @@ edge hide outline ^Hide the outline^
 edge show outline ^Show the outline^
 edge hide inspector ^Hide the inspector^
 edge show inspector ^Show the inspector^
+edge hide properties ^Hide the properties^
+edge show properties ^Show the properties^
 
 // The inspector: the chosen element's attributes. %s in inspector element is the tag's name.
 pane inspector ^Inspector^
@@ -75,6 +78,10 @@ inspector value ^Value^
 inspector add ^Add^
 inspector remove tip ^Remove %s^
 inspector value tip ^Press Enter to set it, or Escape to put it back.^
+
+// The bottom panel, under the page in Design and Split views
+pane properties ^Properties^
+properties hint ^Choose an element to see its properties.^
 
 // What looks wrong in a page's markup. The first %s is the line, the second the markup.
 warning no start tag ^Line %s: %s has no start tag.^

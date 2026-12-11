@@ -13,20 +13,21 @@ The layout below is what exists today; update it as the project grows.
 
 - `OmniPage.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
   title bar, the Code view (an AvaloniaEdit editor with TextMate's HTML highlighting) and the Design view, which
-  `PageView` switches between, the outline and warnings at the left, the inspector at the right (the View menu, or
-  the tab on its edge, hides either), and the status bar; it opens and saves pages through `OmniPage.Core`, and
-  `UnsavedDialog` asks about unsaved changes. `Structure/` holds `StructureQueue`, which reads a page's structure
-  off the window's thread, and the outline's and warnings' rows. `Design/` holds `DesignView`, which draws the page
-  with HtmlRenderer and outlines the chosen element, and `DesignHitTest`, which finds the element under a click from
-  element rectangles, since HtmlRenderer's own hit test doesn't. `Panels/` holds `PanelStack` and `PanelGroup`,
-  groups stacked one above another that each minimize to their title row, after Dreamweaver's panel groups; each
-  side is one, with Outline and Warnings at the left and Inspector at the right. `Inspector/` holds `InspectorPane`,
-  which shows the chosen element's attributes and asks the window to set, add, or remove them. `Menus/` holds the
-  menus, shown in the desktop's global menu bar or behind ☰. `WindowTitleBar`, `TitleBarPanel`, `TitleBars`, and
-  `TitleBarStyles.axaml` make Roundhouse's blue title bar, which is the toolbar, and `MacTitleBar` centres macOS's
-  window buttons in it. `StartupArguments` reads the command line (`OmniPage [page.html]`). `App.axaml` holds the
-  color roles; `uitext/english.dir/_100_omnipage.cst` holds the words, which `Words` reads by the keys in
-  `TextKeys`.
+  `PageView` switches between, the outline and warnings at the left, the inspector at the right, the Properties
+  panel under the page in Design and Split views (the View menu, or the tab on its edge, hides any of the three),
+  and the status bar; it opens and saves pages through `OmniPage.Core`, and `UnsavedDialog` asks about unsaved
+  changes. `Structure/` holds `StructureQueue`, which reads a page's structure off the window's thread, and the
+  outline's and warnings' rows. `Design/` holds `DesignView`, which draws the page with HtmlRenderer and outlines
+  the chosen element, and `DesignHitTest`, which finds the element under a click from element rectangles, since
+  HtmlRenderer's own hit test doesn't. `Panels/` holds `PanelStack` and `PanelGroup`, groups stacked one above
+  another that each minimize to their title row, after Dreamweaver's panel groups; each side is one, with Outline
+  and Warnings at the left, Inspector at the right, and Properties at the bottom. `Inspector/` holds
+  `InspectorPane`, which shows the chosen element's attributes and asks the window to set, add, or remove them.
+  `Menus/` holds the menus, shown in the desktop's global menu bar or behind ☰. `WindowTitleBar`, `TitleBarPanel`,
+  `TitleBars`, and `TitleBarStyles.axaml` make Roundhouse's blue title bar, which is the toolbar, and `MacTitleBar`
+  centres macOS's window buttons in it. `StartupArguments` reads the command line (`OmniPage [page.html]`).
+  `App.axaml` holds the color roles; `uitext/english.dir/_100_omnipage.cst` holds the words, which `Words` reads by
+  the keys in `TextKeys`.
 - `OmniPage.Core` is the logic that doesn't need a window, and never references Avalonia. `Pages/` opens and saves
   pages: `PageDocument` reads a file, refusing what's missing, too large, or not text, and saves through a
   temporary file; `PageEncoding` finds the encoding a file is in and writes it back the same way. `Structure/`
