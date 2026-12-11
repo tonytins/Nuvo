@@ -4,7 +4,7 @@ using OmniPage.Core.Structure;
 namespace OmniPage.Core.Tests;
 
 /// <summary>
-/// <see cref="DesignPage"/> and <see cref="DrawnPage"/>: a page made ready for omnipage-render with what's beside it,
+/// <see cref="DesignPage"/> and <see cref="DrawnPage"/>: a page made ready for pgmk with what's beside it,
 /// and found again in what it drew.
 /// </summary>
 public sealed class DesignPageTests

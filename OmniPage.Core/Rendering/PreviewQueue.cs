@@ -11,10 +11,10 @@ public sealed class PreviewQueue(Func<RenderRequest, Task<RenderReply>> render)
     private RenderRequest? waiting;
     private bool drawing;
 
-    /// <summary>A request was answered, with a picture or omnipage-render's reason it couldn't draw.</summary>
+    /// <summary>A request was answered, with a picture or pgmk's reason it couldn't draw.</summary>
     public event Action<RenderRequest, RenderReply>? Answered;
 
-    /// <summary>A request couldn't be answered: omnipage-render couldn't start, or failed.</summary>
+    /// <summary>A request couldn't be answered: pgmk couldn't start, or failed.</summary>
     public event Action<RenderRequest, Exception>? Failed;
 
     /// <summary>Whether a picture is being drawn.</summary>

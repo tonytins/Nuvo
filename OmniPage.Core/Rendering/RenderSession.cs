@@ -3,12 +3,12 @@ using System.Text.Json;
 namespace OmniPage.Core.Rendering;
 
 /// <summary>
-/// A conversation with <c>omnipage-render --serve</c>: a request line written, an answer line read. Requests go one
+/// A conversation with <c>pgmk --serve</c>: a request line written, an answer line read. Requests go one
 /// at a time; the caller keeps them from overlapping.
 /// </summary>
 /// <remarks>
 /// Once an answer is late or doesn't come, the next line read might answer the request before, so the session
-/// stops: <see cref="IsBroken"/> is set, and the owner starts omnipage-render afresh.
+/// stops: <see cref="IsBroken"/> is set, and the owner starts pgmk afresh.
 /// </remarks>
 public sealed class RenderSession(TextWriter input, TextReader output, TimeSpan timeout)
 {
@@ -19,7 +19,7 @@ public sealed class RenderSession(TextWriter input, TextReader output, TimeSpan 
     public bool IsBroken { get; private set; }
 
     /// <summary>Asks for a picture, and waits for the answer.</summary>
-    /// <exception cref="RendererException">omnipage-render didn't answer in time, stopped, or answered nonsense.</exception>
+    /// <exception cref="RendererException">pgmk didn't answer in time, stopped, or answered nonsense.</exception>
     public async Task<RenderReply> RenderAsync(RenderRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);

@@ -11,7 +11,7 @@ using OmniPage.Core.Structure;
 namespace OmniPage.Gui.Design;
 
 /// <summary>
-/// The page as omnipage-render draws it: clicking an element chooses it, and the chosen element is outlined. The
+/// The page as pgmk draws it: clicking an element chooses it, and the chosen element is outlined. The
 /// renderer draws only the part of the page that shows, so scrolling asks it for another part.
 /// </summary>
 /// <remarks>
@@ -44,7 +44,7 @@ public sealed class DesignView : Grid
     };
 
     private PreviewQueue? queue;
-    // Where omnipage-render writes the picture: one file, read as soon as each answer comes, before the next request.
+    // Where pgmk writes the picture: one file, read as soon as each answer comes, before the next request.
     private string? output;
     // The newest page made ready, which requests are made from, and the page each request still unanswered was made from.
     private DesignPage? ready;
@@ -88,7 +88,7 @@ public sealed class DesignView : Grid
     /// <summary>An element was clicked; its index in <see cref="Drawn"/>'s structure.</summary>
     public event Action<int>? ElementClicked;
 
-    /// <summary>The page couldn't be drawn, or omnipage-render stopped; the words say which, for the status bar.</summary>
+    /// <summary>The page couldn't be drawn, or pgmk stopped; the words say which, for the status bar.</summary>
     public event Action<string>? RenderFailed;
 
     /// <summary>The page drawn, with its map, or <see langword="null"/> when none is.</summary>

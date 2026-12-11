@@ -187,7 +187,7 @@ public struct Color: Sendable, Equatable, Hashable {
 enum Shorthands {
     static let sides = ["top", "right", "bottom", "left"]
 
-    /// The longhands `property: value` sets; a longhand, or a property omnipage-render doesn't know, as it is.
+    /// The longhands `property: value` sets; a longhand, or a property pgmk doesn't know, as it is.
     static func expand(property: String, value: String) -> [(property: String, value: String)] {
         let parts = words(value)
         switch property {

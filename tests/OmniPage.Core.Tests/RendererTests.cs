@@ -6,7 +6,7 @@ using OmniPage.Core.Rendering;
 namespace OmniPage.Core.Tests;
 
 /// <summary>
-/// OmniPage's half of the conversation with <c>omnipage-render --serve</c>: over pipes in place of the process, with
+/// OmniPage's half of the conversation with <c>pgmk --serve</c>: over pipes in place of the process, with
 /// shell scripts standing in for the program, and where it's looked for.
 /// </summary>
 public sealed class RendererTests : IDisposable
@@ -29,7 +29,7 @@ public sealed class RendererTests : IDisposable
     private string Script(string name, string body)
     {
         if (OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("The stand-ins for omnipage-render are shell scripts.");
+            throw new PlatformNotSupportedException("The stand-ins for pgmk are shell scripts.");
         var path = folder.File(name, Encoding.UTF8.GetBytes("#!/bin/sh\n" + body + "\n"));
         File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return path;
@@ -228,7 +228,7 @@ public sealed class RendererTests : IDisposable
         var app = Folder("app");
         Make("app", RendererLocation.FileName);
 
-        Assert.Equal("/somewhere/omnipage-render", RendererLocation.Find("/somewhere/omnipage-render", app, null));
+        Assert.Equal("/somewhere/pgmk", RendererLocation.Find("/somewhere/pgmk", app, null));
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public sealed class RendererTests : IDisposable
     public void ADevelopmentBuildIsFoundFromOmniPagesBuildFolder()
     {
         var app = Folder("checkout", "OmniPage.Gui", "bin", "Debug", "net10.0");
-        var built = Make("checkout", "omnipage-render", ".build", "debug", RendererLocation.FileName);
+        var built = Make("checkout", "PageMake", ".build", "debug", RendererLocation.FileName);
 
         Assert.Equal(built, RendererLocation.Find("", app, null));
     }
@@ -254,8 +254,8 @@ public sealed class RendererTests : IDisposable
     public void TheNewerOfTwoBuildsIsUsed()
     {
         var app = Folder("checkout", "OmniPage.Gui", "bin", "Debug", "net10.0");
-        var release = Make("checkout", "omnipage-render", ".build", "release", RendererLocation.FileName);
-        var debug = Make("checkout", "omnipage-render", ".build", "debug", RendererLocation.FileName);
+        var release = Make("checkout", "PageMake", ".build", "release", RendererLocation.FileName);
+        var debug = Make("checkout", "PageMake", ".build", "debug", RendererLocation.FileName);
         File.SetLastWriteTimeUtc(release, DateTime.UtcNow.AddHours(-1));
 
         Assert.Equal(debug, RendererLocation.Find(null, app, null));

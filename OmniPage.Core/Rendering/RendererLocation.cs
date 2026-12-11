@@ -1,19 +1,19 @@
 namespace OmniPage.Core.Rendering;
 
-/// <summary>Finds omnipage-render.</summary>
+/// <summary>Finds pgmk.</summary>
 public static class RendererLocation
 {
-    /// <summary>The environment variable that names omnipage-render, ahead of anywhere OmniPage looks.</summary>
-    public const string Variable = "OMNIPAGE_RENDER";
+    /// <summary>The environment variable that names pgmk, ahead of anywhere OmniPage looks.</summary>
+    public const string Variable = "PGMK";
 
     /// <summary>The program's file name on this system.</summary>
-    public static string FileName => OperatingSystem.IsWindows() ? "omnipage-render.exe" : "omnipage-render";
+    public static string FileName => OperatingSystem.IsWindows() ? "pgmk.exe" : "pgmk";
 
     // How far up from OmniPage's own folder a development build is looked for: tests/X/bin/Debug/net10.0 is five.
     private const int FoldersUp = 8;
 
     /// <summary>
-    /// Where omnipage-render is: <paramref name="named"/> when it's set; beside OmniPage, as a package puts it; a build
+    /// Where pgmk is: <paramref name="named"/> when it's set; beside OmniPage, as a package puts it; a build
     /// in an OmniPage checkout OmniPage runs from, the newer of its release and debug builds; or on the <c>PATH</c>.
     /// </summary>
     /// <returns>The path, or <see langword="null"/> when it's nowhere.</returns>
@@ -31,7 +31,7 @@ public static class RendererLocation
         for (var up = 0; folder is not null && up < FoldersUp; up++, folder = folder.Parent)
         {
             var built = new[] { "release", "debug" }
-                .Select(configuration => new FileInfo(Path.Combine(folder.FullName, "omnipage-render", ".build", configuration, FileName)))
+                .Select(configuration => new FileInfo(Path.Combine(folder.FullName, "PageMake", ".build", configuration, FileName)))
                 .Where(file => file.Exists)
                 .OrderByDescending(file => file.LastWriteTimeUtc)
                 .FirstOrDefault();
@@ -49,7 +49,7 @@ public static class RendererLocation
         return null;
     }
 
-    /// <summary>Where omnipage-render is for this process, from its environment.</summary>
+    /// <summary>Where pgmk is for this process, from its environment.</summary>
     public static string? Find() =>
         Find(Environment.GetEnvironmentVariable(Variable), AppContext.BaseDirectory, Environment.GetEnvironmentVariable("PATH"));
 }

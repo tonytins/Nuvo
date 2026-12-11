@@ -1,4 +1,4 @@
-/// A CSS selector omnipage-render can match: compound selectors of type, class, id, `*`, and `:link`, joined by
+/// A CSS selector pgmk can match: compound selectors of type, class, id, `*`, and `:link`, joined by
 /// descendant (space) and child (`>`) combinators.
 ///
 /// Classes and ids match whatever their case, as browsers match them in the quirks mode most older pages are drawn in.

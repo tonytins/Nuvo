@@ -4,7 +4,7 @@ using OmniPage.Core.Structure;
 namespace OmniPage.Core.Rendering;
 
 /// <summary>
-/// A page ready for omnipage-render: its tree, and the stylesheets and images it uses that are beside it. Nothing is
+/// A page ready for pgmk: its tree, and the stylesheets and images it uses that are beside it. Nothing is
 /// fetched from the web; a reference to anything that isn't a file beside the page is left out, and drawn without.
 /// </summary>
 public sealed class DesignPage

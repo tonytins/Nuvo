@@ -1,5 +1,5 @@
 import Testing
-@testable import PageRender
+@testable import PageMake
 
 // With FixedFonts, a character is 8 pixels wide at 16, 6.5 in `<pre>`'s 13-pixel monospace, and a line 19.2 tall.
 // The body's content starts at 8 and is 784 wide on an 800-pixel page.

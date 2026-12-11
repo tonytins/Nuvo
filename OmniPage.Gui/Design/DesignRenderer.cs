@@ -3,7 +3,7 @@ using OmniPage.Core.Rendering;
 namespace OmniPage.Gui.Design;
 
 /// <summary>
-/// The omnipage-render the app draws its pages with: one process, found where <see cref="RendererLocation"/> looks,
+/// The pgmk the app draws its pages with: one process, found where <see cref="RendererLocation"/> looks,
 /// started with the first page drawn, and again after it fails. Tests put a stand-in in its place.
 /// </summary>
 /// <remarks>Use it from the window's thread.</remarks>
@@ -13,7 +13,7 @@ public static class DesignRenderer
     private static bool looked;
     private static Func<RenderRequest, Task<RenderReply>>? standIn;
 
-    /// <summary>What draws a request, or <see langword="null"/> when omnipage-render isn't found.</summary>
+    /// <summary>What draws a request, or <see langword="null"/> when pgmk isn't found.</summary>
     public static Func<RenderRequest, Task<RenderReply>>? Render
     {
         get
@@ -32,10 +32,10 @@ public static class DesignRenderer
         }
     }
 
-    /// <summary>Draws with <paramref name="render"/> instead, as tests do, so they never start omnipage-render.</summary>
+    /// <summary>Draws with <paramref name="render"/> instead, as tests do, so they never start pgmk.</summary>
     internal static void UseInstead(Func<RenderRequest, Task<RenderReply>> render) => standIn = render;
 
-    /// <summary>Stops omnipage-render, as the app closes.</summary>
+    /// <summary>Stops pgmk, as the app closes.</summary>
     public static void Close()
     {
         renderer?.Dispose();

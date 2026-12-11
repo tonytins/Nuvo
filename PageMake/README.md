@@ -1,6 +1,6 @@
-# omnipage-render
+# PageMake
 
-`omnipage-render` lays out and draws a page for OmniPage's design view with
+PageMake's program, `pgmk`, lays out and draws a page for OmniPage's design view with
 [raylib-swift](https://github.com/tonytins/raylib-swift), writes the picture as a PNG, and reports as JSON where it
 drew every element and every character. That map is what lets the design view say which element and which character
 are under the mouse, which HtmlRenderer, the design view's renderer before it, kept to itself.
@@ -18,21 +18,21 @@ on a virtual display such as Xvfb.
 ## Building
 
 ```sh
-swift build -c release   # .build/release/omnipage-render
+swift build -c release   # .build/release/pgmk
 swift test
 ```
 
 On Linux, install the X11 and GL development headers raylib-swift's README lists. The fonts it draws with are
-resources of the `PageRender` target, so its bundle, `omnipage-render_PageRender.bundle` on macOS and
-`omnipage-render_PageRender.resources` on Linux, must stay beside the program.
+resources of the `PageMake` target, so its bundle, `PageMake_PageMake.bundle` on macOS and
+`PageMake_PageMake.resources` on Linux, must stay beside the program.
 
-OmniPage finds it through `OMNIPAGE_RENDER` when that's set, then beside OmniPage, then as a build in this folder
+OmniPage finds it through `PGMK` when that's set, then beside OmniPage, then as a build in this folder
 (the newer of `.build/release` and `.build/debug`), then on the `PATH`.
 
 ## Requests
 
 ```sh
-omnipage-render [--serve]
+pgmk [--serve]
 ```
 
 It reads one JSON request per line from standard input, and answers each with one line on standard output,
@@ -53,7 +53,7 @@ accepted, and is what it always does.
 Each node is an element, `{"name": "p", "attributes": {"class": "note"}}`, or a run of text, `{"text": "Café"}`, with
 character references already worked out in both. An element's attributes are named in lower case, the first of two
 with one name winning. Either can have a `parent`: the node it's in, by its place in the list. A parent always comes
-before what's in it, and is an element. omnipage-render never reads HTML itself; OmniPage does, and sends the tree.
+before what's in it, and is an element. pgmk never reads HTML itself; OmniPage does, and sends the tree.
 
 ```json
 {"nodes": [{"name": "body"}, {"name": "p", "attributes": {"style": "color: navy"}, "parent": 0}, {"text": "Hello", "parent": 1}], "width": 800, "height": 600, "output": "/tmp/page.png"}
@@ -121,7 +121,7 @@ Positions are in pixels from the page's top-left corner, not the picture's.
 | `boxes` | Where each element is drawn: a block's border box, and an inline element's text on each line it's on. One with no text, and one that isn't drawn, has none. |
 | `pieces` | A run of text's characters from `start` to `end` drawn on one line, counted in UTF-16 as .NET counts them, with the line's top and height. `advances` says how far each character moves the pen; a character that isn't drawn, such as whitespace collapsed into the space before it, or the second half of a surrogate pair, moves it by nothing. Only pieces in the picture have advances, since only what shows can be clicked, and they're most of a long page's map. |
 
-Set `OMNIPAGE_RENDER_TIMING=1` to have it say on standard error how long each part of each request took.
+Set `PGMK_TIMING=1` to have it say on standard error how long each part of each request took.
 
 ## Limits
 

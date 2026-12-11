@@ -30,7 +30,7 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
   whole file is read into memory?
 - **Responsiveness:** Can the change hang the window, or show a late result for the wrong document? Does reading
   a page's structure still go through `StructureQueue`? Does anything recurse over a page's elements? Does the
-  design view still draw in omnipage-render's process, with its requests and answers off the window's thread?
+  design view still draw in pgmk's process, with its requests and answers off the window's thread?
 - **Design view:** Does drawing still send only the page's tree and files beside it, and never fetch from the web?
   Is anything the renderer answers written into the page? Is a renderer that's missing or fails still reported?
 - **HAP:** Is anything written from HAP's output? Is every place taken from HAP checked against the text?

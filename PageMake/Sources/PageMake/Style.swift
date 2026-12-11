@@ -34,7 +34,7 @@ public struct Style: Sendable, Equatable {
         case left
         case right
         case center
-        /// Justified text, drawn as text to the left, since omnipage-render doesn't stretch spaces.
+        /// Justified text, drawn as text to the left, since pgmk doesn't stretch spaces.
         case justify
 
         /// How much of a line's free space goes before it.

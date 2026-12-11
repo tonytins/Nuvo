@@ -4,7 +4,7 @@ using OmniPage.Core.Structure;
 namespace OmniPage.Core.Tests;
 
 /// <summary>
-/// <see cref="PageTree"/> and <see cref="DrawnText"/>: a page as omnipage-render reads it, and the way back from what's
+/// <see cref="PageTree"/> and <see cref="DrawnText"/>: a page as pgmk reads it, and the way back from what's
 /// drawn to the page's text.
 /// </summary>
 public sealed class PageTreeTests

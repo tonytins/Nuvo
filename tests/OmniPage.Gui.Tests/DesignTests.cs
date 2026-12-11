@@ -7,7 +7,7 @@ using OmniPage.Core.Structure;
 namespace OmniPage.Gui.Tests;
 
 /// <summary>
-/// The design view: the page drawn by omnipage-render, here a stand-in, clicked to choose an element, and a renderer
+/// The design view: the page drawn by pgmk, here a stand-in, clicked to choose an element, and a renderer
 /// that's missing or fails said so without losing the window.
 /// </summary>
 public sealed class DesignTests

@@ -1,7 +1,7 @@
 import Foundation
 
 /// An image file's kind and size, read from its first bytes rather than its name. The layout needs only the size, so
-/// an image omnipage-render can't decode, such as a JPEG, still takes its place on the page, drawn as a placeholder.
+/// an image pgmk can't decode, such as a JPEG, still takes its place on the page, drawn as a placeholder.
 public struct ImageFile: Sendable, Equatable {
     public enum Kind: String, Sendable {
         case png, gif, bmp, qoi, jpeg, webp

@@ -1,6 +1,6 @@
 namespace OmniPage.Core.Rendering;
 
-/// <summary>A page as omnipage-render drew it: which element is where, by its map.</summary>
+/// <summary>A page as pgmk drew it: which element is where, by its map.</summary>
 public sealed class DrawnPage(PageTree tree, PageMap map)
 {
     public PageTree Tree { get; } = tree ?? throw new ArgumentNullException(nameof(tree));

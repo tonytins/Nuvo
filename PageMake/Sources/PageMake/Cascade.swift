@@ -25,7 +25,7 @@ public struct Cascade: Sendable {
     private var byTag: [String: [Entry]] = [:]
     private var anything: [Entry] = []
 
-    /// The stylesheet browsers share, simplified to what omnipage-render draws.
+    /// The stylesheet browsers share, simplified to what pgmk draws.
     public static let builtIn = StyleSheet("""
         html, address, blockquote, body, center, dialog, div, figure, figcaption, footer, form, header, hr, legend,
         listing, main, p, plaintext, pre, xmp, search, article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section,

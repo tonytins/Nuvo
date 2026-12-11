@@ -30,7 +30,7 @@ public final class Renderer {
     private static let maximumImageSide = 8192
     private static let maximumImagePixels = 64 * 1024 * 1024
 
-    /// How long the last page took to lay out, to draw, and to write, for `OMNIPAGE_RENDER_TIMING`.
+    /// How long the last page took to lay out, to draw, and to write, for `PGMK_TIMING`.
     public private(set) var lastTimes: (layout: Duration, draw: Duration, write: Duration) = (.zero, .zero, .zero)
 
     /// Reads the fonts and opens the hidden window, which needs a display even though nothing shows.
@@ -38,7 +38,7 @@ public final class Renderer {
         library = try FontLibrary()
         SetTraceLogLevel(.error)
         SetConfigFlags([.windowHidden])
-        InitWindow(1, 1, "omnipage-render")
+        InitWindow(1, 1, "pgmk")
         guard IsWindowReady() else {
             throw .noDisplay
         }

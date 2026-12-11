@@ -1,10 +1,10 @@
 import Foundation
 
-/// One line of `omnipage-render --serve`'s input: a page's tree, how wide to lay it out, which part of it to draw, and
+/// One line of `pgmk --serve`'s input: a page's tree, how wide to lay it out, which part of it to draw, and
 /// where to write the picture.
 ///
 /// OmniPage reads the HTML and sends its elements and runs of text as one list in the order they're written, each
-/// naming its parent by its place in the list. omnipage-render never reads HTML itself.
+/// naming its parent by its place in the list. pgmk never reads HTML itself.
 public struct RenderRequest: Codable, Sendable, Equatable {
     /// An element, with its `name` and `attributes`, or a run of text, with its `text` as it's drawn (references
     /// worked out).
@@ -26,10 +26,10 @@ public struct RenderRequest: Codable, Sendable, Equatable {
 
     public var nodes: [Node]
     /// The text of each stylesheet a `<link>` names, by the link's node, as a string; OmniPage reads them, since
-    /// omnipage-render reads nothing but its requests.
+    /// pgmk reads nothing but its requests.
     public var stylesheets: [String: String]?
     /// The file of each image an `<img>` names that OmniPage found beside the page, by the image's node, as a string.
-    /// omnipage-render reads only these files, and draws the rest as placeholders.
+    /// pgmk reads only these files, and draws the rest as placeholders.
     public var images: [String: String]?
     /// How wide the page is laid out, in pixels.
     public var width: Float
@@ -84,7 +84,7 @@ public struct RenderRequest: Codable, Sendable, Equatable {
             throw .invalidRequest("its top is \(top); it must be 0 or more")
         }
         guard nodes.count <= Self.maximumNodes else {
-            throw .invalidRequest("it has \(nodes.count) nodes, more than the \(Self.maximumNodes) omnipage-render takes")
+            throw .invalidRequest("it has \(nodes.count) nodes, more than the \(Self.maximumNodes) pgmk takes")
         }
         for (index, node) in nodes.enumerated() {
             guard (node.name == nil) != (node.text == nil) else {
@@ -124,7 +124,7 @@ public enum RenderError: Error, LocalizedError, Equatable {
     case invalidRequest(String)
     /// raylib couldn't open its window, usually because there's no display.
     case noDisplay
-    /// The font omnipage-render draws with is missing or unreadable.
+    /// The font pgmk draws with is missing or unreadable.
     case missingFont(String)
     /// raylib couldn't make or save the picture.
     case drawingFailed(String)
@@ -134,9 +134,9 @@ public enum RenderError: Error, LocalizedError, Equatable {
         case let .invalidRequest(reason):
             "The request can't be drawn: \(reason)."
         case .noDisplay:
-            "Couldn't open a window to draw in. omnipage-render needs a display, such as an Xvfb one, even though its window stays hidden."
+            "Couldn't open a window to draw in. pgmk needs a display, such as an Xvfb one, even though its window stays hidden."
         case let .missingFont(name):
-            "Couldn't load the font \(name), which omnipage-render draws with; it should be beside the program."
+            "Couldn't load the font \(name), which pgmk draws with; it should be beside the program."
         case let .drawingFailed(reason):
             "Couldn't draw the page: \(reason)."
         }

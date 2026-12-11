@@ -4,12 +4,12 @@ using System.Text.Json.Serialization;
 namespace OmniPage.Core.Rendering;
 
 /// <summary>
-/// One request to omnipage-render: a page's tree, how wide to lay it out, which part of it to draw, and where to write
-/// the picture. Written as one line of JSON, as <c>omnipage-render --serve</c> reads.
+/// One request to pgmk: a page's tree, how wide to lay it out, which part of it to draw, and where to write
+/// the picture. Written as one line of JSON, as <c>pgmk --serve</c> reads.
 /// </summary>
 public sealed record RenderRequest
 {
-    /// <summary>The widest and tallest picture omnipage-render draws, in pixels.</summary>
+    /// <summary>The widest and tallest picture pgmk draws, in pixels.</summary>
     public const float MaximumSide = 8192;
 
     /// <summary>The page, as <see cref="PageTree.Nodes"/>.</summary>
@@ -17,13 +17,13 @@ public sealed record RenderRequest
 
     /// <summary>
     /// The text of each stylesheet a <c>&lt;link&gt;</c> names, by the link's place in <see cref="Nodes"/>. OmniPage
-    /// reads them, since omnipage-render reads nothing but its requests; a link without one is left out.
+    /// reads them, since pgmk reads nothing but its requests; a link without one is left out.
     /// </summary>
     public IReadOnlyDictionary<int, string>? Stylesheets { get; init; }
 
     /// <summary>
     /// The full path of each image an <c>&lt;img&gt;</c> names that's beside the page, by the image's place in
-    /// <see cref="Nodes"/>. omnipage-render reads only these files, and draws any other image as a placeholder.
+    /// <see cref="Nodes"/>. pgmk reads only these files, and draws any other image as a placeholder.
     /// </summary>
     public IReadOnlyDictionary<int, string>? Images { get; init; }
 
@@ -41,7 +41,7 @@ public sealed record RenderRequest
 
     /// <summary>
     /// Which drawing the request is for, so a picture that arrives after the page has changed isn't shown over it.
-    /// OmniPage's own; omnipage-render never sees it.
+    /// OmniPage's own; pgmk never sees it.
     /// </summary>
     [JsonIgnore]
     public int Ticket { get; init; }
@@ -63,16 +63,16 @@ public sealed record MapBox(int Node, float X, float Y, float Width, float Heigh
 /// </param>
 public sealed record MapPiece(int Node, int Start, int End, float X, float Y, float Width, float Height, IReadOnlyList<float> Advances);
 
-/// <summary>Where omnipage-render drew everything, in pixels from the page's top-left corner, as it reports it.</summary>
+/// <summary>Where pgmk drew everything, in pixels from the page's top-left corner, as it reports it.</summary>
 /// <param name="Width">How wide the page is laid out.</param>
 /// <param name="Height">How tall the whole page is, drawn or not.</param>
 public sealed record PageMap(float Width, float Height, IReadOnlyList<MapBox> Boxes, IReadOnlyList<MapPiece> Pieces);
 
-/// <summary>omnipage-render's answer to a request: where everything went, or why it couldn't draw.</summary>
+/// <summary>pgmk's answer to a request: where everything went, or why it couldn't draw.</summary>
 public sealed record RenderReply(PageMap? Map, string? Error)
 {
-    /// <summary>Reads one line of omnipage-render's answers.</summary>
-    /// <exception cref="RendererException">The line isn't an answer omnipage-render gives.</exception>
+    /// <summary>Reads one line of pgmk's answers.</summary>
+    /// <exception cref="RendererException">The line isn't an answer pgmk gives.</exception>
     public static RenderReply Parse(string line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -94,7 +94,7 @@ public sealed record RenderReply(PageMap? Map, string? Error)
     private static string Shorten(string line) => line.Length <= 200 ? line : line[..200] + "…";
 }
 
-/// <summary>How OmniPage and omnipage-render write JSON to each other.</summary>
+/// <summary>How OmniPage and pgmk write JSON to each other.</summary>
 public static class RenderJson
 {
     /// <summary>Camel-cased names, and no empty fields, so a request carries only what it says.</summary>
@@ -107,7 +107,7 @@ public static class RenderJson
     };
 }
 
-/// <summary>Why omnipage-render couldn't be used.</summary>
+/// <summary>Why pgmk couldn't be used.</summary>
 public enum RendererProblem
 {
     /// <summary>It couldn't be started; <see cref="RendererException.Detail"/> says why.</summary>
@@ -126,7 +126,7 @@ public enum RendererProblem
     FailedBefore,
 }
 
-/// <summary>omnipage-render couldn't be started, stopped, or didn't answer as it should. The app turns <see cref="Problem"/> into words.</summary>
+/// <summary>pgmk couldn't be started, stopped, or didn't answer as it should. The app turns <see cref="Problem"/> into words.</summary>
 public sealed class RendererException : Exception
 {
     public RendererException(RendererProblem problem, string? detail = null, Exception? inner = null)
@@ -139,9 +139,9 @@ public sealed class RendererException : Exception
     /// <summary>What went wrong.</summary>
     public RendererProblem Problem { get; }
 
-    /// <summary>More about it, such as what omnipage-render last said on standard error, or <see langword="null"/>.</summary>
+    /// <summary>More about it, such as what pgmk last said on standard error, or <see langword="null"/>.</summary>
     public string? Detail { get; }
 
-    /// <summary>What omnipage-render said on standard error before it failed, or <see langword="null"/>.</summary>
+    /// <summary>What pgmk said on standard error before it failed, or <see langword="null"/>.</summary>
     public string? Said { get; init; }
 }

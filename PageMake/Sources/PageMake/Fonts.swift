@@ -1,6 +1,6 @@
 import Foundation
 
-/// The kinds of type omnipage-render draws in, one font each, after browsers' generic families.
+/// The kinds of type pgmk draws in, one font each, after browsers' generic families.
 public enum Family: String, Sendable, CaseIterable {
     case serif
     case sans

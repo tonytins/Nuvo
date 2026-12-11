@@ -1,17 +1,17 @@
 import Foundation
-import PageRender
+import PageMake
 
-// omnipage-render reads one JSON request per line from standard input and answers each with one line,
+// pgmk reads one JSON request per line from standard input and answers each with one line,
 // {"map": {...}} or {"error": "..."}, keeping its window open between them, until its input ends.
 
 let usage = """
-    usage: omnipage-render [--serve]
+    usage: pgmk [--serve]
 
     Lays out and draws pages for OmniPage's design view. It reads one JSON request per line from standard input and \
     answers each with one line on standard output: {"map": {...}}, where it drew everything, or {"error": "..."}. It \
     runs until its input ends. --serve is accepted, and is what it always does.
 
-    It needs a display, such as an Xvfb one, even though its window stays hidden. Set OMNIPAGE_RENDER_TIMING=1 to have \
+    It needs a display, such as an Xvfb one, even though its window stays hidden. Set PGMK_TIMING=1 to have \
     it say on standard error how long each part of each request took.
 
     """
@@ -22,7 +22,7 @@ if arguments.contains("--help") || arguments.contains("-h") {
     exit(0)
 }
 guard arguments.allSatisfy({ $0 == "--serve" }) else {
-    FileHandle.standardError.write(Data("omnipage-render takes no arguments but --serve.\n\n\(usage)".utf8))
+    FileHandle.standardError.write(Data("pgmk takes no arguments but --serve.\n\n\(usage)".utf8))
     exit(64)
 }
 
@@ -41,7 +41,7 @@ do {
 }
 defer { renderer.close() }
 
-let timing = ProcessInfo.processInfo.environment["OMNIPAGE_RENDER_TIMING"] == "1"
+let timing = ProcessInfo.processInfo.environment["PGMK_TIMING"] == "1"
 let decoder = JSONDecoder()
 let encoder = JSONEncoder()
 while let line = readLine(strippingNewline: true) {
@@ -63,7 +63,7 @@ while let line = readLine(strippingNewline: true) {
         reply.error = error.localizedDescription
     }
     // Encoding these plain values can't fail; if it ever did, the caller still gets an answer for its line.
-    let data = (try? encoder.encode(reply)) ?? Data(#"{"error":"omnipage-render couldn't write its answer."}"#.utf8)
+    let data = (try? encoder.encode(reply)) ?? Data(#"{"error":"pgmk couldn't write its answer."}"#.utf8)
     FileHandle.standardOutput.write(data + Data("\n".utf8))
     if timing {
         let encoded = ContinuousClock.now
@@ -89,6 +89,6 @@ func explain(_ error: DecodingError) -> String {
     case .dataCorrupted:
         return "The request isn't a JSON object on one line."
     @unknown default:
-        return "The request isn't one omnipage-render understands."
+        return "The request isn't one pgmk understands."
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// A page laid out: where each element's box is, and where each character of its text goes, in pixels from the
-/// page's top-left corner. This is the page map omnipage-render answers with, and what it draws from, so the two can't
+/// page's top-left corner. This is the page map pgmk answers with, and what it draws from, so the two can't
 /// drift apart.
 ///
 /// The layout is CSS's normal flow, simplified: blocks stack down the page with their vertical margins collapsed,
@@ -182,7 +182,7 @@ public struct PageLayout: Encodable, Sendable {
     }
 }
 
-/// An image's own size, in pixels, which omnipage-render reads from its file.
+/// An image's own size, in pixels, which pgmk reads from its file.
 public struct ImageSize: Sendable, Equatable {
     public var width: Float
     public var height: Float

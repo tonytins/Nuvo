@@ -18,9 +18,9 @@ The layout below is what exists today; update it as the project grows.
   panel under the page in Design and Split views (the View menu, or the tab on its edge, hides any of the three),
   and the status bar; it opens and saves pages through `OmniPage.Core`, and `UnsavedDialog` asks about unsaved
   changes. `Structure/` holds `StructureQueue`, which reads a page's structure off the window's thread, and the
-  outline's and warnings' rows. `Design/` holds `DesignView`, which shows the page as omnipage-render draws it,
+  outline's and warnings' rows. `Design/` holds `DesignView`, which shows the page as pgmk draws it,
   asking for the part that shows as it's scrolled, chooses the element under a click from the renderer's map, and
-  outlines the chosen element, and `DesignRenderer`, the one omnipage-render the app draws with. `Panels/` holds `PanelStack` and `PanelGroup`, groups stacked one above
+  outlines the chosen element, and `DesignRenderer`, the one pgmk the app draws with. `Panels/` holds `PanelStack` and `PanelGroup`, groups stacked one above
   another that each minimize to their title row, after Dreamweaver's panel groups; each side is one, with Outline
   and Warnings at the left, Inspector at the right, and Properties at the bottom. `Properties/` holds
   `PropertiesPane`, the chosen element's Format (paragraph, heading, or preformatted) or Link, after Dreamweaver's
@@ -38,20 +38,20 @@ The layout below is what exists today; update it as the project grows.
   `Editing/` turns a designer edit into one `TextEdit`: `AttributeEdits` sets, adds, and removes attributes at
   `PageStructure`'s places, and `TagEdits` renames an element in its start and end tags, each changing only the
   characters it has to. `Design/` holds `PageResources`, which finds the stylesheets and images beside a page.
-  `Rendering/` talks to `omnipage-render`, which draws the design view: `PageTree` is the page as one flat list of
+  `Rendering/` talks to `pgmk`, which draws the design view: `PageTree` is the page as one flat list of
   elements and runs of text that the renderer reads, `DrawnText` works out a run's character references and leads
   each drawn character back to its place in the text, `DesignPage` makes a page ready to draw with the stylesheets
   and images beside it, `DrawnPage` finds elements in the map the renderer answers with, and `Renderer`,
   `RenderSession`, `PreviewQueue`, and `RendererLocation` start, ask, and find the renderer, after Depot's.
-- `omnipage-render` is a Swift package, begun from Depot's `depot-render`: a program that lays out and draws a page
+- `PageMake` is a Swift package, begun from Depot's `depot-render`: `pgmk`, a program that lays out and draws a page
   with raylib-swift and answers where every element and character went, so the design view can place a caret. It
-  replaced HtmlRenderer; see its [README](omnipage-render/README.md) for its requests and limits. In
-  `Sources/PageRender`, `StyleSheet` and `Selector` read CSS, `Cascade` works out each element's `Style` (its
+  replaced HtmlRenderer; see its [README](PageMake/README.md) for its requests and limits. In
+  `Sources/PageMake`, `StyleSheet` and `Selector` read CSS, `Cascade` works out each element's `Style` (its
   built-in stylesheet is CSS too), `PageLayout` lays the page out without raylib, walking it into a `Flow` (blocks,
   lines, list markers, images) and laying out tables in `Tables`, `Fonts` reads the bundled fonts' metrics,
   `ImageFile` reads an image's kind and size from its header, and `Renderer` draws with raylib.
 - `tests/OmniPage.Core.Tests` covers `OmniPage.Core`, and `tests/OmniPage.Gui.Tests` covers the app, driving its
-  window off-screen with `Avalonia.Headless`, with `FakeRenderer` standing in for omnipage-render. Each new test project goes under `tests/`, named after the project
+  window off-screen with `Avalonia.Headless`, with `FakeRenderer` standing in for pgmk. Each new test project goes under `tests/`, named after the project
   it covers.
 - `OmniPage.slnx` lists the projects, and `Directory.Build.props` holds the settings they share: .NET 10, nullable
   on, and warnings as errors.
@@ -65,7 +65,7 @@ dotnet build OmniPage.slnx                       # no warnings; they're errors
 dotnet test --project tests/OmniPage.Core.Tests  # all must pass
 dotnet test --project tests/OmniPage.Gui.Tests
 dotnet run --project OmniPage.Gui -- page.html   # the app, opening a page
-(cd omnipage-render && swift build && swift test) # the renderer; it needs a display to draw
+(cd PageMake && swift build && swift test) # the renderer; it needs a display to draw
 ```
 
 - Tests don't prove the app works. When a change affects what OmniPage shows or how it responds, run it and look.
@@ -110,13 +110,13 @@ building on top of it.
   of unclosed elements, and can't be stopped, so pages are read through `StructureQueue`: one read at a time, the
   newest text winning, after a pause in typing.
 - **Walk trees without recursion.** Pages can nest elements thousands deep; use an explicit stack.
-- **Draw in another process.** omnipage-render lays out and draws pages in a process of its own, so a page too long
+- **Draw in another process.** pgmk lays out and draws pages in a process of its own, so a page too long
   or too odd for it costs a picture, never the window, and its work stays off the window's thread. A renderer that
   can't be found, can't start, stops, or takes longer than `Renderer.Timeout` is reported in words, and started again
   with the next change; the last picture stays meanwhile.
 - **Never fetch from the web to draw a page.** Opening a page saved from the web mustn't tell anyone. The design
-  view sends omnipage-render only the stylesheets and images beside the page (`DesignPage`), read and found off the
-  window's thread, and omnipage-render reads nothing but its requests and the image files they name.
+  view sends pgmk only the stylesheets and images beside the page (`DesignPage`), read and found off the
+  window's thread, and pgmk reads nothing but its requests and the image files they name.
 
 ### Never Lose Work
 
@@ -132,7 +132,7 @@ building on top of it.
 - **Every change is a change to the text**, typed or designed, so Undo takes it back. A designer edit is worked
   out in `OmniPage.Core` as a `TextEdit`, made only while the structure it was worked out from is current, and
   applied as one `Document.Replace`, which is one Undo.
-- **What's drawn is never saved.** The design view sends omnipage-render a tree made from the page, and nothing
+- **What's drawn is never saved.** The design view sends pgmk a tree made from the page, and nothing
   the renderer answers finds its way back into the editor or a file.
 - **HAP reads; it never writes.** Its own output doesn't reproduce a page exactly, so nothing OmniPage saves comes
   from it. Take only places from it, and check them against the text: `OuterLength` is wrong wherever an end tag
@@ -187,7 +187,7 @@ Approved: Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent2, Avalonia.Fonts.In
 AvaloniaUI.DiagnosticsSupport (debug builds only); Avalonia.AvaloniaEdit and AvaloniaEdit.TextMate, for the Code
 view; CSTNet; Html Agility Pack (HtmlAgilityPack), for reading HTML;
 FluentIcons.Avalonia, for icons; and xunit.v3, Avalonia.Headless, and Avalonia.Skia for tests. For
-`omnipage-render`: raylib-swift, and the Liberation fonts (SIL OFL 1.1), whose license sits beside them. The owner's own
+`PageMake`: raylib-swift, and the Liberation fonts (SIL OFL 1.1), whose license sits beside them. The owner's own
 packages (published by `tonytins`) are approved too. Anything else needs the owner's approval. Bump versions in a
 change of their own.
 

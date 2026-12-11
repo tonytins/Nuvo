@@ -16,7 +16,7 @@ public static class TestApp
     private static readonly HeadlessUnitTestSession Session =
         HeadlessUnitTestSession.StartNew(typeof(TestApp), AvaloniaTestIsolationLevel.PerAssembly);
 
-    /// <summary>Avalonia finds the app here, as it does in Program. Windows draw with a stand-in, never omnipage-render.</summary>
+    /// <summary>Avalonia finds the app here, as it does in Program. Windows draw with a stand-in, never pgmk.</summary>
     public static AppBuilder BuildAvaloniaApp()
     {
         // Not one of TestApp's own fields: this runs on the session's thread while TestApp is still being made, and

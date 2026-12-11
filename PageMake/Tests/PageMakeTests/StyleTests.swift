@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import PageRender
+@testable import PageMake
 
 /// The style a node of a page gets, laid out with the fixed fonts.
 private func style(of node: Int, in nodes: [Node], linked: [Int: String] = [:]) -> Style? {

@@ -3,7 +3,7 @@ using OmniPage.Core.Structure;
 namespace OmniPage.Core.Rendering;
 
 /// <summary>
-/// A page as omnipage-render reads it: its elements and runs of text as one list in the order they're written, each
+/// A page as pgmk reads it: its elements and runs of text as one list in the order they're written, each
 /// naming its parent by its place in the list, so the renderer never reads HTML and never has to recurse. Each node
 /// leads back to the page: an element to its index in the structure, a run of text to its characters' places.
 /// </summary>

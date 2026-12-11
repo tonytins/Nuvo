@@ -5,7 +5,7 @@ using OmniPage.Core.Rendering;
 namespace OmniPage.Gui.Tests;
 
 /// <summary>
-/// A stand-in for omnipage-render that needs no display, after Depot's: every element that isn't in the head is a box
+/// A stand-in for pgmk that needs no display, after Depot's: every element that isn't in the head is a box
 /// of its own, one under the other, 20 pixels tall or as tall as a <c>height</c> in pixels in its <c>style</c> says,
 /// and the picture is one white pixel. Answers come at once, so a test's change is drawn before its next line.
 /// </summary>
@@ -23,10 +23,10 @@ public sealed partial class FakeRenderer
     /// <summary>Every request it was asked to draw, in order.</summary>
     public List<RenderRequest> Requests { get; } = [];
 
-    /// <summary>Thrown by the next request in place of an answer, as when omnipage-render fails.</summary>
+    /// <summary>Thrown by the next request in place of an answer, as when pgmk fails.</summary>
     public Exception? FailNext { get; set; }
 
-    /// <summary>The error the next request is answered with, as when omnipage-render refuses a page.</summary>
+    /// <summary>The error the next request is answered with, as when pgmk refuses a page.</summary>
     public string? RefuseNext { get; set; }
 
     public Task<RenderReply> RenderAsync(RenderRequest request)
