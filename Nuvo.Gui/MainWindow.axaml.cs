@@ -65,6 +65,11 @@ public sealed partial class MainWindow : Window
     private IReadOnlyList<int> tagPath = [];
     private PageStructure? tagPathIn;
     private bool choosingFromTagPath;
+    // What's been typed in the design view and not yet made into edits, oldest first: text, or a key. Each is made
+    // once the page has been read again after the one before, since its places are the reading's.
+    private readonly Queue<(string? Text, TypingKey? Key)> typing = new();
+    // Set while a typed edit is made, so the change isn't taken for someone else's.
+    private bool applyingTyping;
 
     public MainWindow() : this(PageStructure.Read) { }
 
@@ -96,6 +101,9 @@ public sealed partial class MainWindow : Window
         Editor.TextChanged += (_, _) =>
         {
             edits++;
+            // Typing waiting for the page to be read would land at the wrong places after another change.
+            if (!applyingTyping)
+                typing.Clear();
             ShowEdited();
             // The design's places are the text's as it was read; the caret shows again once it's read again.
             ShowDesignCaret();
@@ -116,7 +124,11 @@ public sealed partial class MainWindow : Window
                 ShowStructure(read, edit);
         };
         structures.Failed += exception =>
+        {
+            // Typing waiting for the reading can't be made without it.
+            typing.Clear();
             ShowStatus(Words.Get(TextKeys.StatusStructureFailed, exception.Message), isProblem: true);
+        };
         Outline.SelectionChanged += (_, _) =>
         {
             SelectOutlined();
@@ -127,6 +139,8 @@ public sealed partial class MainWindow : Window
         Design.Attach(render);
         Design.ElementClicked += index => ChooseQuietly(index, Design.Drawn?.Tree.Structure);
         Design.CaretPlaced += PlaceCaretFromDesign;
+        Design.TextTyped += text => Type(text, null);
+        Design.KeyTyped += key => Type(null, key);
         Design.RenderFailed += problem => ShowStatus(problem, isProblem: true);
         Inspector.SetAttribute = (attribute, value) =>
             EditChosen((text, element) => AttributeEdits.SetValue(text, element, attribute, value));
@@ -165,11 +179,14 @@ public sealed partial class MainWindow : Window
                      (Key.S, KeyModifiers.Control, () => Fire(SaveAsync)),
                      (Key.S, KeyModifiers.Control | KeyModifiers.Shift, () => Fire(ChooseAndSaveAsAsync)),
                      (Key.W, KeyModifiers.Control, Close),
+                     // The editor's own when it has the keyboard; these are for the design view.
+                     (Key.Z, KeyModifiers.Control, () => Editor.Undo()),
+                     (Key.Z, KeyModifiers.Control | KeyModifiers.Shift, () => Editor.Redo()),
+                     (Key.Y, KeyModifiers.Control, () => Editor.Redo()),
                      (Key.Q, KeyModifiers.Control, Close),
                  ])
         {
             // Bound to the window, so they act only when the focused control, such as the editor, hasn't already.
-            // Undo and Redo are the editor's own.
             KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(key, modifiers), Command = AppMenu.Command(run) });
         }
 
@@ -551,6 +568,7 @@ public sealed partial class MainWindow : Window
     // Shows a page in place of the one open, with nothing to undo.
     private void ShowPage(PageDocument shown, string status)
     {
+        typing.Clear();
         page = shown;
         Editor.Text = shown.SavedText;
         Editor.Document.UndoStack.ClearAll();
@@ -617,6 +635,9 @@ public sealed partial class MainWindow : Window
 
         inspectedEdit = null;
         ShowDesignCaret();
+        // Typing that waited for this reading is made now; the page is drawn once it's all made and read.
+        if (typing.Count > 0 && MakeTyping())
+            return;
         // Last, once the choice is settled, since drawing can finish at once and show the choice.
         DrawDesign();
     }
@@ -741,6 +762,92 @@ public sealed partial class MainWindow : Window
         {
             choosingInDesign = false;
         }
+    }
+
+    // Text or a key typed in the design view waits its turn behind what was typed before it.
+    private void Type(string? text, TypingKey? key)
+    {
+        typing.Enqueue((text, key));
+        if (typing.Count == 1)
+            MakeTyping();
+    }
+
+    // Makes what's been typed into edits, one at a time, each against the page as it was read after the one before;
+    // when the reading is behind, asks for it at once, and goes on when it comes. A refusal is reported, and what was
+    // typed after it is let go.
+    // Returns whether it changed the text.
+    private bool MakeTyping()
+    {
+        var changed = false;
+        while (typing.Count > 0)
+        {
+            if (!StructureIsCurrent)
+            {
+                structureTimer.Stop();
+                RequestStructure();
+                return changed;
+            }
+
+            var (text, key) = typing.Dequeue();
+            var area = Editor.TextArea;
+            var caret = area.Caret.Offset;
+            var anchor = caret;
+            if (!area.Selection.IsEmpty && area.Selection.SurroundingSegment is { } selected)
+                anchor = caret == selected.Offset ? selected.EndOffset : selected.Offset;
+
+            TypingEdit typed;
+            try
+            {
+                typed = text is not null ? TypingEdits.Type(structure, anchor, caret, text)
+                    : key switch
+                    {
+                        TypingKey.Backspace when anchor != caret => TypingEdits.Delete(structure, anchor, caret),
+                        TypingKey.Delete when anchor != caret => TypingEdits.Delete(structure, anchor, caret),
+                        TypingKey.Backspace => TypingEdits.DeleteBefore(structure, caret),
+                        TypingKey.Delete => TypingEdits.DeleteAfter(structure, caret),
+                        TypingKey.LineBreak => TypingEdits.Split(structure, anchor, caret, lineBreak: true),
+                        _ => TypingEdits.Split(structure, anchor, caret, lineBreak: false),
+                    };
+            }
+            catch (TypingEditException refusal)
+            {
+                typing.Clear();
+                // Backspace at the page's start, or Delete at its end, has nothing to do.
+                if (refusal.Problem != TypingEditProblem.AtEdge)
+                    ShowStatus(Words.Get(refusal.Problem == TypingEditProblem.NotInText ? TextKeys.TypingNotInText : TextKeys.TypingCrossesBlock), isProblem: true);
+                return changed;
+            }
+
+            if (typed.Edit.IsEmpty)
+                continue;
+            applyingTyping = true;
+            choosingInDesign = true;
+            try
+            {
+                Editor.Document.Replace(typed.Edit.Offset, typed.Edit.Length, typed.Edit.Text);
+                area.ClearSelection();
+                area.Caret.Offset = Math.Clamp(typed.Caret, 0, Editor.Document.TextLength);
+                if (CodePane.IsVisible)
+                    area.Caret.BringCaretToView();
+            }
+            finally
+            {
+                applyingTyping = false;
+                choosingInDesign = false;
+            }
+
+            changed = true;
+            Design.RevealCaretOnceDrawn();
+        }
+
+        // Read at once, rather than after a pause, so the caret is drawn again as soon as it can be.
+        if (changed)
+        {
+            structureTimer.Stop();
+            RequestStructure();
+        }
+
+        return changed;
     }
 
     // The design view shows the editor's caret and selection while the structure it draws is the text's.
@@ -880,6 +987,8 @@ public sealed partial class MainWindow : Window
     {
         var showsCode = view is PageView.Code or PageView.Split;
         var showsDesign = view is PageView.Design or PageView.Split;
+        // The caret may have moved in the design while the code was hidden; the code opens where it is.
+        var revealCode = showsCode && !CodePane.IsVisible;
         CodePane.IsVisible = showsCode;
         DesignPane.IsVisible = showsDesign;
         PaneSplitter.IsVisible = view == PageView.Split;
@@ -888,6 +997,9 @@ public sealed partial class MainWindow : Window
         Panes.RowDefinitions[0].Height = showsDesign ? GridLength.Star : new GridLength(0);
         Panes.RowDefinitions[1].Height = view == PageView.Split ? new GridLength(4) : new GridLength(0);
         Panes.RowDefinitions[2].Height = showsCode ? GridLength.Star : new GridLength(0);
+
+        if (revealCode)
+            Dispatcher.UIThread.Post(() => Editor.TextArea.Caret.BringCaretToView(), DispatcherPriority.Loaded);
 
         // A toggle clicked while on would turn itself off; the view in use always shows as on.
         foreach (var (shown, toggle) in viewToggles)

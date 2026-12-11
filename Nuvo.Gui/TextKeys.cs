@@ -118,6 +118,8 @@ public static class TextKeys
     public const string AttributeBehind = "attribute behind";
     public const string TagInvalidName = "tag invalid name";
     public const string TagNoEndTag = "tag no end tag";
+    public const string TypingNotInText = "typing not in text";
+    public const string TypingCrossesBlock = "typing crosses block";
     public const string StatusDesignFailed = "status design failed";
     public const string StatusRendererStopped = "status renderer stopped";
     public const string StatusRendererStoppedSaying = "status renderer stopped saying";

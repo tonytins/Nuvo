@@ -286,6 +286,22 @@ public sealed class CaretTests
     });
 
     [Fact]
+    public void ShowingTheCodeScrollsToTheCaret() => TestApp.Run(() =>
+    {
+        var lines = string.Concat(Enumerable.Range(0, 300).Select(line => $"<p>Line {line}</p>\n"));
+        var window = Drawing($"<body>\n{lines}</body>");
+
+        // Moved while the code is hidden, as a click or typing in the design moves it.
+        window.Editor.CaretOffset = window.Text.IndexOf("Line 280", StringComparison.Ordinal);
+        window.View = PageView.Split;
+        TestApp.RunUntil(() => window.Editor.TextArea.TextView.VerticalOffset > 0, Limit);
+
+        var view = window.Editor.TextArea.TextView;
+        var line = window.Editor.Document.GetLineByOffset(window.Editor.CaretOffset).LineNumber;
+        Assert.InRange((line - 1) * view.DefaultLineHeight, view.VerticalOffset, view.VerticalOffset + view.Bounds.Height);
+    });
+
+    [Fact]
     public void ATagIsLabelledWithItsIdAndClasses()
     {
         static string Label(string html) => MainWindow.TagLabel(PageStructure.Read(html).Elements[0]);

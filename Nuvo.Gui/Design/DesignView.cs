@@ -13,8 +13,8 @@ namespace Nuvo.Gui.Design;
 
 /// <summary>
 /// The page as pgmk draws it, with the caret and the selection on it: clicking text places the caret, dragging or
-/// Shift-clicking selects, the arrow keys, Home, and End move it, and clicking where there's no text, or on an image,
-/// chooses the element there. The chosen element is outlined. The renderer draws only the part of the page that
+/// Shift-clicking selects, the arrow keys, Home, and End move it, typing and the editing keys go to the window, and
+/// clicking where there's no text, or on an image, chooses the element there. The chosen element is outlined. The renderer draws only the part of the page that
 /// shows, so scrolling asks it for another part.
 /// </summary>
 /// <remarks>
@@ -137,6 +137,12 @@ public sealed class DesignView : Grid
     /// </summary>
     public event Action<int, int>? CaretPlaced;
 
+    /// <summary>Text was typed while the view had the keyboard.</summary>
+    public event Action<string>? TextTyped;
+
+    /// <summary>Backspace, Delete, Enter, or Shift+Enter was pressed while the view had the keyboard.</summary>
+    public event Action<TypingKey>? KeyTyped;
+
     /// <summary>The page couldn't be drawn, or pgmk stopped; the words say which, for the status bar.</summary>
     public event Action<string>? RenderFailed;
 
@@ -162,6 +168,13 @@ public sealed class DesignView : Grid
 
     /// <summary>The selection's rectangles, as they're drawn.</summary>
     internal IEnumerable<Rect> SelectionRectangles => selection.Children.Select(area => new Rect(Canvas.GetLeft(area), Canvas.GetTop(area), area.Width, area.Height));
+
+    /// <summary>Scrolls to the caret once it's drawn, if it's out of sight, as after typing moves it.</summary>
+    public void RevealCaretOnceDrawn()
+    {
+        revealCaret = true;
+        RevealCaret();
+    }
 
     /// <summary>
     /// Shows the caret at <paramref name="caretPlace"/> and the selection from <paramref name="anchorPlace"/> to it,
@@ -386,10 +399,39 @@ public sealed class DesignView : Grid
             CaretPlaced?.Invoke(anchor, place);
     }
 
+    protected override void OnTextInput(TextInputEventArgs e)
+    {
+        base.OnTextInput(e);
+        if (e.Handled || string.IsNullOrEmpty(e.Text))
+            return;
+        e.Handled = true;
+        TextTyped?.Invoke(e.Text);
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || Drawn is not { } drawn || caretIn != drawn.Tree.Structure)
+        if (e.Handled)
+            return;
+        // Typing goes to the window, which waits for the page to be read again between keys; the caret needn't be drawn.
+        TypingKey? typing = e.Key switch
+        {
+            Key.Back => TypingKey.Backspace,
+            Key.Delete => TypingKey.Delete,
+            Key.Enter when e.KeyModifiers.HasFlag(KeyModifiers.Shift) => TypingKey.LineBreak,
+            Key.Enter => TypingKey.Enter,
+            _ => null,
+        };
+        if (typing is { } key && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta | KeyModifiers.Alt)) == 0)
+        {
+            e.Handled = true;
+            goalX = null;
+            pendingLine = null;
+            KeyTyped?.Invoke(key);
+            return;
+        }
+
+        if (Drawn is not { } drawn || caretIn != drawn.Tree.Structure)
             return;
         var extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var (start, end) = (Math.Min(anchor, caret), Math.Max(anchor, caret));
@@ -560,4 +602,15 @@ public sealed class DesignView : Grid
             // A picture left in the temporary folder is the system's to clear.
         }
     }
+}
+
+/// <summary>The keys that edit the page in the design view, other than text.</summary>
+public enum TypingKey
+{
+    Backspace,
+    Delete,
+    Enter,
+
+    /// <summary>Shift+Enter: a line break, not a new paragraph.</summary>
+    LineBreak,
 }
