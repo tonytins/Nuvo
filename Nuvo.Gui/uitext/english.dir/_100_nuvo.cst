@@ -66,6 +66,14 @@ pane outline ^Outline^
 pane warnings ^Warnings^
 outline empty ^This page has no elements yet.^
 warnings none ^Nothing in the markup looks wrong.^
+pane files ^Files^
+files untitled ^Save the page to see the files beside it.^
+files empty ^There's nothing else in this folder.^
+files cut ^Only the first %s files and folders are listed.^
+files unreadable ^The folder %s can't be read: %s^
+files folder unreadable ^%s (can't be read)^
+files not page ^Nuvo opens web pages, and %s isn't one.^
+files tip ^Double-click a page to open it.^
 edge hide outline ^Hide the outline^
 edge show outline ^Show the outline^
 edge hide inspector ^Hide the inspector^

@@ -140,12 +140,13 @@ public sealed class StructureTests
     });
 
     [Fact]
-    public void TheOutlineHasMostOfTheSideAndTheWarningsTheRest() => TestApp.Run(() =>
+    public void TheOutlineHasMostOfTheSide() => TestApp.Run(() =>
     {
         MainWindow window = new();
 
-        Assert.Equal([window.OutlineGroup, window.WarningsGroup], window.Sidebar.Groups);
+        Assert.Equal([window.OutlineGroup, window.WarningsGroup, window.FilesGroup], window.Sidebar.Groups);
         Assert.True(window.OutlineGroup.Weight > window.WarningsGroup.Weight);
+        Assert.True(window.OutlineGroup.Weight > window.FilesGroup.Weight);
         Assert.Equal(Words.Get(TextKeys.PaneOutline), window.OutlineGroup.Title);
         // Before the page is first read.
         Assert.Equal(Words.Get(TextKeys.PaneWarnings), window.WarningsGroup.Title);

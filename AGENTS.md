@@ -12,8 +12,8 @@ exact picture.
 
 It's early: pages open, are drawn in the Design view, where a click places the caret in text, a drag or the
 arrow keys select, typing, Backspace, and Delete change the text, Enter splits a paragraph, and a click on an
-image or between blocks chooses an element; are edited as HTML in the Code view, with an outline and warnings
-beside them, an inspector for the chosen element's attributes, a Properties panel under the page, after
+image or between blocks chooses an element; are edited as HTML in the Code view, with an outline, warnings, and
+the files beside the page, from which another page opens, an inspector for the chosen element's attributes, a Properties panel under the page, after
 Dreamweaver's, for the format, alignment, list, and link of the text the caret is in, a tag selector in the status
 bar, and a Format menu that makes a selection strong, emphasized, or a link; and save. The design view doesn't join blocks yet: that goes through the code.
 The layout below is what exists today; update it as the project grows.
@@ -25,13 +25,13 @@ The layout below is what exists today; update it as the project grows.
   and the status bar, with the tag selector after Dreamweaver's; it opens and saves pages through `Nuvo.Core`, and
   `UnsavedDialog` asks about unsaved changes. The design view's caret and selection are the editor's own, so there's
   one of each, whichever view moves them. `Structure/` holds `StructureQueue`, which reads a page's structure off the window's thread, and the
-  outline's and warnings' rows. `Design/` holds `DesignView`, which shows the page as pgmk draws it,
+  outline's and warnings' rows. `Files/` holds the Files group's rows. `Design/` holds `DesignView`, which shows the page as pgmk draws it,
   asking for the part that shows as it's scrolled, places the caret, draws the selection, and chooses the element
   under a click from the renderer's map, and outlines the chosen element, and `DesignRenderer`, the one pgmk the app draws with. `Panels/` holds `PanelStack` and `PanelGroup`, groups stacked one above
   another that each minimize to their title row, after Dreamweaver's panel groups, with the edge between two open
   groups dragged to share the height differently, and a detail at the title row's right, such as the warnings'
-  count or the inspector's tag; each side is one, with Outline
-  and Warnings at the left, Inspector at the right, and Properties at the bottom. `Properties/` holds
+  count or the inspector's tag; each side is one, with Outline,
+  Warnings, and Files at the left, Inspector at the right, and Properties at the bottom. `Properties/` holds
   `PropertiesPane`, after Dreamweaver's Properties, in two rows for the text the caret or selection is in: Format
   (paragraph, heading, or preformatted), Strong, Emphasis, alignment, and Link, then, behind an arrow, lists and
   Target. `Inspector/` holds `InspectorPane`, which shows the chosen element's attributes and asks the window to
@@ -42,7 +42,8 @@ The layout below is what exists today; update it as the project grows.
   words, which `Words` reads by the keys in `TextKeys`.
 - `Nuvo.Core` is the logic that doesn't need a window, and never references Avalonia. `Pages/` opens and saves
   pages: `PageDocument` reads a file, refusing what's missing, too large, or not text, and saves through a temporary
-  file; `PageEncoding` finds the encoding a file is in and writes it back the same way. `Structure/` reads a page's
+  file; `PageEncoding` finds the encoding a file is in and writes it back the same way; `SiteFolder` lists the files
+  beside a page, within limits, for the Files group. `Structure/` reads a page's
   elements, where each starts and ends, their attributes, its runs of text, and warnings: `PageStructure` uses Html Agility Pack (HAP)
   for where things are, and works out what HAP gets wrong, such as where an element whose end tag is left out ends.
   `Editing/` turns a designer edit into one `TextEdit`: `AttributeEdits` sets, adds, and removes attributes at

@@ -15,6 +15,7 @@ using Nuvo.Core.Pages;
 using Nuvo.Core.Rendering;
 using Nuvo.Core.Structure;
 using Nuvo.Gui.Design;
+using Nuvo.Gui.Files;
 using Nuvo.Gui.Inspector;
 using Nuvo.Gui.Menus;
 using Nuvo.Gui.Structure;
@@ -73,6 +74,8 @@ public sealed partial class MainWindow : Window
     private bool focusLinkOnRead;
     // Set while a typed edit is made, so the change isn't taken for someone else's.
     private bool applyingTyping;
+    // Counts listings of the Files group, so one that finishes after a later one began isn't shown.
+    private int latestListing;
 
     public MainWindow() : this(PageStructure.Read) { }
 
@@ -180,6 +183,16 @@ public sealed partial class MainWindow : Window
             ShowDesignCaret();
         };
         WarningList.SelectionChanged += (_, _) => GoToWarning();
+        FileList.DoubleTapped += (_, _) => OpenChosenFile();
+        FileList.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter)
+                return;
+            e.Handled = true;
+            OpenChosenFile();
+        };
+        // Files may have come and gone while another app had the keyboard.
+        Activated += (_, _) => ListFiles();
 
         AskWhatToOpen = AskWhatToOpenAsync;
         AskWhereToSave = AskWhereToSaveAsync;
@@ -424,6 +437,25 @@ public sealed partial class MainWindow : Window
         return true;
     }
 
+    /// <summary>
+    /// Opens <paramref name="path"/> from the Files group, after asking about unsaved changes. A file that isn't a page
+    /// is refused, and the page open is left as it is.
+    /// </summary>
+    /// <returns>Whether it was opened.</returns>
+    public async Task<bool> OpenFromFilesAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (!SiteFolder.IsPage(path))
+        {
+            ShowStatus(Words.Get(TextKeys.FilesNotPage, Path.GetFileName(path)), isProblem: true);
+            return false;
+        }
+
+        if (SiteFolder.SamePath(page.Path, Path.GetFullPath(path)))
+            return true;
+        return await LetGoOfChangesAsync() && await OpenAsync(path);
+    }
+
     /// <summary>Starts a new, untitled page, after asking about unsaved changes.</summary>
     /// <returns>Whether it did; not when the unsaved changes were kept.</returns>
     public async Task<bool> NewPageAsync()
@@ -583,6 +615,67 @@ public sealed partial class MainWindow : Window
 
     private void Fire(Func<Task<bool>> work) => Fire(async () => { await work(); });
 
+    // A folder's row has nothing to open: what's in it is listed under it.
+    private void OpenChosenFile()
+    {
+        if (FileList.SelectedItem is FileRow { Icon: not FluentIcons.Common.Symbol.Folder } row)
+            Fire(() => OpenFromFilesAsync(row.Path));
+    }
+
+    // Lists the files beside the page off the window's thread; a listing that a later one overtook isn't shown.
+    private void ListFiles()
+    {
+        var ticket = ++latestListing;
+        if (page.Path is not { } open || Path.GetDirectoryName(open) is not { } folder)
+        {
+            FileList.ItemsSource = null;
+            ShowFilesNote(Words.Get(TextKeys.FilesUntitled), isProblem: false);
+            return;
+        }
+
+        Fire(async () =>
+        {
+            SiteListing listing;
+            try
+            {
+                listing = await Task.Run(() => SiteFolder.List(folder));
+            }
+            catch (SiteFolderException failure)
+            {
+                if (ticket == latestListing)
+                {
+                    FileList.ItemsSource = null;
+                    ShowFilesNote(Words.Get(TextKeys.FilesUnreadable, failure.Folder, failure.InnerException?.Message ?? ""), isProblem: true);
+                }
+
+                return;
+            }
+
+            if (ticket != latestListing)
+                return;
+            var chosen = (FileList.SelectedItem as FileRow)?.Path;
+            List<FileRow> rows = [.. listing.Files.Select(file => FileRow.For(file, page.Path))];
+            FileList.ItemsSource = rows;
+            // The row chosen stays chosen when the list is made again, as when the window comes back to the front.
+            if (chosen is not null)
+                FileList.SelectedItem = rows.FirstOrDefault(row => row.Path == chosen);
+            if (listing.IsCut)
+                ShowFilesNote(Words.Get(TextKeys.FilesCut, SiteFolder.MaximumFiles.ToString("N0", CultureInfo.CurrentCulture)), isProblem: false);
+            else if (rows.Count <= 1)
+                ShowFilesNote(Words.Get(TextKeys.FilesEmpty), isProblem: false);
+            else
+                ShowFilesNote(null, isProblem: false);
+        });
+    }
+
+    private void ShowFilesNote(string? note, bool isProblem)
+    {
+        FilesNote.Text = note;
+        FilesNote.IsVisible = note is not null;
+        FilesNote.Classes.Set("secondary", !isProblem);
+        FilesNote.Classes.Set("problem", isProblem);
+    }
+
     // Shows a page in place of the one open, with nothing to undo.
     private void ShowPage(PageDocument shown, string status)
     {
@@ -594,6 +687,7 @@ public sealed partial class MainWindow : Window
         Editor.TextArea.Caret.Offset = 0;
         ShowState();
         ShowStatus(status, isProblem: false);
+        ListFiles();
         // A new page's outline is wanted now, not after a pause.
         structureTimer.Stop();
         RequestStructure();
@@ -1032,6 +1126,8 @@ public sealed partial class MainWindow : Window
     private void ShowSaved()
     {
         ShowState();
+        // Saved as, the page may be in another folder, or be a new file in this one.
+        ListFiles();
         ShowStatus(Words.Get(TextKeys.StatusSaved, NameOf(page)), isProblem: false);
     }
 

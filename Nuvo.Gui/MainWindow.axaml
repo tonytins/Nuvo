@@ -8,6 +8,7 @@
         xmlns:ic="using:FluentIcons.Avalonia"
         xmlns:panels="using:Nuvo.Gui.Panels"
         xmlns:properties="using:Nuvo.Gui.Properties"
+        xmlns:files="using:Nuvo.Gui.Files"
         x:Class="Nuvo.Gui.MainWindow"
         Title="{local:Words 'app name'}"
         Width="1100" Height="720"
@@ -74,6 +75,24 @@
               <TextBlock x:Name="WarningsNone" Classes="secondary" Margin="10,4" FontSize="12" TextWrapping="Wrap"
                          Text="{local:Words 'warnings none'}"/>
             </Panel>
+          </panels:PanelGroup>
+          <!-- The files beside the page, after Dreamweaver's Files panel. MainWindow lists them as pages open and save. -->
+          <panels:PanelGroup x:Name="FilesGroup" Title="{local:Words 'pane files'}" Weight="2">
+            <DockPanel>
+              <TextBlock x:Name="FilesNote" DockPanel.Dock="Top" Classes="secondary" Margin="10,4" FontSize="12"
+                         TextWrapping="Wrap"/>
+              <ListBox x:Name="FileList" Classes="compact" Background="Transparent" ToolTip.Tip="{local:Words 'files tip'}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="files:FileRow">
+                    <StackPanel Orientation="Horizontal" Spacing="5" Margin="{Binding Indent}">
+                      <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="12" Classes="fileIcon"/>
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                 Classes.secondary="{Binding !IsPage}" Classes.openPage="{Binding IsOpen}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
           </panels:PanelGroup>
         </panels:PanelStack>
       </Border>
