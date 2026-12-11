@@ -7,8 +7,10 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using AvaloniaEdit.TextMate;
+using OmniPage.Core.Editing;
 using OmniPage.Core.Pages;
 using OmniPage.Core.Structure;
+using OmniPage.Gui.Inspector;
 using OmniPage.Gui.Menus;
 using OmniPage.Gui.Structure;
 using TextMateSharp.Grammars;
@@ -39,6 +41,9 @@ public sealed partial class MainWindow : Window
     private int structureEdit = -1;
     // Set while the outline and the editor's selection follow each other, so neither answers the other's change.
     private bool syncingSelection;
+    // The outline row the inspector last changed, its tag's name, and the edit that made the change, so the same
+    // element is chosen again once the page has been read, rather than whichever the caret is in.
+    private (int Index, string Name, int Edit)? inspectedEdit;
 
     /// <summary>How tall the warnings list is when there are any.</summary>
     public const double WarningsHeight = 140;
@@ -86,7 +91,19 @@ public sealed partial class MainWindow : Window
         };
         structures.Failed += exception =>
             ShowStatus(Words.Get(TextKeys.StatusStructureFailed, exception.Message), isProblem: true);
-        Outline.SelectionChanged += (_, _) => SelectOutlined();
+        Outline.SelectionChanged += (_, _) =>
+        {
+            SelectOutlined();
+            // While the outline is being filled or follows the caret, the inspector is shown once that's done.
+            if (!syncingSelection)
+                ShowInspected();
+        };
+        Inspector.SetAttribute = (attribute, value) =>
+            EditInspected(attribute.Name, (text, element) => AttributeEdits.SetValue(text, element, attribute, value));
+        Inspector.AddAttribute = (name, value) =>
+            EditInspected(name, (text, element) => AttributeEdits.Add(text, element, name, value));
+        Inspector.RemoveAttribute = attribute =>
+            EditInspected(attribute.Name, (text, element) => AttributeEdits.Remove(text, element, attribute));
         Editor.TextArea.Caret.PositionChanged += (_, _) => OutlineCaret();
         WarningList.SelectionChanged += (_, _) => GoToWarning();
 
@@ -190,6 +207,18 @@ public sealed partial class MainWindow : Window
             PageFileProblem.Unencodable when failure.InnerException is UnencodableTextException unencodable =>
                 Words.Get(TextKeys.PageUnencodable, failure.Name, unencodable.Encoding, unencodable.CharacterText, unencodable.CharacterReference),
             _ => Words.Get(TextKeys.PageUnwritable, failure.Name, reason),
+        };
+    }
+
+    /// <summary>What to tell someone about an attribute edit that was refused.</summary>
+    public static string Describe(AttributeEditException refusal)
+    {
+        ArgumentNullException.ThrowIfNull(refusal);
+        return refusal.Problem switch
+        {
+            AttributeEditProblem.InvalidName => Words.Get(TextKeys.AttributeInvalidName, refusal.Attribute),
+            AttributeEditProblem.AlreadyThere => Words.Get(TextKeys.AttributeAlreadyThere, refusal.Element, refusal.Attribute),
+            _ => Words.Get(TextKeys.AttributeTagNotFound, refusal.Element),
         };
     }
 
@@ -451,7 +480,70 @@ public sealed partial class MainWindow : Window
         WarningsHeading.IsVisible = anyWarnings;
         WarningList.IsVisible = anyWarnings;
         Sidebar.RowDefinitions[3].Height = new GridLength(anyWarnings ? WarningsHeight : 0);
-        OutlineCaret();
+
+        // After an inspector edit, the element it changed stays chosen; it's at the same place in the outline,
+        // since an attribute edit adds and removes no elements.
+        if (inspectedEdit is { } changed && changed.Edit == edit && changed.Index < read.Elements.Count
+            && read.Elements[changed.Index].Name == changed.Name)
+        {
+            syncingSelection = true;
+            try
+            {
+                Outline.SelectedIndex = changed.Index;
+            }
+            finally
+            {
+                syncingSelection = false;
+            }
+
+            ShowInspected();
+        }
+        else
+        {
+            OutlineCaret();
+        }
+
+        inspectedEdit = null;
+    }
+
+    // The inspector shows the outline's choice, as the outline was last filled.
+    private void ShowInspected() =>
+        Inspector.Show(Outline.SelectedIndex is >= 0 and var index && index < structure.Elements.Count ? structure.Elements[index] : null);
+
+    // Makes an inspector edit to the element it shows, as one change to the text that one Undo takes back, then reads
+    // the page again at once. Refused, it's reported and the page is left as it was.
+    private bool EditInspected(string attribute, Func<string, PageElement, TextEdit> makeEdit)
+    {
+        if (Inspector.Element is not { } element)
+            return false;
+        // The element's places are only right for the text they were read from.
+        if (!StructureIsCurrent)
+        {
+            structureTimer.Stop();
+            RequestStructure();
+            ShowStatus(Words.Get(TextKeys.AttributeBehind), isProblem: true);
+            return false;
+        }
+
+        TextEdit edit;
+        try
+        {
+            edit = makeEdit(Editor.Text, element);
+        }
+        catch (AttributeEditException refusal)
+        {
+            ShowStatus(Describe(refusal), isProblem: true);
+            return false;
+        }
+
+        if (edit.IsEmpty)
+            return true;
+        var index = Outline.SelectedIndex;
+        Editor.Document.Replace(edit.Offset, edit.Length, edit.Text);
+        inspectedEdit = (index, element.Name, edits);
+        structureTimer.Stop();
+        RequestStructure();
+        return true;
     }
 
     // The outline's choice selects that element's text.
@@ -490,6 +582,8 @@ public sealed partial class MainWindow : Window
         {
             syncingSelection = false;
         }
+
+        ShowInspected();
     }
 
     // A warning's choice puts the caret where it is.

@@ -56,6 +56,18 @@ pane outline ^Outline^
 pane warnings ^Warnings (%s)^
 outline empty ^This page has no elements yet.^
 
+// The inspector: the chosen element's attributes. %s in inspector element is the tag's name.
+pane inspector ^Inspector^
+inspector hint ^Choose an element in the outline, or put the caret in one, to see its attributes.^
+inspector element ^<%s>^
+inspector no attributes ^No attributes.^
+inspector add heading ^Add an attribute^
+inspector name ^Name^
+inspector value ^Value^
+inspector add ^Add^
+inspector remove tip ^Remove %s^
+inspector value tip ^Press Enter to set it, or Escape to put it back.^
+
 // What looks wrong in a page's markup. The first %s is the line, the second the markup.
 warning no start tag ^Line %s: %s has no start tag.^
 warning not closed ^Line %s: %s is never closed.^
@@ -73,6 +85,10 @@ status open stopped ^%s wasn't opened, since the page changed while it was being
 status saved ^Saved %s.^
 status unsaved failed ^Couldn't ask about unsaved changes: %s^
 status structure failed ^Couldn't work out the page's outline: %s^
+attribute invalid name ^“%s” can't be an attribute's name. Names can't be empty or have spaces, quotes, =, /, <, or > in them.^
+attribute already there ^<%s> already has %s.^
+attribute tag not found ^<%s> wasn't changed, since its start tag isn't finished.^
+attribute behind ^The outline is still catching up with the page. Try again in a moment.^
 status unexpected ^Something went wrong: %s^
 
 // Why a page couldn't be opened or saved

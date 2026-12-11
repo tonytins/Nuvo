@@ -6,15 +6,17 @@ OmniPage (a working title) is a website designer in the spirit of FrontPage and 
 Roundhouse, VentureOS's IDE, unified blue toolbar included. It edits `.html` files the way Roundhouse and
 [Depot](https://github.com/tonytins/Depot) edit `.uix` files: by changing the document's text in place.
 
-It's early: pages open, are edited as HTML in the Code view with an outline and warnings beside it, and save, but
-the design view doesn't draw them yet.
+It's early: pages open, are edited as HTML in the Code view with an outline and warnings beside it and an
+inspector for the chosen element's attributes, and save, but the design view doesn't draw them yet.
 The layout below is what exists today; update it as the project grows.
 
 - `OmniPage.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
   title bar, the Code view (an AvaloniaEdit editor with TextMate's HTML highlighting) and the Design view, which
-  `PageView` switches between, the outline and warnings at the left, and the status bar; it opens and saves pages
+  `PageView` switches between, the outline and warnings at the left, the inspector at the right, and the status
+  bar; it opens and saves pages
   through `OmniPage.Core`, and `UnsavedDialog` asks about unsaved changes. `Structure/` holds `StructureQueue`, which
-  reads a page's structure off the window's thread, and the outline's and warnings' rows. `Menus/` holds the menus, shown in the desktop's global menu bar or
+  reads a page's structure off the window's thread, and the outline's and warnings' rows. `Inspector/` holds `InspectorPane`, which shows the chosen element's
+  attributes and asks the window to set, add, or remove them. `Menus/` holds the menus, shown in the desktop's global menu bar or
   behind ☰. `WindowTitleBar`, `TitleBarPanel`, `TitleBars`, and `TitleBarStyles.axaml` make Roundhouse's blue
   title bar, which is the toolbar, and `MacTitleBar` centres macOS's window buttons in it. `StartupArguments` reads
   the command line (`OmniPage [page.html]`). `App.axaml` holds the color roles;
@@ -24,7 +26,8 @@ The layout below is what exists today; update it as the project grows.
   temporary file; `PageEncoding` finds the encoding a file is in and writes it back the same way. `Structure/`
   reads a page's elements, where each starts and ends, their attributes, and warnings: `PageStructure` uses
   Html Agility Pack (HAP) for where things are, and works out what HAP gets wrong, such as where an element whose
-  end tag is left out ends.
+  end tag is left out ends. `Editing/` turns a designer edit into one `TextEdit`: `AttributeEdits` sets, adds,
+  and removes attributes at `PageStructure`'s places, changing only the characters it has to.
 - `tests/OmniPage.Core.Tests` covers `OmniPage.Core`, and `tests/OmniPage.Gui.Tests` covers the app, driving its
   window off-screen with `Avalonia.Headless`. Each new test project goes under `tests/`, named after the project
   it covers.
@@ -96,7 +99,9 @@ building on top of it.
 - **Keep the author's HTML.** A designer edit changes only the text it has to; everything else stays byte for
   byte, including whitespace, comments, attribute order and quoting, and markup OmniPage doesn't understand.
   OmniPage never reformats a page behind someone's back.
-- **Every change is a change to the text**, typed or designed, so Undo takes it back.
+- **Every change is a change to the text**, typed or designed, so Undo takes it back. A designer edit is worked
+  out in `OmniPage.Core` as a `TextEdit`, made only while the structure it was worked out from is current, and
+  applied as one `Document.Replace`, which is one Undo.
 - **HAP reads; it never writes.** Its own output doesn't reproduce a page exactly, so nothing OmniPage saves comes
   from it. Take only places from it, and check them against the text: `OuterLength` is wrong wherever an end tag
   is left out, and `EndNode` counts only when the text there really is that end tag.

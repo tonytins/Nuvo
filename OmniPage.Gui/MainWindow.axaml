@@ -3,6 +3,7 @@
         xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
         xmlns:local="using:OmniPage.Gui"
         xmlns:structure="using:OmniPage.Gui.Structure"
+        xmlns:inspector="using:OmniPage.Gui.Inspector"
         x:Class="OmniPage.Gui.MainWindow"
         Title="{local:Words 'app name'}"
         Width="1100" Height="720"
@@ -26,8 +27,8 @@
       <TextBlock x:Name="Status" FontSize="12" TextTrimming="CharacterEllipsis" Text="{local:Words 'status start'}"/>
     </Border>
 
-    <!-- The outline and warnings at the left, after Roundhouse's; the page beside them. -->
-    <Grid ColumnDefinitions="220,4,*">
+    <!-- The outline and warnings at the left and the inspector at the right, after Roundhouse's; the page between. -->
+    <Grid ColumnDefinitions="220,4,*,4,260">
       <Border Grid.Column="0" Classes="sidebar">
         <Grid x:Name="Sidebar" RowDefinitions="Auto,*,Auto,0">
           <TextBlock Grid.Row="0" Classes="heading" Text="{local:Words 'pane outline'}"/>
@@ -69,6 +70,8 @@
                      TextWrapping="Wrap" TextAlignment="Center" Text="{local:Words 'design not drawn'}"/>
         </Panel>
       </Grid>
+      <GridSplitter Grid.Column="3" ResizeDirection="Columns"/>
+      <inspector:InspectorPane x:Name="Inspector" Grid.Column="4"/>
     </Grid>
   </DockPanel>
 </Window>

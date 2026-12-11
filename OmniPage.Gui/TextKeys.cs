@@ -60,6 +60,18 @@ public static class TextKeys
     public const string PaneWarnings = "pane warnings";
     public const string OutlineEmpty = "outline empty";
 
+    // The inspector
+    public const string PaneInspector = "pane inspector";
+    public const string InspectorHint = "inspector hint";
+    public const string InspectorElement = "inspector element";
+    public const string InspectorNoAttributes = "inspector no attributes";
+    public const string InspectorAddHeading = "inspector add heading";
+    public const string InspectorName = "inspector name";
+    public const string InspectorValue = "inspector value";
+    public const string InspectorAdd = "inspector add";
+    public const string InspectorRemoveTip = "inspector remove tip";
+    public const string InspectorValueTip = "inspector value tip";
+
     // What looks wrong in a page's markup
     public const string WarningNoStartTag = "warning no start tag";
     public const string WarningNotClosed = "warning not closed";
@@ -77,6 +89,10 @@ public static class TextKeys
     public const string StatusSaved = "status saved";
     public const string StatusUnsavedFailed = "status unsaved failed";
     public const string StatusStructureFailed = "status structure failed";
+    public const string AttributeInvalidName = "attribute invalid name";
+    public const string AttributeAlreadyThere = "attribute already there";
+    public const string AttributeTagNotFound = "attribute tag not found";
+    public const string AttributeBehind = "attribute behind";
     public const string StatusUnexpected = "status unexpected";
 
     // Why a page couldn't be opened or saved

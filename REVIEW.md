@@ -35,7 +35,8 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
   encoding, and leave the file as it was when it fails? Is every edit a change to the text that Undo takes back? Are unsaved changes still asked
   about?
 - **Faithfulness:** Does a designer edit change only the text it has to? Are whitespace, comments, attribute order
-  and quoting, and unknown markup kept byte for byte?
+  and quoting, and unknown markup kept byte for byte? Is it worked out from a structure read from the text as it
+  is now, and refused, not guessed, when it isn't?
 - **Design Language:** Does new interface draw with the roles in `App.axaml`, put its words in the table, and speak
   in a plain voice? Do window buttons still follow the platform? Does the toolbar keep only what's used constantly, with the rest in the
   menus?
