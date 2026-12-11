@@ -136,10 +136,9 @@ public static class TextKeys
     public const string StatusStructureFailed = "status structure failed";
     public const string AttributeInvalidName = "attribute invalid name";
     public const string AttributeAlreadyThere = "attribute already there";
-    public const string AttributeTagNotFound = "attribute tag not found";
+    public const string TagNotChanged = "tag not changed";
     public const string AttributeBehind = "attribute behind";
     public const string TagInvalidName = "tag invalid name";
-    public const string TagNoEndTag = "tag no end tag";
     public const string TypingNotInText = "typing not in text";
     public const string TypingCrossesBlock = "typing crosses block";
     public const string FormatNothingSelected = "format nothing selected";

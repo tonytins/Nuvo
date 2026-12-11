@@ -1,6 +1,7 @@
 // Nuvo's words, in English. Change a label here, not in the code; Nuvo reads this table when it starts. %s
 // is filled in by Nuvo, in order. TextKeys.cs names every key, and a test checks the two agree. Write plainly,
-// after VentureOS's voice: say what happened, calmly, and give a remedy only when the reader couldn't work it out.
+// trusting the reader and what's in front of them: say what happened and stop. No reasons, and no remedy unless
+// the answer isn't on the screen. Nuvo doesn't talk about itself.
 
 // The window's title
 app name ^Nuvo^
@@ -59,7 +60,7 @@ unsaved dont save ^Don't Save^
 unsaved cancel ^Cancel^
 
 // The panes
-design no renderer ^The design view draws with PageMake's pgmk, which wasn't found. Build it in Nuvo's PageMake folder, or name it with %s.^
+design no renderer ^pgmk wasn't found. Build it in PageMake, or set %s to its path.^
 design cant start ^pgmk couldn't start: %s^
 design no folder ^There's nowhere to put the drawing of the page: %s^
 pane outline ^Outline^
@@ -72,7 +73,7 @@ files empty ^There's nothing else in this folder.^
 files cut ^Only the first %s files and folders are listed.^
 files unreadable ^The folder %s can't be read: %s^
 files folder unreadable ^%s (can't be read)^
-files not page ^Nuvo opens web pages, and %s isn't one.^
+files not page ^%s isn't a web page.^
 files tip ^Double-click a page to open it.^
 edge hide outline ^Hide the outline^
 edge show outline ^Show the outline^
@@ -126,17 +127,16 @@ status new page ^New page^
 status opening ^Opening %s…^
 status opened ^Opened %s.^
 status opened encoding ^Opened %s, which is written in %s. Saving keeps it that way.^
-status open stopped ^%s wasn't opened, since the page changed while it was being read.^
+status open stopped ^%s wasn't opened.^
 status saved ^Saved %s.^
 status unsaved failed ^Couldn't ask about unsaved changes: %s^
 status structure failed ^Couldn't work out the page's outline: %s^
 attribute invalid name ^“%s” can't be an attribute's name. Names can't be empty or have spaces, quotes, =, /, <, or > in them.^
 attribute already there ^<%s> already has %s.^
-attribute tag not found ^<%s> wasn't changed, since its start tag isn't finished.^
-attribute behind ^The outline is still catching up with the page. Try again in a moment.^
+tag not changed ^<%s> wasn't changed.^
+attribute behind ^The outline is still catching up with the page.^
 tag invalid name ^“%s” can't be a tag's name.^
-tag no end tag ^<%s> wasn't changed, since its end tag is left out.^
-typing not in text ^The caret isn't in the page's text, so nothing was typed.^
+typing not in text ^Nothing was typed.^
 typing crosses block ^The design view doesn't join blocks yet. The Code view can.^
 format nothing selected ^Select some text first.^
 format no block ^This text isn't in a paragraph or list that can change that way.^
@@ -144,15 +144,15 @@ format no link ^There's no link here to remove.^
 status design failed ^pgmk couldn't draw the page: %s^
 status renderer stopped ^pgmk stopped while drawing the page. It starts again with the next change.^
 status renderer stopped saying ^pgmk stopped while drawing the page, saying: %s. It starts again with the next change.^
-status renderer timed out ^pgmk took longer than %s seconds to draw the page, so it was stopped. It starts again with the next change.^
+status renderer timed out ^pgmk was stopped after %s seconds of drawing the page. It starts again with the next change.^
 status unexpected ^Something went wrong: %s^
 
 // Why a page couldn't be opened or saved
 page missing ^There's no file at %s.^
 page unreadable ^Couldn't read %s: %s^
-page too large ^%s is larger than %s, the most Nuvo opens.^
-page not text ^%s isn't a text file, so it can't be a web page.^
-page unencodable ^Couldn't save %s: it's written in %s, which has no “%s”. Write it as %s instead.^
+page too large ^%s is larger than %s.^
+page not text ^%s isn't a text file.^
+page unencodable ^Couldn't save %s: %s has no “%s”. Write it as %s.^
 page unwritable ^Couldn't save %s: %s^
 
 // The Common bar over the design view, after Dreamweaver's Insert bar
@@ -190,6 +190,6 @@ styles none ^No rule in the page's stylesheets styles this element.^
 styles attribute ^style attribute^
 styles attribute selector ^This element^
 styles in page ^<style>^
-styles unread ^%s wasn't read, so the design view draws without it. Only stylesheets beside the page are read.^
+styles unread ^%s wasn't read.^
 styles declaration ^%s: %s^
 styles declaration important ^%s: %s (important)^

@@ -128,7 +128,7 @@ public sealed class PropertiesTests
 
         Assert.Equal(text, window.Text);
         Assert.True(window.StatusIsProblem);
-        Assert.Equal(Words.Get(TextKeys.TagNoEndTag, "p"), window.StatusText);
+        Assert.Equal(Words.Get(TextKeys.TagNotChanged, "p"), window.StatusText);
         // The list goes back to what the page says.
         Assert.Equal(Format("p"), window.Properties.FormatBox.SelectedIndex);
     });

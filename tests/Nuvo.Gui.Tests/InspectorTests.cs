@@ -173,6 +173,6 @@ public sealed class InspectorTests
     {
         var refusal = new Core.Editing.AttributeEditException(Core.Editing.AttributeEditProblem.TagNotFound, "div", "id");
 
-        Assert.Equal(Words.Get(TextKeys.AttributeTagNotFound, "div"), MainWindow.Describe(refusal));
+        Assert.Equal(Words.Get(TextKeys.TagNotChanged, "div"), MainWindow.Describe(refusal));
     });
 }

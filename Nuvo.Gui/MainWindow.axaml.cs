@@ -382,7 +382,7 @@ public sealed partial class MainWindow : Window
         {
             AttributeEditProblem.InvalidName => Words.Get(TextKeys.AttributeInvalidName, refusal.Attribute),
             AttributeEditProblem.AlreadyThere => Words.Get(TextKeys.AttributeAlreadyThere, refusal.Element, refusal.Attribute),
-            _ => Words.Get(TextKeys.AttributeTagNotFound, refusal.Element),
+            _ => Words.Get(TextKeys.TagNotChanged, refusal.Element),
         };
     }
 
@@ -393,8 +393,7 @@ public sealed partial class MainWindow : Window
         return refusal.Problem switch
         {
             TagEditProblem.InvalidName => Words.Get(TextKeys.TagInvalidName, refusal.Name),
-            TagEditProblem.NoEndTag => Words.Get(TextKeys.TagNoEndTag, refusal.Element),
-            _ => Words.Get(TextKeys.AttributeTagNotFound, refusal.Element),
+            _ => Words.Get(TextKeys.TagNotChanged, refusal.Element),
         };
     }
 

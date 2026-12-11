@@ -114,12 +114,12 @@ When the two differ, follow Nuvo's and write the decision down in [docs/design-l
 
 ### Voice
 
-What people read is written in a plain voice, after VentureOS's: say what happened, calmly, and give a remedy only
-when the reader couldn't work it out. From the words table:
+Trust the reader and what's in front of them. Say what happened, in as few words as it takes, and stop.
 
-- "Nuvo opens web pages, and notes.pdf isn't one." says what happened, and needs no remedy.
-- "The design view draws with PageMake's pgmk, which wasn't found. Build it in Nuvo's PageMake folder, or name it
-  with PGMK." gives one, since nobody could guess it.
+- Don't give reasons. "notes.pdf isn't a web page.", not "Nuvo opens web pages, and notes.pdf isn't one."
+- Don't give a remedy, unless the answer isn't on the screen and nobody could guess it; then keep it short.
+  "pgmk wasn't found. Build it in PageMake, or set PGMK to its path."
+- Don't have Nuvo talk about itself.
 
 ## Code and Tests
 
