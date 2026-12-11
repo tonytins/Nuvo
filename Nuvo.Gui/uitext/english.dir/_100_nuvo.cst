@@ -27,6 +27,7 @@ view split tip ^Show the page over its HTML^
 menu file ^File^
 menu edit ^Edit^
 menu view ^View^
+menu format ^Format^
 item new page ^New Page^
 item open ^Open…^
 item save ^Save^
@@ -38,6 +39,10 @@ item redo ^Redo^
 item outline ^Outline^
 item inspector ^Inspector^
 item properties ^Properties^
+item strong ^Strong^
+item emphasis ^Emphasis^
+item make link ^Make Link^
+item remove link ^Remove Link^
 
 // Choosing files
 choose open ^Open a Page^
@@ -116,6 +121,8 @@ tag invalid name ^“%s” can't be a tag's name.^
 tag no end tag ^<%s> wasn't changed, since its end tag is left out.^
 typing not in text ^The caret isn't in the page's text, so nothing was typed.^
 typing crosses block ^The design view doesn't join blocks yet. The Code view can.^
+format nothing selected ^Select some text first.^
+format no link ^There's no link here to remove.^
 status design failed ^pgmk couldn't draw the page: %s^
 status renderer stopped ^pgmk stopped while drawing the page. It starts again with the next change.^
 status renderer stopped saying ^pgmk stopped while drawing the page, saying: %s. It starts again with the next change.^

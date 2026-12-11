@@ -21,31 +21,10 @@ public static class TypingEdits
 {
     private const string Placeholder = "&nbsp;";
 
-    // Elements that start a block of their own, whose tags Backspace and Delete don't cross yet.
-    private static readonly HashSet<string> Blocks = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "address", "article", "aside", "blockquote", "body", "caption", "center", "dd", "details", "dialog", "div",
-        "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "head",
-        "header", "hgroup", "hr", "html", "li", "main", "menu", "nav", "ol", "p", "pre", "section", "summary", "table",
-        "tbody", "td", "tfoot", "th", "thead", "tr", "ul",
-    };
-
     // The blocks Enter splits in two; elsewhere, it breaks the line.
     private static readonly HashSet<string> Splittable = new(StringComparer.OrdinalIgnoreCase)
     {
         "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "dt", "dd",
-    };
-
-    // Elements drawn as one thing, with no text inside, which Backspace and Delete remove whole.
-    private static readonly HashSet<string> Objects = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "br", "img", "wbr", "input", "iframe", "video", "audio", "object", "embed", "canvas", "select", "textarea",
-    };
-
-    // Text that's never typed in: it isn't drawn, or it's drawn as a field.
-    private static readonly HashSet<string> NotTyped = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "script", "style", "textarea", "title",
     };
 
     /// <summary>
@@ -99,7 +78,7 @@ public static class TypingEdits
     public static TypingEdit DeleteBefore(PageStructure structure, int place)
     {
         ArgumentNullException.ThrowIfNull(structure);
-        var index = RunIndexAt(structure, place) ?? throw new TypingEditException(TypingEditProblem.NotInText);
+        var index = Markup.RunIndexAt(structure, place) ?? throw new TypingEditException(TypingEditProblem.NotInText);
         var run = structure.Texts[index];
         if (place > run.Start)
         {
@@ -117,7 +96,7 @@ public static class TypingEdits
         }
 
         // Before the page's first text, only the page's own tags, and whitespace that isn't drawn.
-        if (!HasContent(structure, 0, place) || PreviousRun(structure, index) is not { } stepBack)
+        if (!Markup.HasContent(structure, 0, place) || PreviousRun(structure, index) is not { } stepBack)
             throw new TypingEditException(TypingEditProblem.AtEdge);
         if (Between(structure, structure.Texts[stepBack].End, place, nearestLast: true) is { } found)
             return found;
@@ -133,7 +112,7 @@ public static class TypingEdits
     public static TypingEdit DeleteAfter(PageStructure structure, int place)
     {
         ArgumentNullException.ThrowIfNull(structure);
-        var index = RunIndexAt(structure, place) ?? throw new TypingEditException(TypingEditProblem.NotInText);
+        var index = Markup.RunIndexAt(structure, place) ?? throw new TypingEditException(TypingEditProblem.NotInText);
         var run = structure.Texts[index];
         if (place < run.End)
         {
@@ -151,7 +130,7 @@ public static class TypingEdits
             return Remove(structure, place, drawn.SourceOf(next), place);
         }
 
-        if (!HasContent(structure, place, structure.Text.Length) || NextRun(structure, index) is not { } stepOn)
+        if (!Markup.HasContent(structure, place, structure.Text.Length) || NextRun(structure, index) is not { } stepOn)
             throw new TypingEditException(TypingEditProblem.AtEdge);
         if (Between(structure, place, structure.Texts[stepOn].Start, nearestLast: false) is { } found)
             return found with { Caret = place };
@@ -190,22 +169,22 @@ public static class TypingEdits
         {
             // With nothing after it in its block, a new line needs something on it to be drawn.
             var block = BlockOf(structure, chain);
-            var blockEnd = block is { } inside ? ContentEnd(text, structure.Elements[inside]) : text.Length;
-            var lineEnd = HasContent(structure, to, blockEnd) ? "<br>" : "<br>" + Placeholder;
+            var blockEnd = block is { } inside ? Markup.ContentEnd(text, structure.Elements[inside]) : text.Length;
+            var lineEnd = Markup.HasContent(structure, to, blockEnd) ? "<br>" : "<br>" + Placeholder;
             return new TypingEdit(new TextEdit(from, to - from, lineEnd + kept), from + 4);
         }
 
         var splitting = structure.Elements[chain[split]];
         var closing = new StringBuilder();
-        if (!HasContent(structure, splitting.StartTagEnd, from))
+        if (!Markup.HasContent(structure, splitting.StartTagEnd, from))
             closing.Append(Placeholder);
         for (var at = chain.Count - 1; at >= split; at--)
             closing.Append("</").Append(structure.Elements[chain[at]].Name).Append('>');
         var opening = new StringBuilder();
         for (var at = split; at < chain.Count; at++)
-            opening.Append(StartTagWithoutId(text, structure.Elements[chain[at]]));
+            opening.Append(Markup.StartTagWithoutId(text, structure.Elements[chain[at]]));
         var caret = from + closing.Length + opening.Length;
-        if (!HasContent(structure, to, ContentEnd(text, splitting)))
+        if (!Markup.HasContent(structure, to, Markup.ContentEnd(text, splitting)))
             opening.Append(Placeholder);
         return new TypingEdit(new TextEdit(from, to - from, closing.ToString() + opening + kept), caret);
     }
@@ -219,7 +198,7 @@ public static class TypingEdits
         if (BlockOf(structure, chain) is { } block)
         {
             var element = structure.Elements[block];
-            if (!HasContent(structure, element.StartTagEnd, from) && !HasContent(structure, to, ContentEnd(structure.Text, element)))
+            if (!Markup.HasContent(structure, element.StartTagEnd, from) && !Markup.HasContent(structure, to, Markup.ContentEnd(structure.Text, element)))
                 kept = Placeholder + kept;
         }
 
@@ -237,12 +216,12 @@ public static class TypingEdits
             if (element.Start >= end)
                 break;
             var startTagInside = element.Start >= start && element.StartTagEnd <= end;
-            var endTagInside = EndTagStart(text, element) is { } endTag && endTag >= start && element.End <= end;
+            var endTagInside = Markup.EndTagStart(text, element) is { } endTag && endTag >= start && element.End <= end;
             if (!startTagInside && !endTagInside)
                 continue;
-            if (Blocks.Contains(element.Name))
+            if (Markup.Blocks.Contains(element.Name))
                 throw new TypingEditException(TypingEditProblem.CrossesBlock);
-            if (startTagInside && Objects.Contains(element.Name) && element.End <= end
+            if (startTagInside && Markup.Objects.Contains(element.Name) && element.End <= end
                 && (nearest is null || nearestLast))
                 nearest = element;
         }
@@ -265,7 +244,7 @@ public static class TypingEdits
                 continue;
             if (element.Start >= from && element.StartTagEnd <= to)
                 tags.Add((element.Start, element.StartTagEnd));
-            if (EndTagStart(text, element) is { } endTag && endTag >= from && element.End <= to)
+            if (Markup.EndTagStart(text, element) is { } endTag && endTag >= from && element.End <= to)
                 tags.Add((endTag, element.End));
         }
 
@@ -328,7 +307,7 @@ public static class TypingEdits
     // Whether the text drawn just before run ends with whitespace, or there's none before it in its block.
     private static bool SpaceBeforeRun(PageStructure structure, PageText run)
     {
-        var index = RunIndexAt(structure, run.Start);
+        var index = Markup.RunIndexAt(structure, run.Start);
         if (index is not { } at || PreviousRun(structure, at) is not { } previous)
             return true;
         var before = structure.Texts[previous];
@@ -354,26 +333,7 @@ public static class TypingEdits
         if (BlockOf(structure, chain) is not { } block)
             return false;
         var element = structure.Elements[block];
-        return !HasContent(structure, element.StartTagEnd, run.Start) && !HasContent(structure, run.End, ContentEnd(text, element));
-    }
-
-    // Whether anything is drawn from start to end: text that isn't only whitespace, or an object.
-    private static bool HasContent(PageStructure structure, int start, int end)
-    {
-        if (end <= start)
-            return false;
-        var text = structure.Text;
-        foreach (var run in structure.Texts)
-        {
-            if (run.Start >= end)
-                break;
-            var from = Math.Max(run.Start, start);
-            var to = Math.Min(run.End, end);
-            if (to > from && !IsNotTyped(structure, run) && !text.AsSpan(from, to - from).IsWhiteSpace())
-                return true;
-        }
-
-        return structure.Elements.Any(element => element.Start >= start && element.End <= end && Objects.Contains(element.Name));
+        return !Markup.HasContent(structure, element.StartTagEnd, run.Start) && !Markup.HasContent(structure, run.End, Markup.ContentEnd(text, element));
     }
 
     // The innermost block in an element's chain, outermost first, or none.
@@ -381,7 +341,7 @@ public static class TypingEdits
     {
         for (var at = chain.Count - 1; at >= 0; at--)
         {
-            if (Blocks.Contains(structure.Elements[chain[at]].Name))
+            if (Markup.Blocks.Contains(structure.Elements[chain[at]].Name))
                 return chain[at];
         }
 
@@ -390,9 +350,6 @@ public static class TypingEdits
 
     private static bool InPre(PageStructure structure, PageText run) =>
         run.Parent is { } parent && structure.AncestorsOf(parent).Any(element => structure.Elements[element].Name.Equals("pre", StringComparison.OrdinalIgnoreCase));
-
-    private static bool IsNotTyped(PageStructure structure, PageText run) =>
-        run.Parent is { } parent && structure.AncestorsOf(parent).Any(element => NotTyped.Contains(structure.Elements[element].Name));
 
     // Space, tab, and line breaks, which HTML draws as one space; not the no-break space.
     private static bool IsCollapsible(char character) => character is ' ' or '\t' or '\n' or '\r' or '\f';
@@ -406,28 +363,13 @@ public static class TypingEdits
     }
 
     private static PageText? RunAt(PageStructure structure, int place) =>
-        RunIndexAt(structure, place) is { } index ? structure.Texts[index] : null;
-
-    // The run of text place is in or at an edge of, if it's one that's typed in.
-    private static int? RunIndexAt(PageStructure structure, int place)
-    {
-        for (var index = 0; index < structure.Texts.Count; index++)
-        {
-            var run = structure.Texts[index];
-            if (run.Start > place)
-                break;
-            if (place <= run.End && !IsNotTyped(structure, run))
-                return index;
-        }
-
-        return null;
-    }
+        Markup.RunIndexAt(structure, place) is { } index ? structure.Texts[index] : null;
 
     private static int? PreviousRun(PageStructure structure, int index)
     {
         for (var at = index - 1; at >= 0; at--)
         {
-            if (!IsNotTyped(structure, structure.Texts[at]))
+            if (!Markup.IsNotTyped(structure, structure.Texts[at]))
                 return at;
         }
 
@@ -438,47 +380,10 @@ public static class TypingEdits
     {
         for (var at = index + 1; at < structure.Texts.Count; at++)
         {
-            if (!IsNotTyped(structure, structure.Texts[at]))
+            if (!Markup.IsNotTyped(structure, structure.Texts[at]))
                 return at;
         }
 
         return null;
-    }
-
-    // Where an element's end tag starts, when it has one of its own.
-    private static int? EndTagStart(string text, PageElement element)
-    {
-        if (!element.HasEndTag || element.End > text.Length || element.End - element.StartTagEnd < 3)
-            return null;
-        var at = text.LastIndexOf("</", element.End - 1, element.End - element.StartTagEnd, StringComparison.Ordinal);
-        return at >= element.StartTagEnd ? at : null;
-    }
-
-    // Where an element's content ends: at its end tag, or its end when it has none.
-    private static int ContentEnd(string text, PageElement element) => EndTagStart(text, element) ?? element.End;
-
-    // An element's start tag as it's written, without its id, which can't be on two elements; or a plain one, when
-    // the text there isn't its start tag.
-    private static string StartTagWithoutId(string text, PageElement element)
-    {
-        var plain = $"<{element.Name}>";
-        if (element.Start < 0 || element.StartTagEnd > text.Length || element.StartTagEnd <= element.Start || text[element.Start] != '<'
-            || text[element.StartTagEnd - 1] != '>')
-            return plain;
-        var tag = text[element.Start..element.StartTagEnd];
-        if (element.Attributes.FirstOrDefault(attribute => attribute.Name.Equals("id", StringComparison.OrdinalIgnoreCase)) is not { } id)
-            return tag;
-        try
-        {
-            var removal = AttributeEdits.Remove(text, element, id);
-            var at = removal.Offset - element.Start;
-            if (at < 0 || at + removal.Length > tag.Length)
-                return plain;
-            return string.Concat(tag.AsSpan(0, at), removal.Text, tag.AsSpan(at + removal.Length));
-        }
-        catch (AttributeEditException)
-        {
-            return plain;
-        }
     }
 }

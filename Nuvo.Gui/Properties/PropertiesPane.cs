@@ -85,6 +85,15 @@ public sealed class PropertiesPane : Border
 
     internal TextBlock NothingHere => nothingHere;
 
+    /// <summary>Puts the keyboard in the Link box, with its text selected, when it's shown, as after Make Link.</summary>
+    public void FocusLink()
+    {
+        if (!ShowsLink || !IsEffectivelyVisible)
+            return;
+        LinkBox.Focus();
+        LinkBox.SelectAll();
+    }
+
     /// <summary>Shows the controls that suit <paramref name="element"/>, or a hint when it's <see langword="null"/>.</summary>
     public void Show(PageElement? element)
     {

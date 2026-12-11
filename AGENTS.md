@@ -14,8 +14,8 @@ It's early: pages open, are drawn in the Design view, where a click places the c
 arrow keys select, typing, Backspace, and Delete change the text, Enter splits a paragraph, and a click on an
 image or between blocks chooses an element; are edited as HTML in the Code view, with an outline and warnings
 beside them, an inspector for the chosen element's attributes, a Properties panel under the page for its format
-or link, and a tag selector in the status bar; and save. The design view doesn't join blocks or format text yet:
-that goes through the code, the inspector, or Properties.
+or link, a tag selector in the status bar, and a Format menu that makes a selection strong, emphasized, or a
+link; and save. The design view doesn't join blocks yet: that goes through the code.
 The layout below is what exists today; update it as the project grows.
 
 - `Nuvo.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
@@ -43,8 +43,10 @@ The layout below is what exists today; update it as the project grows.
   elements, where each starts and ends, their attributes, its runs of text, and warnings: `PageStructure` uses Html Agility Pack (HAP)
   for where things are, and works out what HAP gets wrong, such as where an element whose end tag is left out ends.
   `Editing/` turns a designer edit into one `TextEdit`: `AttributeEdits` sets, adds, and removes attributes at
-  `PageStructure`'s places, `TagEdits` renames an element in its start and end tags, and `TypingEdits` makes what's
-  typed in the design view, keeping every tag it needn't change, each changing only the characters it has to. `Design/` holds `PageResources`, which finds the stylesheets and images beside a page.
+  `PageStructure`'s places, `TagEdits` renames an element in its start and end tags, `TypingEdits` makes what's
+  typed in the design view, and `FormatEdits` adds or takes away `<strong>`, `<em>`, and links, nesting properly
+  and never around a block, each keeping every tag it needn't change; `Markup` is what they know of HTML's
+  elements. `Design/` holds `PageResources`, which finds the stylesheets and images beside a page.
   `Rendering/` talks to `pgmk`, which draws the design view: `PageTree` is the page as one flat list of
   elements and runs of text that the renderer reads, `DrawnText` works out a run's character references and leads
   each drawn character back to its place in the text, `DesignPage` makes a page ready to draw with the stylesheets

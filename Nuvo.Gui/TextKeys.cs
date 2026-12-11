@@ -31,6 +31,7 @@ public static class TextKeys
     public const string MenuFile = "menu file";
     public const string MenuEdit = "menu edit";
     public const string MenuView = "menu view";
+    public const string MenuFormat = "menu format";
     public const string ItemNewPage = "item new page";
     public const string ItemOpen = "item open";
     public const string ItemSave = "item save";
@@ -42,6 +43,10 @@ public static class TextKeys
     public const string ItemOutline = "item outline";
     public const string ItemInspector = "item inspector";
     public const string ItemProperties = "item properties";
+    public const string ItemStrong = "item strong";
+    public const string ItemEmphasis = "item emphasis";
+    public const string ItemMakeLink = "item make link";
+    public const string ItemRemoveLink = "item remove link";
 
     // Choosing files
     public const string ChooseOpen = "choose open";
@@ -120,6 +125,8 @@ public static class TextKeys
     public const string TagNoEndTag = "tag no end tag";
     public const string TypingNotInText = "typing not in text";
     public const string TypingCrossesBlock = "typing crosses block";
+    public const string FormatNothingSelected = "format nothing selected";
+    public const string FormatNoLink = "format no link";
     public const string StatusDesignFailed = "status design failed";
     public const string StatusRendererStopped = "status renderer stopped";
     public const string StatusRendererStoppedSaying = "status renderer stopped saying";

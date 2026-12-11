@@ -65,9 +65,12 @@ public sealed partial class MainWindow : Window
     private IReadOnlyList<int> tagPath = [];
     private PageStructure? tagPathIn;
     private bool choosingFromTagPath;
-    // What's been typed in the design view and not yet made into edits, oldest first: text, or a key. Each is made
-    // once the page has been read again after the one before, since its places are the reading's.
-    private readonly Queue<(string? Text, TypingKey? Key)> typing = new();
+    // Edits asked for and not yet made, oldest first: what's typed in the design view, and formatting. Each is worked
+    // out once the page has been read again after the one before, since its places are the reading's, from the
+    // reading and the selection's fixed end and caret; null means there's nothing to change.
+    private readonly Queue<Func<PageStructure, int, int, PendingEdit?>> typing = new();
+    // Set by Make Link, so the new link's address is asked for once the page is read with it.
+    private bool focusLinkOnRead;
     // Set while a typed edit is made, so the change isn't taken for someone else's.
     private bool applyingTyping;
 
@@ -139,8 +142,15 @@ public sealed partial class MainWindow : Window
         Design.Attach(render);
         Design.ElementClicked += index => ChooseQuietly(index, Design.Drawn?.Tree.Structure);
         Design.CaretPlaced += PlaceCaretFromDesign;
-        Design.TextTyped += text => Type(text, null);
-        Design.KeyTyped += key => Type(null, key);
+        Design.TextTyped += text => Enqueue((read, anchor, caret) => Typed(TypingEdits.Type(read, anchor, caret, text)));
+        Design.KeyTyped += key => Enqueue((read, anchor, caret) => Typed(key switch
+        {
+            TypingKey.Backspace or TypingKey.Delete when anchor != caret => TypingEdits.Delete(read, anchor, caret),
+            TypingKey.Backspace => TypingEdits.DeleteBefore(read, caret),
+            TypingKey.Delete => TypingEdits.DeleteAfter(read, caret),
+            TypingKey.LineBreak => TypingEdits.Split(read, anchor, caret, lineBreak: true),
+            _ => TypingEdits.Split(read, anchor, caret, lineBreak: false),
+        }));
         Design.RenderFailed += problem => ShowStatus(problem, isProblem: true);
         Inspector.SetAttribute = (attribute, value) =>
             EditChosen((text, element) => AttributeEdits.SetValue(text, element, attribute, value));
@@ -183,6 +193,9 @@ public sealed partial class MainWindow : Window
                      (Key.Z, KeyModifiers.Control, () => Editor.Undo()),
                      (Key.Z, KeyModifiers.Control | KeyModifiers.Shift, () => Editor.Redo()),
                      (Key.Y, KeyModifiers.Control, () => Editor.Redo()),
+                     (Key.B, KeyModifiers.Control, MakeStrong),
+                     (Key.I, KeyModifiers.Control, MakeEmphasis),
+                     (Key.L, KeyModifiers.Control, MakeLink),
                      (Key.Q, KeyModifiers.Control, Close),
                  ])
         {
@@ -635,8 +648,14 @@ public sealed partial class MainWindow : Window
 
         inspectedEdit = null;
         ShowDesignCaret();
+        if (focusLinkOnRead && typing.Count == 0)
+        {
+            focusLinkOnRead = false;
+            Properties.FocusLink();
+        }
+
         // Typing that waited for this reading is made now; the page is drawn once it's all made and read.
-        if (typing.Count > 0 && MakeTyping())
+        if (typing.Count > 0 && MakePending())
             return;
         // Last, once the choice is settled, since drawing can finish at once and show the choice.
         DrawDesign();
@@ -764,19 +783,45 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // Text or a key typed in the design view waits its turn behind what was typed before it.
-    private void Type(string? text, TypingKey? key)
+    // An edit waits its turn behind what was asked for before it.
+    private void Enqueue(Func<PageStructure, int, int, PendingEdit?> make)
     {
-        typing.Enqueue((text, key));
+        typing.Enqueue(make);
         if (typing.Count == 1)
-            MakeTyping();
+            MakePending();
     }
 
-    // Makes what's been typed into edits, one at a time, each against the page as it was read after the one before;
+    private static PendingEdit Typed(TypingEdit typed) => new(typed.Edit, typed.Caret, typed.Caret);
+
+    private static PendingEdit Formatted(FormatEdit formatted) => new(formatted.Edit, formatted.Start, formatted.End);
+
+    private void MakeStrong() => Enqueue((read, anchor, caret) => Formatted(FormatEdits.Toggle(read, anchor, caret, "strong", FormatEdits.Strong)));
+
+    private void MakeEmphasis() => Enqueue((read, anchor, caret) => Formatted(FormatEdits.Toggle(read, anchor, caret, "em", FormatEdits.Emphasis)));
+
+    // Makes the selection a link, or, in one already, chooses it; either way the Properties panel's Link then has the
+    // keyboard for its address, after Dreamweaver's.
+    private void MakeLink() => Enqueue((read, anchor, caret) =>
+    {
+        focusLinkOnRead = true;
+        if (FormatEdits.Around(read, anchor, caret, FormatEdits.Links) is { } link)
+        {
+            ChooseQuietly(link, read);
+            focusLinkOnRead = false;
+            Properties.FocusLink();
+            return null;
+        }
+
+        return Formatted(FormatEdits.Link(read, anchor, caret));
+    });
+
+    private void RemoveLink() => Enqueue((read, anchor, caret) => Formatted(FormatEdits.Unlink(read, anchor, caret)));
+
+    // Makes what's waiting into edits, one at a time, each against the page as it was read after the one before;
     // when the reading is behind, asks for it at once, and goes on when it comes. A refusal is reported, and what was
-    // typed after it is let go.
+    // asked for after it is let go.
     // Returns whether it changed the text.
-    private bool MakeTyping()
+    private bool MakePending()
     {
         var changed = false;
         while (typing.Count > 0)
@@ -788,45 +833,42 @@ public sealed partial class MainWindow : Window
                 return changed;
             }
 
-            var (text, key) = typing.Dequeue();
+            var make = typing.Dequeue();
             var area = Editor.TextArea;
             var caret = area.Caret.Offset;
             var anchor = caret;
             if (!area.Selection.IsEmpty && area.Selection.SurroundingSegment is { } selected)
                 anchor = caret == selected.Offset ? selected.EndOffset : selected.Offset;
 
-            TypingEdit typed;
+            PendingEdit? made;
             try
             {
-                typed = text is not null ? TypingEdits.Type(structure, anchor, caret, text)
-                    : key switch
-                    {
-                        TypingKey.Backspace when anchor != caret => TypingEdits.Delete(structure, anchor, caret),
-                        TypingKey.Delete when anchor != caret => TypingEdits.Delete(structure, anchor, caret),
-                        TypingKey.Backspace => TypingEdits.DeleteBefore(structure, caret),
-                        TypingKey.Delete => TypingEdits.DeleteAfter(structure, caret),
-                        TypingKey.LineBreak => TypingEdits.Split(structure, anchor, caret, lineBreak: true),
-                        _ => TypingEdits.Split(structure, anchor, caret, lineBreak: false),
-                    };
+                made = make(structure, anchor, caret);
             }
-            catch (TypingEditException refusal)
+            catch (Exception refusal) when (refusal is TypingEditException or FormatEditException)
             {
                 typing.Clear();
-                // Backspace at the page's start, or Delete at its end, has nothing to do.
-                if (refusal.Problem != TypingEditProblem.AtEdge)
-                    ShowStatus(Words.Get(refusal.Problem == TypingEditProblem.NotInText ? TextKeys.TypingNotInText : TextKeys.TypingCrossesBlock), isProblem: true);
+                focusLinkOnRead = false;
+                // Backspace at the page's start, or Delete at its end, has nothing to do, and says nothing.
+                if (Refusal(refusal) is { } words)
+                    ShowStatus(words, isProblem: true);
                 return changed;
             }
 
-            if (typed.Edit.IsEmpty)
+            if (made is not { } edit || edit.Edit.IsEmpty)
                 continue;
             applyingTyping = true;
             choosingInDesign = true;
             try
             {
-                Editor.Document.Replace(typed.Edit.Offset, typed.Edit.Length, typed.Edit.Text);
-                area.ClearSelection();
-                area.Caret.Offset = Math.Clamp(typed.Caret, 0, Editor.Document.TextLength);
+                Editor.Document.Replace(edit.Edit.Offset, edit.Edit.Length, edit.Edit.Text);
+                var length = Editor.Document.TextLength;
+                var (newAnchor, newCaret) = (Math.Clamp(edit.Anchor, 0, length), Math.Clamp(edit.Caret, 0, length));
+                area.Caret.Offset = newCaret;
+                if (newAnchor == newCaret)
+                    area.ClearSelection();
+                else
+                    area.Selection = Selection.Create(area, newAnchor, newCaret);
                 if (CodePane.IsVisible)
                     area.Caret.BringCaretToView();
             }
@@ -849,6 +891,17 @@ public sealed partial class MainWindow : Window
 
         return changed;
     }
+
+    // What to say about an edit that was refused, or null when there's nothing to say.
+    private static string? Refusal(Exception exception) => exception switch
+    {
+        TypingEditException { Problem: TypingEditProblem.NotInText } => Words.Get(TextKeys.TypingNotInText),
+        TypingEditException { Problem: TypingEditProblem.CrossesBlock } => Words.Get(TextKeys.TypingCrossesBlock),
+        FormatEditException { Problem: FormatEditProblem.NotInText } => Words.Get(TextKeys.TypingNotInText),
+        FormatEditException { Problem: FormatEditProblem.NothingSelected } => Words.Get(TextKeys.FormatNothingSelected),
+        FormatEditException { Problem: FormatEditProblem.NotFormatted } => Words.Get(TextKeys.FormatNoLink),
+        _ => null,
+    };
 
     // The design view shows the editor's caret and selection while the structure it draws is the text's.
     private void ShowDesignCaret()
@@ -1110,6 +1163,14 @@ public sealed partial class MainWindow : Window
                 new MenuCommand(Words.Get(TextKeys.ItemUndo), () => Editor.Undo(), Ctrl(Key.Z), () => Editor.CanUndo),
                 new MenuCommand(Words.Get(TextKeys.ItemRedo), () => Editor.Redo(), Ctrl(Key.Z, KeyModifiers.Shift), () => Editor.CanRedo),
             ]),
+            new(Words.Get(TextKeys.MenuFormat),
+            [
+                new MenuCommand(Words.Get(TextKeys.ItemStrong), MakeStrong, Ctrl(Key.B)),
+                new MenuCommand(Words.Get(TextKeys.ItemEmphasis), MakeEmphasis, Ctrl(Key.I)),
+                new MenuSeparator(),
+                new MenuCommand(Words.Get(TextKeys.ItemMakeLink), MakeLink, Ctrl(Key.L)),
+                new MenuCommand(Words.Get(TextKeys.ItemRemoveLink), RemoveLink),
+            ]),
             new(Words.Get(TextKeys.MenuView),
             [
                 ViewItem(PageView.Design, TextKeys.ViewDesign),
@@ -1149,3 +1210,6 @@ public sealed partial class MainWindow : Window
             MenuButton.IsVisible = !NativeMenu.GetIsNativeMenuExported(this);
     }
 }
+
+/// <summary>An edit worked out from the page and the selection, and the selection after it.</summary>
+internal readonly record struct PendingEdit(TextEdit Edit, int Anchor, int Caret);
