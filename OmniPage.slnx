@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="OmniPage.Core/OmniPage.Core.csproj" />
+  <Project Path="OmniPage.Gui/OmniPage.Gui.csproj" />
+</Solution>

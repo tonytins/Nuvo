@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "dotnet-guidelines": {
+      "commit": "ad6df1393b89f795516a311e1736a48ed8f749e3",
+      "computedHash": "4deb0eec1189336342240ef749b2896eb2eb91b83b95d1134149ad0c0b3cb036",
+      "skillPath": "skills/dotnet-guidelines/SKILL.md",
+      "source": "tonytins/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
