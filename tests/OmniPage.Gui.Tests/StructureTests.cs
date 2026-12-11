@@ -235,4 +235,19 @@ public sealed class StructureTests
         // The outline of the text in between, which was never there long enough to be read, wasn't shown.
         Assert.Equal([["h2", "h1", "p"]], shown);
     });
+
+    [Fact]
+    public void AChosenElementStaysChosenWhenThePageIsReadAgain() => TestApp.Run(() =>
+    {
+        // Choosing b selects its text, which leaves the caret at its end, inside p.
+        var window = Showing("<p>a <b>bold</b> c</p>\n");
+        window.Outline.SelectedIndex = 1;
+
+        // An edit elsewhere that leaves the selection, as an inspector edit or a change made by another tool does.
+        window.Editor.Document.Insert(window.Editor.Document.TextLength, "<i>x</i>");
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
+
+        Assert.Equal("<b>bold</b>", window.Editor.SelectedText);
+        Assert.Equal(1, window.Outline.SelectedIndex);
+    });
 }

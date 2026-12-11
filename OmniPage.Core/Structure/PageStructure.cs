@@ -102,6 +102,29 @@ public sealed class PageStructure
         return inside ?? endingHere;
     }
 
+    /// <summary>
+    /// The innermost element that holds the whole of <paramref name="start"/> to <paramref name="end"/>, such as a
+    /// selection, or <see langword="null"/>. With nothing between them, it's <see cref="ElementAt"/>'s: a selection
+    /// that's an element's whole text gives that element, where its end alone would give its parent.
+    /// </summary>
+    public int? ElementAround(int start, int end)
+    {
+        if (end <= start)
+            return ElementAt(start);
+        int? around = null;
+        for (var index = 0; index < Elements.Count; index++)
+        {
+            var element = Elements[index];
+            if (element.Start > start)
+                break;
+            // Later elements that hold it are nested deeper, since elements are in the order they start.
+            if (end <= element.End)
+                around = index;
+        }
+
+        return around;
+    }
+
     // An element whose end was trimmed back to its content, or cut off by a tag that never closes, can end before one
     // of its own descendants. Each is stretched to cover them. Elements are in the order they start, so going
     // backwards, an element's descendants all come before it, and their furthest end is gathered one level deeper.

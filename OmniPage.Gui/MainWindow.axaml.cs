@@ -565,12 +565,15 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // The caret's element is chosen in the outline.
+    // The caret's element, or the selection's, is chosen in the outline.
     private void OutlineCaret()
     {
         if (syncingSelection || !StructureIsCurrent)
             return;
-        var index = structure.ElementAt(Editor.CaretOffset);
+        // A selection, such as one the outline made, chooses the element that holds it; the caret is at its end.
+        var index = Editor.SelectionLength > 0
+            ? structure.ElementAround(Editor.SelectionStart, Editor.SelectionStart + Editor.SelectionLength)
+            : structure.ElementAt(Editor.CaretOffset);
         syncingSelection = true;
         try
         {

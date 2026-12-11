@@ -181,6 +181,23 @@ public sealed class PageStructureTests
         Assert.Equal(structure.Text.Length, Only(structure, "tr").End);
     }
 
+    [Theory]
+    [InlineData(5, 16, "b")]   // b's whole text
+    [InlineData(6, 9, "b")]    // inside b
+    [InlineData(2, 9, "p")]    // from before b into it
+    [InlineData(0, 22, "p")]   // p's whole text
+    [InlineData(16, 16, "p")]  // nothing selected, at b's end: p holds the caret
+    public void TheElementAroundASelectionIsTheInnermostThatHoldsAllOfIt(int start, int end, string expected)
+    {
+        var structure = PageStructure.Read("<p>a <b>bold</b> c</p>");
+
+        Assert.Equal(expected, structure.Elements[structure.ElementAround(start, end) ?? -1].Name);
+    }
+
+    [Fact]
+    public void ASelectionOutsideEveryElementHasNone() =>
+        Assert.Null(PageStructure.Read("<b>x</b> words").ElementAround(9, 13));
+
     [Fact]
     public void TextWithoutMarkupHasNoElements()
     {
