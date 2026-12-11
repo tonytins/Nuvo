@@ -23,18 +23,22 @@ struct Flow {
             pictures += other.pictures
         }
 
-        mutating func shift(down: Float) {
+        mutating func shift(right: Float = 0, down: Float) {
             for index in boxes.indices {
+                boxes[index].x += right
                 boxes[index].y += down
             }
             for index in pieces.indices {
+                pieces[index].x += right
                 pieces[index].y += down
                 pieces[index].textTop += down
             }
             for index in markers.indices {
+                markers[index].x += right
                 markers[index].textTop += down
             }
             for index in pictures.indices {
+                pictures[index].x += right
                 pictures[index].y += down
             }
         }
@@ -85,6 +89,25 @@ struct Flow {
         var isSpace = false
     }
 
+    /// A float's margin box, where it was placed.
+    struct PlacedFloat {
+        var side: Style.Side
+        var left: Float
+        var right: Float
+        var top: Float
+        var bottom: Float
+    }
+
+    /// A float laid out in a flow of its own from 0, 0, waiting to be placed.
+    struct FloatContent {
+        var side: Style.Side
+        var clear: Style.Clear
+        /// Its margin box's size.
+        var width: Float
+        var height: Float
+        var output: Output
+    }
+
     /// A picture on the line being filled, placed when the line ends.
     struct LinePicture {
         var box: Int
@@ -124,6 +147,21 @@ struct Flow {
     /// List items' markers, waiting for the first line after them.
     var waitingMarkers: [PageLayout.Marker] = []
 
+    /// The floats that may still be beside what comes, by where they were placed; those wholly above the flow are let
+    /// go. Their boxes are drawn after the flow's own, as CSS paints floats over the blocks they're beside.
+    var floats: [PlacedFloat] = []
+    var floatBoxes: [PageLayout.Box] = []
+    /// How far down the floats placed reach, which the flow's height takes in: each flow is its own block formatting
+    /// context, as the page, a cell, and a float are.
+    var floatBottom: Float = 0
+    /// The top of the last float placed; a float never goes above one before it.
+    var lastFloatTop: Float = 0
+    /// Floats met partway through a line, placed under it when it ends.
+    var waitingFloats: [FloatContent] = []
+    /// Where the line being filled starts, from its block's content left, and how wide it can be beside the floats;
+    /// worked out when it's first needed.
+    var room: (start: Float, width: Float)?
+
     var word: [Character] = []
     var wordWidth: Float = 0
     var runs: [Run] = []
@@ -141,8 +179,8 @@ struct Flow {
         )]
     }
 
-    /// Where the flow's content ends, its last margins included.
-    var height: Float { y + max(0, positive + negative) }
+    /// Where the flow's content ends, its last margins and its floats included.
+    var height: Float { max(y + max(0, positive + negative), floatBottom) }
 
     /// The width of the block content is being placed in.
     var containingWidth: Float { blocks[blocks.count - 1].contentWidth }
@@ -211,6 +249,7 @@ struct Flow {
     mutating func lineBreak(style: Style) {
         commitWord()
         endLine(forcedBy: style)
+        clear(style.clear)
     }
 
     // MARK: Pictures
@@ -224,10 +263,13 @@ struct Flow {
         let border = style.borderWidth
         let outerWidth = width + padding[1] + padding[3] + border[1] + border[3]
         let outerHeight = height + padding[0] + padding[2] + border[0] + border[2]
-        if style.whiteSpace.wraps, lineX > 0, lineX + outerWidth > block.contentWidth {
+        if lineX == 0 {
+            moveBelowFloats(toFit: outerWidth)
+        }
+        if style.whiteSpace.wraps, lineX > 0, lineX + outerWidth > lineRoom().width {
             endLine()
         }
-        let x = block.contentX + lineX
+        let x = block.contentX + lineRoom().start + lineX
         boxes.append(PageLayout.Box(node: node, x: x, y: 0, width: outerWidth, height: outerHeight, style: style, drawsBorders: true))
         pictures.append(PageLayout.Picture(node: node, x: x + border[3] + padding[3], y: 0, width: width, height: height))
         linePictures.append(LinePicture(box: boxes.count - 1, picture: pictures.count - 1, height: outerHeight, topInset: border[0] + padding[0]))
@@ -293,6 +335,7 @@ struct Flow {
         }
 
         collapse(style.margin[0].resolve(containing))
+        clear(style.clear)
         var top: Float?
         // A top border or padding keeps the margins before it from collapsing with what's inside.
         if border[0] + padding[0] > 0 {
@@ -384,7 +427,153 @@ struct Flow {
 
     /// What the flow laid out, once it's finished.
     var output: Output {
-        Output(boxes: boxes, pieces: pieces, markers: markers, pictures: pictures)
+        Output(boxes: boxes + floatBoxes, pieces: pieces, markers: markers, pictures: pictures)
+    }
+
+    // MARK: Floats
+
+    /// Makes the box of `node`, which a flow of its own holds, as tall as the floats inside it, as CSS has a float
+    /// hold its own floats, unless its height is set.
+    mutating func holdFloats(in node: Int, style: Style) {
+        guard style.height == .auto, let index = boxes.firstIndex(where: { $0.node == node }) else {
+            return
+        }
+        let bottom = floatBottom + style.padding[2].resolve(0) + style.borderWidth[2]
+        if bottom > boxes[index].y + boxes[index].height {
+            boxes[index].height = bottom - boxes[index].y
+            y = max(y, bottom)
+            positive = max(positive, style.margin[2].resolve(0))
+        }
+    }
+
+    /// Places a float, laid out apart, as far up and to its side as it fits: beside the floats already there, or below
+    /// them. One met partway through a line goes under the line.
+    mutating func addFloat(_ content: FloatContent) {
+        commitWord()
+        if hasContent {
+            waitingFloats.append(content)
+            return
+        }
+        place(content)
+    }
+
+    /// Takes the room a float needs in a flow that's measuring: it's beside the line's content, as wide as it is.
+    mutating func addMeasuredFloat(width: Float) {
+        commitWord()
+        if lineX > 0, lineX + width > lineRoom().width {
+            endLine()
+        }
+        lineX += width
+        lineEnd = lineX
+        startContent()
+        afterSpace = false
+    }
+
+    private mutating func place(_ content: FloatContent) {
+        let block = blocks[blocks.count - 1]
+        var top = max(y + positive + negative, lastFloatTop)
+        if !content.clear.isEmpty {
+            top = max(top, bottom(of: content.clear))
+        }
+        let height = max(content.height, 0.01)
+        var left = block.contentX
+        var right = block.contentX + block.contentWidth
+        // Each pass moves below at least one float, so it ends.
+        for _ in 0...floats.count {
+            left = block.contentX
+            right = block.contentX + block.contentWidth
+            var lowest: Float?
+            for other in floats where other.top < top + height && other.bottom > top {
+                switch other.side {
+                case .left: left = max(left, other.right)
+                case .right: right = min(right, other.left)
+                }
+                lowest = min(lowest ?? other.bottom, other.bottom)
+            }
+            guard let lowest, right - left < content.width else {
+                break
+            }
+            top = lowest
+        }
+        let x = content.side == .left ? left : right - content.width
+        var output = content.output
+        output.shift(right: x, down: top)
+        floats.append(PlacedFloat(side: content.side, left: x, right: x + content.width, top: top, bottom: top + content.height))
+        lastFloatTop = top
+        floatBottom = max(floatBottom, top + content.height)
+        floatBoxes += output.boxes
+        pieces += output.pieces
+        markers += output.markers
+        pictures += output.pictures
+        widest = max(widest, x + content.width + block.rightInset - self.left)
+        room = nil
+    }
+
+    /// Moves below the floats on `sides`, as `clear` does.
+    private mutating func clear(_ sides: Style.Clear) {
+        guard !sides.isEmpty else {
+            return
+        }
+        let below = bottom(of: sides)
+        if below > y + positive + negative {
+            settle()
+            y = below
+            room = nil
+        }
+    }
+
+    // How far down the floats on `sides` reach.
+    private func bottom(of sides: Style.Clear) -> Float {
+        floats.reduce(0) { lowest, placed in
+            let side: Style.Clear = placed.side == .left ? .left : .right
+            return sides.contains(side) ? max(lowest, placed.bottom) : lowest
+        }
+    }
+
+    // Where the line being filled starts and how wide it can be, beside the floats at its top. Its height isn't known
+    // until it ends, so its block's own text's height stands in.
+    private mutating func lineRoom() -> (start: Float, width: Float) {
+        if let room {
+            return room
+        }
+        let block = blocks[blocks.count - 1]
+        var found = (start: Float(0), width: block.contentWidth)
+        if !floats.isEmpty {
+            let top = y + positive + negative
+            let bottom = top + max(1, block.strut.above + block.strut.below)
+            var left = block.contentX
+            var right = block.contentX + block.contentWidth
+            for placed in floats where placed.top < bottom && placed.bottom > top {
+                switch placed.side {
+                case .left: left = max(left, placed.right)
+                case .right: right = min(right, placed.left)
+                }
+            }
+            found = (left - block.contentX, max(0, right - left))
+        }
+        room = found
+        return found
+    }
+
+    // A line that starts too narrow for what's first on it, beside floats, moves down below them until it fits or
+    // has nothing beside it.
+    private mutating func moveBelowFloats(toFit width: Float) {
+        for _ in 0..<floats.count where lineRoom().width < width {
+            let top = y + positive + negative
+            let block = blocks[blocks.count - 1]
+            let bottom = top + max(1, block.strut.above + block.strut.below)
+            guard let next = floats.filter({ $0.top < bottom && $0.bottom > top }).map(\.bottom).min(), next > top else {
+                return
+            }
+            settle()
+            y = next
+            room = nil
+            // What's on the line so far takes no room, such as collapsed spaces, but it starts where the line does.
+            let start = blocks[blocks.count - 1].contentX + lineRoom().start
+            for index in line.indices {
+                line[index].x = start
+            }
+        }
     }
 
     mutating func append(_ output: Output) {
@@ -465,7 +654,10 @@ struct Flow {
         guard let first = word.first else {
             return
         }
-        if runs[first.run].style.whiteSpace.wraps, lineX > 0, lineX + wordWidth > blocks[blocks.count - 1].contentWidth {
+        if lineX == 0 {
+            moveBelowFloats(toFit: wordWidth)
+        }
+        if runs[first.run].style.whiteSpace.wraps, lineX > 0, lineX + wordWidth > lineRoom().width {
             endLine()
         }
         for character in word {
@@ -492,7 +684,7 @@ struct Flow {
                 node: character.node,
                 start: character.index,
                 end: character.index + character.length,
-                x: block.contentX + lineX,
+                x: block.contentX + lineRoom().start + lineX,
                 y: 0,
                 width: character.advance,
                 height: 0,
@@ -538,10 +730,11 @@ struct Flow {
             settle()
         }
         let block = blocks[blocks.count - 1]
+        let lineRoom = room ?? (0, block.contentWidth)
         let share = block.style.textAlign.share
-        let shift = share > 0 ? max(0, block.contentWidth - lineEnd) * share : 0
+        let shift = share > 0 ? max(0, lineRoom.width - lineEnd) * share : 0
         if hasContent {
-            widest = max(widest, block.contentX + lineEnd + block.rightInset - left)
+            widest = max(widest, block.contentX + lineRoom.start + lineEnd + block.rightInset - left)
         }
         for var piece in line {
             piece.x += shift
@@ -572,6 +765,16 @@ struct Flow {
         below = 0
         hasContent = false
         afterSpace = true
+        room = nil
+        // Floats wholly above what's to come can't be beside it.
+        if floats.contains(where: { $0.bottom <= y }) {
+            floats.removeAll { $0.bottom <= y }
+        }
+        let waiting = waitingFloats
+        waitingFloats.removeAll()
+        for content in waiting {
+            place(content)
+        }
     }
 
     // HTML's whitespace, which collapses; a no-break space doesn't.

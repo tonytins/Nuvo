@@ -231,6 +231,9 @@ public struct Cascade: Sendable {
                 hint("text-align", side == "justify" ? side : "-webkit-\(side)")
             } else if ["p", "h1", "h2", "h3", "h4", "h5", "h6", "caption", "legend"].contains(name) {
                 hint("text-align", side)
+            } else if (name == "img" || name == "table"), side == "left" || side == "right" {
+                // An image or table aligned to a side floats there, with text around it.
+                hint("float", side)
             } else if name == "table" || name == "hr" {
                 switch side {
                 case "center":
@@ -279,6 +282,9 @@ public struct Cascade: Sendable {
             }
         }
 
+        if name == "br", let clear = attributes["clear"]?.trimmingCharacters(in: .whitespaces).lowercased() {
+            hint("clear", clear)
+        }
         if name == "img", let border = length(attributes["border"]), !border.hasSuffix("%") {
             hint("border", "\(border) solid")
         }
@@ -508,6 +514,23 @@ public struct Cascade: Sendable {
         if let maximum = value("max-width")?.lowercased(), maximum != "none",
            let length = Length.parse(maximum, em: em), length != .auto {
             style.maxWidth = length
+        }
+        switch value("float")?.lowercased() {
+        case "left": style.floating = .left
+        case "right": style.floating = .right
+        default: break
+        }
+        if name == "br" {
+            style.floating = nil
+        }
+        if style.floating != nil, style.display == .inline {
+            style.display = .block
+        }
+        switch value("clear")?.lowercased() {
+        case "left": style.clear = .left
+        case "right": style.clear = .right
+        case "both", "all": style.clear = .both
+        default: break
         }
         if let minimum = value("min-width")?.lowercased(), let length = Length.parse(minimum, em: em),
            length != .auto, length.resolve(0) >= 0 {

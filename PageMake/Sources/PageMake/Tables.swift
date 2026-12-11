@@ -27,8 +27,8 @@ extension Builder {
     static let unbounded: Float = 1_000_000
 
     /// Lays out the table `index` in `flow`, or, in a flow that's measuring, takes the room it needs.
-    mutating func table(_ index: Int, style: Style, into flow: inout Flow, tables: Int) {
-        let measure = measure(table: index, style: style, tables: tables)
+    mutating func table(_ index: Int, style: Style, into flow: inout Flow, depth: Int) {
+        let measure = measure(table: index, style: style, depth: depth)
         switch flow.purpose {
         case .narrowest, .widest:
             let width = flow.purpose == .narrowest ? measure.narrowest : measure.widest
@@ -55,7 +55,7 @@ extension Builder {
         }
         width = max(width, measure.narrowest)
 
-        let columns = columns(of: grid, spacing: spacing, tables: tables)
+        let columns = columns(of: grid, spacing: spacing, depth: depth)
         let widths = share(max(0, width - across - gaps), among: columns)
 
         let (x, top) = flow.startAtomic(style: style, width: width)
@@ -67,7 +67,7 @@ extension Builder {
         // Captions go above the rows, as wide as they are.
         for caption in grid.captions {
             var captionFlow = Flow(x: contentX, y: cursor, width: contentWidth, style: style, fonts: fonts)
-            lay([caption], into: &captionFlow, tables: tables)
+            lay([caption], into: &captionFlow, depth: depth)
             captionFlow.finish()
             cursor = captionFlow.height
             output.append(captionFlow.output)
@@ -113,7 +113,7 @@ extension Builder {
                 style: cellStyle,
                 fonts: fonts
             )
-            lay(children[cell.node], into: &cellFlow, tables: tables)
+            lay(children[cell.node], into: &cellFlow, depth: depth)
             cellFlow.finish()
             var height = max(cellFlow.height, above) + below
             if case let .px(pixels) = cellStyle.height {
@@ -296,7 +296,7 @@ extension Builder {
 
     // Cells that span one column set theirs first; a cell spanning more then widens the columns it spans evenly, if
     // they're too narrow for it.
-    private mutating func columns(of grid: Grid, spacing: Float, tables: Int) -> Columns {
+    private mutating func columns(of grid: Grid, spacing: Float, depth: Int) -> Columns {
         let count = grid.columns
         var columns = Columns(
             narrowest: [Float](repeating: 0, count: count),
@@ -307,7 +307,7 @@ extension Builder {
             guard let style = styles[cell.node], cell.column < count else {
                 continue
             }
-            let measure = measure(cell: cell.node, style: style, tables: tables)
+            let measure = measure(cell: cell.node, style: style, depth: depth)
             if cell.columns == 1 {
                 columns.narrowest[cell.column] = max(columns.narrowest[cell.column], measure.narrowest)
                 columns.widest[cell.column] = max(columns.widest[cell.column], measure.widest)
@@ -374,12 +374,12 @@ extension Builder {
 
     /// How narrow and how wide the table can be: its columns' with the spacing between them and its own padding
     /// and borders, held to the width it asks for in pixels.
-    private mutating func measure(table: Int, style: Style, tables: Int) -> (narrowest: Float, widest: Float) {
+    private mutating func measure(table: Int, style: Style, depth: Int) -> (narrowest: Float, widest: Float) {
         if let known = measures[table] {
             return known
         }
         let grid = grid(of: table)
-        let columns = columns(of: grid, spacing: style.borderSpacing, tables: tables)
+        let columns = columns(of: grid, spacing: style.borderSpacing, depth: depth)
         let across = style.padding[1].resolve(0) + style.padding[3].resolve(0) + style.borderWidth[1] + style.borderWidth[3]
         let gaps = grid.columns > 0 ? style.borderSpacing * Float(grid.columns + 1) : 0
         var narrowest = columns.narrowest.reduce(0, +) + gaps + across
@@ -394,16 +394,16 @@ extension Builder {
 
     /// How narrow and how wide a cell can be: what's in it laid out as narrow as it goes, then on as few lines as it
     /// can, with its padding and borders; held to at least the width it asks for in pixels.
-    private mutating func measure(cell: Int, style: Style, tables: Int) -> (narrowest: Float, widest: Float) {
+    private mutating func measure(cell: Int, style: Style, depth: Int) -> (narrowest: Float, widest: Float) {
         if let known = measures[cell] {
             return known
         }
         let across = style.padding[1].resolve(0) + style.padding[3].resolve(0) + style.borderWidth[1] + style.borderWidth[3]
         var narrow = Flow(width: 0, style: style, purpose: .narrowest, fonts: fonts)
-        lay(children[cell], into: &narrow, tables: tables)
+        lay(children[cell], into: &narrow, depth: depth)
         narrow.finish()
         var wide = Flow(width: Self.unbounded, style: style, purpose: .widest, fonts: fonts)
-        lay(children[cell], into: &wide, tables: tables)
+        lay(children[cell], into: &wide, depth: depth)
         wide.finish()
         var narrowest = narrow.widest + across
         var widest = max(narrowest, wide.widest + across)

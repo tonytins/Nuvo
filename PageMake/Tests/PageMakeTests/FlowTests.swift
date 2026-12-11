@@ -378,7 +378,7 @@ struct TableTests {
         // table > tr > td > table ..., deeper than tables are laid out as tables, with text at the bottom.
         var nodes = [Node(name: "html"), Node(name: "body", parent: 0)]
         var parent = 1
-        for _ in 0..<(Builder.maximumTableNesting + 10) {
+        for _ in 0..<(Builder.maximumNesting + 10) {
             nodes.append(Node(name: "table", parent: parent))
             nodes.append(Node(name: "tr", parent: nodes.count - 1))
             nodes.append(Node(name: "td", parent: nodes.count - 1))

@@ -65,7 +65,8 @@ before what's in it, and is an element. pgmk never reads HTML itself; Nuvo does,
 Each element's style comes from CSS's cascade: the built-in stylesheet, then what HTML's old attributes ask for,
 then the page's `<style>` elements and linked stylesheets in the order it has them, then `style` attributes, with
 `!important` above each. The old attributes read are `bgcolor`; `text` on `body`; `<font color size face>`; `width`
-and `height` on tables, cells, rows, images, and rules; `align` on blocks, cells, rows, tables, and rules; `valign`
+and `height` on tables, cells, rows, images, and rules; `align` on blocks, cells, rows, tables, and rules,
+and `left` or `right` on images and tables, which float them; `clear` on `<br>`; `valign`
 and `nowrap` on cells and rows; `border`, `cellpadding`, `cellspacing`, and `bordercolor` on tables; `border` on
 images; `color`, `noshade`, and `size` on rules; `type` on lists and their items; and `hidden`.
 
@@ -79,7 +80,7 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
   repeat; `font-family`, `font-size`, `font-weight`, `font-style`, `font`, and
   `line-height`; `text-decoration`; `text-align`, with browsers' `-webkit-center` and its kin, which move blocks too;
   `white-space`; `list-style-type` and `list-style`'s type; `margin`, `padding`, and `border` and their sides;
-  `width`, `min-width`, `max-width`, and `height` in pixels; `border-spacing`; and `vertical-align` on cells. Anything else is
+  `width`, `min-width`, `max-width`, and `height` in pixels; `float` and `clear`; `border-spacing`; and `vertical-align` on cells. Anything else is
   skipped.
 - **Fonts:** the Liberation fonts (SIL OFL 1.1), Serif, Sans, and Mono, each regular, bold, italic, and bold italic.
   They match the widths of Times New Roman, Arial, and Courier New, so pages of FrontPage's and Dreamweaver's day wrap
@@ -129,8 +130,12 @@ Set `PGMK_TIMING=1` to have it say on standard error how long each part of each 
 
 - The layout is CSS's normal flow, simplified: blocks stack with their vertical margins collapsed, and text fills
   lines that wrap between words and sit on one baseline. A word wider than its line overflows it. `inline-block`s
-  are drawn as inline text; there are no floats or positioning, and an image's `align` and `vertical-align` are
-  ignored. Justified text is drawn to the left.
+  are drawn as inline text, and an image's `vertical-align` is ignored. Justified text is drawn to the left.
+- Floats are laid out in a flow of their own, as wide as they say or shrunk to their content, and placed as high
+  and as far to their side as they fit. Lines beside them are shortened by the floats at their top, and a line too
+  narrow for its first word moves below them. A float met partway through a line goes under it rather than beside
+  it. Blocks go under floats, as CSS has them, but so do tables and blocks with `overflow`, which CSS moves beside
+  them.
 - In a table, text that isn't in a cell, and elements that aren't rows, cells, or captions, aren't drawn, where
   browsers draw them before the table.
 - Inline elements draw their background, but not their margins, padding, or borders. Every border is drawn solid.

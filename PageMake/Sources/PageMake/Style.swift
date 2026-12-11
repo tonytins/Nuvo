@@ -63,6 +63,24 @@ public struct Style: Sendable, Equatable {
         var wraps: Bool { self != .nowrap && self != .pre }
     }
 
+    /// A side a box floats to, or is cleared of.
+    public enum Side: Sendable, Equatable {
+        case left
+        case right
+    }
+
+    /// The sides of floats a box moves below, as CSS's `clear` says.
+    public struct Clear: OptionSet, Sendable, Hashable {
+        public let rawValue: UInt8
+        public init(rawValue: UInt8) {
+            self.rawValue = rawValue
+        }
+
+        public static let left = Clear(rawValue: 1)
+        public static let right = Clear(rawValue: 2)
+        public static let both: Clear = [.left, .right]
+    }
+
     /// How a background image repeats, as CSS's `background-repeat` says.
     public enum BackgroundRepeat: Sendable, Equatable {
         case both
@@ -145,6 +163,9 @@ public struct Style: Sendable, Equatable {
     /// The content's height; `auto` takes what the content needs. A share of a height that isn't set is `auto`.
     public var height: Length = .auto
     public var verticalAlign: VerticalAlign = .middle
+    /// CSS's `float`; `nil` for none. A floating box is a block, whatever its `display`.
+    public var floating: Side?
+    public var clear: Clear = []
 
     /// The page's own style, which everything inherits from.
     public static let page = Style(display: .block)

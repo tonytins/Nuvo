@@ -69,7 +69,7 @@ The layout below is what exists today; update it as the project grows.
   replaced HtmlRenderer; see its [README](PageMake/README.md) for its requests and limits. In
   `Sources/PageMake`, `StyleSheet` and `Selector` read CSS, `Cascade` works out each element's `Style` (its
   built-in stylesheet is CSS too), `PageLayout` lays the page out without raylib, walking it into a `Flow` (blocks,
-  lines, list markers, images) and laying out tables in `Tables`, `Fonts` reads the bundled fonts' metrics,
+  lines, list markers, images, floats) and laying out tables in `Tables` and each float in a flow of its own, `Fonts` reads the bundled fonts' metrics,
   `ImageFile` reads an image's kind and size from its header, and `Renderer` draws with raylib.
 - `tests/Nuvo.Core.Tests` covers `Nuvo.Core`, and `tests/Nuvo.Gui.Tests` covers the app, driving its
   window off-screen with `Avalonia.Headless`, with `FakeRenderer` standing in for pgmk. Each new test project goes under `tests/`, named after the project

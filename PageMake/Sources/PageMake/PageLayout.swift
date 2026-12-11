@@ -107,7 +107,7 @@ public struct PageLayout: Encodable, Sendable {
     public init(nodes: [RenderRequest.Node], width: Float, linked: [Int: String] = [:], images: [Int: ImageSize] = [:], fonts: any Fonts) {
         var builder = Builder(nodes: nodes, linked: linked, images: images, fonts: fonts)
         var flow = Flow(width: width, fonts: fonts)
-        builder.lay(builder.roots, into: &flow, tables: 0)
+        builder.lay(builder.roots, into: &flow, depth: 0)
         flow.finish()
 
         self.width = width
@@ -116,7 +116,7 @@ public struct PageLayout: Encodable, Sendable {
         markers = flow.markers
         pictures = flow.pictures
         texts = builder.texts
-        boxes = flow.boxes + Self.inlineBoxes(pieces: flow.pieces, nodes: nodes, styles: builder.styles)
+        boxes = flow.output.boxes + Self.inlineBoxes(pieces: flow.pieces, nodes: nodes, styles: builder.styles)
 
         // The canvas takes the root's background, or, when it has none, the body's.
         let root = builder.roots.first { builder.names[$0] == "html" }
@@ -225,10 +225,12 @@ struct Builder {
     /// Tables' rows and cells, and the narrowest and widest tables and cells can be, worked out once each.
     var grids: [Int: Grid] = [:]
     var measures: [Int: (narrowest: Float, widest: Float)] = [:]
+    /// Floats' narrowest and widest margin boxes, worked out once each.
+    var floatMeasures: [Int: (narrowest: Float, widest: Float)] = [:]
 
-    /// How deep tables are laid out as tables. Each level lays out the next by calling back into the walk, so it's
-    /// bounded; tables deeper still are laid out as blocks.
-    static let maximumTableNesting = 16
+    /// How deep tables and floats are laid out apart from the flow they're in. Each level lays out the next by calling
+    /// back into the walk, so it's bounded; tables and floats deeper still are laid out as blocks.
+    static let maximumNesting = 16
 
     /// The size an image that can't be read, and has no size of its own, takes.
     static let placeholderSide: Float = 16
@@ -292,8 +294,8 @@ struct Builder {
         return style
     }
 
-    /// Lays `roots`, and what's inside them, into `flow`, inside `tables` tables.
-    mutating func lay(_ roots: [Int], into flow: inout Flow, tables: Int) {
+    /// Lays `roots`, and what's inside them, into `flow`, `depth` tables and floats deep.
+    mutating func lay(_ roots: [Int], into flow: inout Flow, depth: Int) {
         // Walked with a stack, not recursion, so a page nested thousands deep can't overflow the call stack.
         enum Step {
             case enter(Int)
@@ -311,6 +313,10 @@ struct Builder {
                 if style.display == .none {
                     continue
                 }
+                if let side = style.floating, depth < Self.maximumNesting {
+                    float(index, style: style, side: side, into: &flow, depth: depth + 1)
+                    continue
+                }
                 if names[index] == "img" {
                     image(index, style: style, into: &flow)
                     continue
@@ -321,8 +327,8 @@ struct Builder {
                     continue
                 case .inline:
                     break
-                case .table where tables < Self.maximumTableNesting:
-                    table(index, style: style, into: &flow, tables: tables + 1)
+                case .table where depth < Self.maximumNesting:
+                    table(index, style: style, into: &flow, depth: depth + 1)
                     continue
                 case .listItem:
                     flow.enterBlock(node: index, style: style, marker: marker(of: index, style: style))
@@ -338,6 +344,84 @@ struct Builder {
                 }
             }
         }
+    }
+
+    // MARK: Floats
+
+    /// Lays out the float `index` in a flow of its own, as wide as its style says or, when it says nothing, as wide
+    /// as its content needs up to the room there is, CSS's shrink-to-fit; then places it in `flow`. A flow that's
+    /// measuring takes only its width.
+    private mutating func float(_ index: Int, style: Style, side: Style.Side, into flow: inout Flow, depth: Int) {
+        let outer = nodes[index].parent.flatMap { styles[$0] } ?? Style.page
+        let containing: Float = flow.purpose == .layout ? flow.containingWidth : 0
+        // Laid out as the block it is in a flow as wide as its margin box, so shares are worked out here, against the
+        // block it's in, and auto margins are none, as CSS has them for floats.
+        var inner = style
+        inner.floating = nil
+        inner.margin = style.margin.map { $0 == .auto ? .px(0) : .px($0.resolve(containing)) }
+        inner.padding = style.padding.map { .px($0.resolve(containing)) }
+        if case .percent = style.width {
+            inner.width = flow.purpose == .layout ? .px(style.width.resolve(containing)) : .auto
+        }
+        inner.maxWidth = style.maxWidth.map { .px($0.resolve(containing)) }
+        inner.minWidth = style.minWidth.map { .px($0.resolve(containing)) }
+
+        let margins = inner.margin[1].resolve(0) + inner.margin[3].resolve(0)
+        let insets = inner.padding[1].resolve(0) + inner.padding[3].resolve(0) + inner.borderWidth[1] + inner.borderWidth[3]
+        let width: Float
+        if case let .px(pixels) = inner.width, names[index] != "img" {
+            var content = pixels
+            if case let .px(maximum)? = inner.maxWidth {
+                content = min(content, maximum)
+            }
+            if case let .px(minimum)? = inner.minWidth {
+                content = max(content, minimum)
+            }
+            // A table's width is its whole box's.
+            width = max(0, content) + (inner.display == .table ? 0 : insets) + margins
+        } else {
+            let measure = measureFloat(index, style: inner, outer: outer, depth: depth)
+            width = switch flow.purpose {
+            case .narrowest: measure.narrowest
+            case .widest: measure.widest
+            case .layout: min(max(measure.narrowest, containing), measure.widest)
+            }
+        }
+        guard flow.purpose == .layout else {
+            flow.addMeasuredFloat(width: width)
+            return
+        }
+
+        var own = Flow(width: width, style: outer, fonts: fonts)
+        let laid = styles[index]
+        styles[index] = inner
+        lay([index], into: &own, depth: depth)
+        own.finish()
+        own.holdFloats(in: index, style: inner)
+        styles[index] = laid
+        // Its margin box, which is what's beside the flow; what overflows a height it sets is drawn, but takes no room.
+        let height = own.boxes.first { $0.node == index }.map { $0.y + $0.height + inner.margin[2].resolve(0) } ?? own.height
+        flow.addFloat(Flow.FloatContent(side: side, clear: style.clear, width: width, height: height, output: own.output))
+    }
+
+    // How narrow and how wide a float's margin box can be: its content laid out as narrow as it goes, then on as few
+    // lines as it can. Its style is `inner`, which doesn't float, for the time it's measured.
+    private mutating func measureFloat(_ index: Int, style inner: Style, outer: Style, depth: Int) -> (narrowest: Float, widest: Float) {
+        if let known = floatMeasures[index] {
+            return known
+        }
+        let laid = styles[index]
+        styles[index] = inner
+        var narrow = Flow(width: 0, style: outer, purpose: .narrowest, fonts: fonts)
+        lay([index], into: &narrow, depth: depth)
+        narrow.finish()
+        var wide = Flow(width: Self.unbounded, style: outer, purpose: .widest, fonts: fonts)
+        lay([index], into: &wide, depth: depth)
+        wide.finish()
+        styles[index] = laid
+        let measure = (narrowest: narrow.widest, widest: max(narrow.widest, wide.widest))
+        floatMeasures[index] = measure
+        return measure
     }
 
     // HTML drops a newline right after `<pre>`'s start tag, which is the start of its first run of text.
