@@ -56,6 +56,16 @@ public static class TextKeys
 
     // The panes
     public const string DesignNotDrawn = "design not drawn";
+    public const string PaneOutline = "pane outline";
+    public const string PaneWarnings = "pane warnings";
+    public const string OutlineEmpty = "outline empty";
+
+    // What looks wrong in a page's markup
+    public const string WarningNoStartTag = "warning no start tag";
+    public const string WarningNotClosed = "warning not closed";
+    public const string WarningEndTagNotNeeded = "warning end tag not needed";
+    public const string WarningEndTagNotAllowed = "warning end tag not allowed";
+    public const string WarningOther = "warning other";
 
     // The status bar
     public const string StatusStart = "status start";
@@ -66,6 +76,7 @@ public static class TextKeys
     public const string StatusOpenStopped = "status open stopped";
     public const string StatusSaved = "status saved";
     public const string StatusUnsavedFailed = "status unsaved failed";
+    public const string StatusStructureFailed = "status structure failed";
     public const string StatusUnexpected = "status unexpected";
 
     // Why a page couldn't be opened or saved

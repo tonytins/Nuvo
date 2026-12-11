@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
         xmlns:local="using:OmniPage.Gui"
+        xmlns:structure="using:OmniPage.Gui.Structure"
         x:Class="OmniPage.Gui.MainWindow"
         Title="{local:Words 'app name'}"
         Width="1100" Height="720"
@@ -25,21 +26,49 @@
       <TextBlock x:Name="Status" FontSize="12" TextTrimming="CharacterEllipsis" Text="{local:Words 'status start'}"/>
     </Border>
 
-    <!-- The design over its code; MainWindow sets the rows for the view in use. -->
-    <Grid x:Name="Panes" RowDefinitions="*,4,*">
-      <Panel x:Name="CodePane" Grid.Row="2" Background="{DynamicResource inputBackground}">
-        <ae:TextEditor x:Name="Editor"
-                       FontFamily="Cascadia Code,Fira Code,JetBrains Mono,DejaVu Sans Mono,Menlo,Consolas,monospace"
-                       FontSize="13"
-                       ShowLineNumbers="True"
-                       WordWrap="False"
-                       Padding="4,4,0,0"/>
-      </Panel>
-      <GridSplitter x:Name="PaneSplitter" Grid.Row="1" ResizeDirection="Rows"/>
-      <Panel x:Name="DesignPane" Grid.Row="0" Background="{DynamicResource canvasBackground}">
-        <TextBlock Classes="secondary" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   TextWrapping="Wrap" TextAlignment="Center" Text="{local:Words 'design not drawn'}"/>
-      </Panel>
+    <!-- The outline and warnings at the left, after Roundhouse's; the page beside them. -->
+    <Grid ColumnDefinitions="220,4,*">
+      <Border Grid.Column="0" Classes="sidebar">
+        <Grid x:Name="Sidebar" RowDefinitions="Auto,*,Auto,0">
+          <TextBlock Grid.Row="0" Classes="heading" Text="{local:Words 'pane outline'}"/>
+          <Panel Grid.Row="1">
+            <ListBox x:Name="Outline" Classes="compact" Background="Transparent">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="structure:OutlineRow">
+                  <TextBlock Text="{Binding Label}" Margin="{Binding Indent}" TextTrimming="CharacterEllipsis"/>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="OutlineEmpty" Classes="secondary" Margin="10,4" FontSize="12" TextWrapping="Wrap"
+                       Text="{local:Words 'outline empty'}"/>
+          </Panel>
+          <TextBlock x:Name="WarningsHeading" Grid.Row="2" Classes="heading" IsVisible="False"/>
+          <ListBox x:Name="WarningList" Grid.Row="3" Classes="compact" Background="Transparent" IsVisible="False">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="structure:WarningRow">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+      <GridSplitter Grid.Column="1" ResizeDirection="Columns"/>
+      <!-- The design over its code; MainWindow sets the rows for the view in use. -->
+      <Grid x:Name="Panes" Grid.Column="2" RowDefinitions="*,4,*">
+        <Panel x:Name="CodePane" Grid.Row="2" Background="{DynamicResource inputBackground}">
+          <ae:TextEditor x:Name="Editor"
+                         FontFamily="Cascadia Code,Fira Code,JetBrains Mono,DejaVu Sans Mono,Menlo,Consolas,monospace"
+                         FontSize="13"
+                         ShowLineNumbers="True"
+                         WordWrap="False"
+                         Padding="4,4,0,0"/>
+        </Panel>
+        <GridSplitter x:Name="PaneSplitter" Grid.Row="1" ResizeDirection="Rows"/>
+        <Panel x:Name="DesignPane" Grid.Row="0" Background="{DynamicResource canvasBackground}">
+          <TextBlock Classes="secondary" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     TextWrapping="Wrap" TextAlignment="Center" Text="{local:Words 'design not drawn'}"/>
+        </Panel>
+      </Grid>
     </Grid>
   </DockPanel>
 </Window>

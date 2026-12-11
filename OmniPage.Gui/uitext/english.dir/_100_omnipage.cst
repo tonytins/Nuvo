@@ -52,6 +52,16 @@ unsaved cancel ^Cancel^
 
 // The panes
 design not drawn ^Pages aren't drawn here yet. The page's HTML is in Code.^
+pane outline ^Outline^
+pane warnings ^Warnings (%s)^
+outline empty ^This page has no elements yet.^
+
+// What looks wrong in a page's markup. The first %s is the line, the second the markup.
+warning no start tag ^Line %s: %s has no start tag.^
+warning not closed ^Line %s: %s is never closed.^
+warning end tag not needed ^Line %s: %s isn't needed; that element has no end tag.^
+warning end tag not allowed ^Line %s: %s isn't allowed here.^
+warning other ^Line %s: %s looks wrong.^
 
 // The status bar
 status start ^Ready^
@@ -62,6 +72,7 @@ status opened encoding ^Opened %s, which is written in %s. Saving keeps it that 
 status open stopped ^%s wasn't opened, since the page changed while it was being read.^
 status saved ^Saved %s.^
 status unsaved failed ^Couldn't ask about unsaved changes: %s^
+status structure failed ^Couldn't work out the page's outline: %s^
 status unexpected ^Something went wrong: %s^
 
 // Why a page couldn't be opened or saved

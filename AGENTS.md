@@ -6,20 +6,25 @@ OmniPage (a working title) is a website designer in the spirit of FrontPage and 
 Roundhouse, VentureOS's IDE, unified blue toolbar included. It edits `.html` files the way Roundhouse and
 [Depot](https://github.com/tonytins/Depot) edit `.uix` files: by changing the document's text in place.
 
-It's early: pages open, are edited as HTML in the Code view, and save, but the design view doesn't draw them yet.
+It's early: pages open, are edited as HTML in the Code view with an outline and warnings beside it, and save, but
+the design view doesn't draw them yet.
 The layout below is what exists today; update it as the project grows.
 
 - `OmniPage.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
   title bar, the Code view (an AvaloniaEdit editor with TextMate's HTML highlighting) and the Design view, which
-  `PageView` switches between, and the status bar; it opens and saves pages through `OmniPage.Core`, and
-  `UnsavedDialog` asks about unsaved changes. `Menus/` holds the menus, shown in the desktop's global menu bar or
+  `PageView` switches between, the outline and warnings at the left, and the status bar; it opens and saves pages
+  through `OmniPage.Core`, and `UnsavedDialog` asks about unsaved changes. `Structure/` holds `StructureQueue`, which
+  reads a page's structure off the window's thread, and the outline's and warnings' rows. `Menus/` holds the menus, shown in the desktop's global menu bar or
   behind ☰. `WindowTitleBar`, `TitleBarPanel`, `TitleBars`, and `TitleBarStyles.axaml` make Roundhouse's blue
   title bar, which is the toolbar, and `MacTitleBar` centres macOS's window buttons in it. `StartupArguments` reads
   the command line (`OmniPage [page.html]`). `App.axaml` holds the color roles;
   `uitext/english.dir/_100_omnipage.cst` holds the words, which `Words` reads by the keys in `TextKeys`.
 - `OmniPage.Core` is the logic that doesn't need a window, and never references Avalonia. `Pages/` opens and saves
   pages: `PageDocument` reads a file, refusing what's missing, too large, or not text, and saves through a
-  temporary file; `PageEncoding` finds the encoding a file is in and writes it back the same way.
+  temporary file; `PageEncoding` finds the encoding a file is in and writes it back the same way. `Structure/`
+  reads a page's elements, where each starts and ends, their attributes, and warnings: `PageStructure` uses
+  Html Agility Pack (HAP) for where things are, and works out what HAP gets wrong, such as where an element whose
+  end tag is left out ends.
 - `tests/OmniPage.Core.Tests` covers `OmniPage.Core`, and `tests/OmniPage.Gui.Tests` covers the app, driving its
   window off-screen with `Avalonia.Headless`. Each new test project goes under `tests/`, named after the project
   it covers.
@@ -75,7 +80,10 @@ building on top of it.
 - **Report failures explicitly** in the window, in plain words someone can act on. Don't swallow one, substitute
   a silent default, or show success for something that didn't happen.
 - **Don't block the window.** Work that reads or writes files, or could take long on a big page, runs off
-  Avalonia's thread and can't leave the window hung.
+  Avalonia's thread and can't leave the window hung. HAP can take seconds on pathological markup, such as thousands
+  of unclosed elements, and can't be stopped, so pages are read through `StructureQueue`: one read at a time, the
+  newest text winning, after a pause in typing.
+- **Walk trees without recursion.** Pages can nest elements thousands deep; use an explicit stack.
 
 ### Never Lose Work
 
@@ -89,6 +97,9 @@ building on top of it.
   byte, including whitespace, comments, attribute order and quoting, and markup OmniPage doesn't understand.
   OmniPage never reformats a page behind someone's back.
 - **Every change is a change to the text**, typed or designed, so Undo takes it back.
+- **HAP reads; it never writes.** Its own output doesn't reproduce a page exactly, so nothing OmniPage saves comes
+  from it. Take only places from it, and check them against the text: `OuterLength` is wrong wherever an end tag
+  is left out, and `EndNode` counts only when the text there really is that end tag.
 - **Ask about unsaved changes** before closing or opening another document.
 
 ### Design Language

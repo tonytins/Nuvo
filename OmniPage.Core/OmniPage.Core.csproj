@@ -5,4 +5,9 @@
     so it can be tested and reused without one.
   -->
 
+  <ItemGroup>
+    <!-- Reads pages, however broken, into elements with their places in the text. Never used to write a page. -->
+    <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+  </ItemGroup>
+
 </Project>

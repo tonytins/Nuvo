@@ -5,9 +5,12 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using AvaloniaEdit.TextMate;
 using OmniPage.Core.Pages;
+using OmniPage.Core.Structure;
 using OmniPage.Gui.Menus;
+using OmniPage.Gui.Structure;
 using TextMateSharp.Grammars;
 
 namespace OmniPage.Gui;
@@ -28,9 +31,24 @@ public sealed partial class MainWindow : Window
     private int edits;
     private bool closingConfirmed;
     private (bool Unsaved, bool CanUndo, bool CanRedo) shownState;
+    private readonly StructureQueue structures;
+    // Waits for a pause in typing before the page's structure is read again.
+    private readonly DispatcherTimer structureTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private PageStructure structure = PageStructure.Empty;
+    // The edit the structure was read at; it's current only while no edit has come since.
+    private int structureEdit = -1;
+    // Set while the outline and the editor's selection follow each other, so neither answers the other's change.
+    private bool syncingSelection;
 
-    public MainWindow()
+    /// <summary>How tall the warnings list is when there are any.</summary>
+    public const double WarningsHeight = 140;
+
+    public MainWindow() : this(PageStructure.Read) { }
+
+    /// <summary>A window that reads pages' structure with <paramref name="readStructure"/>, such as a test's own.</summary>
+    internal MainWindow(Func<string, PageStructure> readStructure)
     {
+        structures = new(readStructure);
         InitializeComponent();
         viewToggles = new()
         {
@@ -50,7 +68,27 @@ public sealed partial class MainWindow : Window
         {
             edits++;
             ShowEdited();
+            structureTimer.Stop();
+            structureTimer.Start();
         };
+
+        // The outline, the warnings, and the code follow one another.
+        structureTimer.Tick += (_, _) =>
+        {
+            structureTimer.Stop();
+            RequestStructure();
+        };
+        structures.Read += (read, edit) =>
+        {
+            // Text typed since was asked for, or will be after the next pause.
+            if (edit == edits)
+                ShowStructure(read, edit);
+        };
+        structures.Failed += exception =>
+            ShowStatus(Words.Get(TextKeys.StatusStructureFailed, exception.Message), isProblem: true);
+        Outline.SelectionChanged += (_, _) => SelectOutlined();
+        Editor.TextArea.Caret.PositionChanged += (_, _) => OutlineCaret();
+        WarningList.SelectionChanged += (_, _) => GoToWarning();
 
         AskWhatToOpen = AskWhatToOpenAsync;
         AskWhereToSave = AskWhereToSaveAsync;
@@ -98,6 +136,12 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The page's text as it's being edited.</summary>
     public string Text => Editor.Text;
+
+    /// <summary>The page's structure, as last read.</summary>
+    public PageStructure Structure => structure;
+
+    /// <summary>Whether <see cref="Structure"/> was read from the text as it is now.</summary>
+    public bool StructureIsCurrent => structureEdit == edits;
 
     /// <summary>Whether the text differs from what's saved.</summary>
     public bool HasUnsavedChanges => Editor.Text != page.SavedText;
@@ -147,6 +191,21 @@ public sealed partial class MainWindow : Window
                 Words.Get(TextKeys.PageUnencodable, failure.Name, unencodable.Encoding, unencodable.CharacterText, unencodable.CharacterReference),
             _ => Words.Get(TextKeys.PageUnwritable, failure.Name, reason),
         };
+    }
+
+    /// <summary>What to tell someone about a warning on line <paramref name="line"/>.</summary>
+    public static string Describe(PageWarning warning, int line)
+    {
+        ArgumentNullException.ThrowIfNull(warning);
+        var key = warning.Kind switch
+        {
+            PageWarningKind.NoStartTag => TextKeys.WarningNoStartTag,
+            PageWarningKind.NotClosed => TextKeys.WarningNotClosed,
+            PageWarningKind.EndTagNotNeeded => TextKeys.WarningEndTagNotNeeded,
+            PageWarningKind.EndTagNotAllowed => TextKeys.WarningEndTagNotAllowed,
+            _ => TextKeys.WarningOther,
+        };
+        return Words.Get(key, line, warning.Source);
     }
 
     /// <summary>Opens <paramref name="path"/> in the background, as the command line asks; a failure is reported.</summary>
@@ -361,6 +420,86 @@ public sealed partial class MainWindow : Window
         Editor.TextArea.Caret.Offset = 0;
         ShowState();
         ShowStatus(status, isProblem: false);
+        // A new page's outline is wanted now, not after a pause.
+        structureTimer.Stop();
+        RequestStructure();
+    }
+
+    private void RequestStructure() => structures.Request(Editor.Text, edits);
+
+    private void ShowStructure(PageStructure read, int edit)
+    {
+        structure = read;
+        structureEdit = edit;
+        syncingSelection = true;
+        try
+        {
+            Outline.ItemsSource = read.Elements.Select(OutlineRow.For).ToList();
+            OutlineEmpty.IsVisible = read.Elements.Count == 0;
+            var document = Editor.Document;
+            WarningList.ItemsSource = read.Warnings
+                .Select(warning => new WarningRow(Describe(warning, document.GetLineByOffset(Math.Min(warning.Offset, document.TextLength)).LineNumber), warning.Offset))
+                .ToList();
+        }
+        finally
+        {
+            syncingSelection = false;
+        }
+
+        var anyWarnings = read.Warnings.Count > 0;
+        WarningsHeading.Text = Words.Get(TextKeys.PaneWarnings, read.Warnings.Count);
+        WarningsHeading.IsVisible = anyWarnings;
+        WarningList.IsVisible = anyWarnings;
+        Sidebar.RowDefinitions[3].Height = new GridLength(anyWarnings ? WarningsHeight : 0);
+        OutlineCaret();
+    }
+
+    // The outline's choice selects that element's text.
+    private void SelectOutlined()
+    {
+        if (syncingSelection || !StructureIsCurrent || Outline.SelectedIndex is not (>= 0 and var index) || index >= structure.Elements.Count)
+            return;
+        var element = structure.Elements[index];
+        syncingSelection = true;
+        try
+        {
+            Editor.Select(element.Start, element.End - element.Start);
+            var location = Editor.Document.GetLocation(element.Start);
+            Editor.ScrollTo(location.Line, location.Column);
+        }
+        finally
+        {
+            syncingSelection = false;
+        }
+    }
+
+    // The caret's element is chosen in the outline.
+    private void OutlineCaret()
+    {
+        if (syncingSelection || !StructureIsCurrent)
+            return;
+        var index = structure.ElementAt(Editor.CaretOffset);
+        syncingSelection = true;
+        try
+        {
+            Outline.SelectedIndex = index ?? -1;
+            if (index is { } shown)
+                Outline.ScrollIntoView(shown);
+        }
+        finally
+        {
+            syncingSelection = false;
+        }
+    }
+
+    // A warning's choice puts the caret where it is.
+    private void GoToWarning()
+    {
+        if (syncingSelection || !StructureIsCurrent || WarningList.SelectedItem is not WarningRow row)
+            return;
+        Editor.CaretOffset = Math.Clamp(row.Offset, 0, Editor.Document.TextLength);
+        Editor.TextArea.Caret.BringCaretToView();
+        Editor.Focus();
     }
 
     private void ShowSaved()
