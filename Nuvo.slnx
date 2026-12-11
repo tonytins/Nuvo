@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/Nuvo.Core.Tests/Nuvo.Core.Tests.csproj" />
+    <Project Path="tests/Nuvo.Gui.Tests/Nuvo.Gui.Tests.csproj" />
+  </Folder>
+  <Project Path="Nuvo.Core/Nuvo.Core.csproj" />
+  <Project Path="Nuvo.Gui/Nuvo.Gui.csproj" />
+</Solution>

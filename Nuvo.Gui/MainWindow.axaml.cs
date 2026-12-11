@@ -1,0 +1,929 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Platform.Storage;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using AvaloniaEdit.TextMate;
+using FluentIcons.Common;
+using Nuvo.Core.Editing;
+using Nuvo.Core.Pages;
+using Nuvo.Core.Rendering;
+using Nuvo.Core.Structure;
+using Nuvo.Gui.Design;
+using Nuvo.Gui.Inspector;
+using Nuvo.Gui.Menus;
+using Nuvo.Gui.Structure;
+using TextMateSharp.Grammars;
+
+namespace Nuvo.Gui;
+
+/// <summary>
+/// Nuvo's window: Roundhouse's blue bar as the toolbar, the page in Design, Code, or Split view, and a status bar.
+/// It's the glue; what doesn't need a window belongs in Nuvo.Core.
+/// </summary>
+public sealed partial class MainWindow : Window
+{
+    private readonly NativeMenu nativeMenu = new();
+    private readonly Dictionary<PageView, ToggleButton> viewToggles;
+    private PageView view;
+    private PageDocument page = PageDocument.Untitled();
+    // Counts opens and new pages, so an open that finishes after a later one began isn't shown.
+    private int latestOpen;
+    // Counts edits, so an open that finishes after the page was typed in doesn't throw the typing away.
+    private int edits;
+    private bool closingConfirmed;
+    private (bool Unsaved, bool CanUndo, bool CanRedo) shownState;
+    private readonly StructureQueue structures;
+    // Waits for a pause in typing before the page's structure is read again.
+    private readonly DispatcherTimer structureTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private PageStructure structure = PageStructure.Empty;
+    // The edit the structure was read at; it's current only while no edit has come since.
+    private int structureEdit = -1;
+    // Set while the outline and the editor's selection follow each other, so neither answers the other's change.
+    private bool syncingSelection;
+    // Whether the outline and the inspector are shown, and how wide each was last, so hiding one and showing it again
+    // keeps the width it was dragged to.
+    private bool showsOutline = true;
+    private bool showsInspector = true;
+    private GridLength outlineWidth = new(220);
+    private GridLength inspectorWidth = new(260);
+    // The same for the bottom panel's height.
+    private bool showsProperties = true;
+    private GridLength propertiesHeight = new(120);
+    // The outline row the inspector last changed, its tag's name, and the edit that made the change, so the same
+    // element is chosen again once the page has been read, rather than whichever the caret is in.
+    private (int Index, string Name, int Edit)? inspectedEdit;
+    // Set while a click in the design view chooses an element, which needn't be scrolled to: it's under the pointer.
+    private bool choosingInDesign;
+
+    public MainWindow() : this(PageStructure.Read) { }
+
+    /// <summary>A window that reads pages' structure with <paramref name="readStructure"/>, such as a test's own.</summary>
+    internal MainWindow(Func<string, PageStructure> readStructure) : this(readStructure, DesignRenderer.Render) { }
+
+    /// <summary>
+    /// A window that reads pages' structure with <paramref name="readStructure"/> and draws them with
+    /// <paramref name="render"/>, such as a test's stand-in, or draws nothing without one.
+    /// </summary>
+    internal MainWindow(Func<string, PageStructure> readStructure, Func<RenderRequest, Task<RenderReply>>? render)
+    {
+        structures = new(readStructure);
+        InitializeComponent();
+        viewToggles = new()
+        {
+            [PageView.Design] = DesignToggle,
+            [PageView.Code] = CodeToggle,
+            [PageView.Split] = SplitToggle,
+        };
+
+        TitleBar.Attach(this, TitleBars.Merges());
+
+        // HTML highlighting, in colors that follow the light or dark look.
+        RegistryOptions highlightOptions = new(HighlightTheme());
+        var highlighting = Editor.InstallTextMate(highlightOptions);
+        highlighting.SetGrammar(highlightOptions.GetScopeByLanguageId(highlightOptions.GetLanguageByExtension(".html").Id));
+        ActualThemeVariantChanged += (_, _) => highlighting.SetTheme(highlightOptions.LoadTheme(HighlightTheme()));
+        Editor.TextChanged += (_, _) =>
+        {
+            edits++;
+            ShowEdited();
+            structureTimer.Stop();
+            structureTimer.Start();
+        };
+
+        // The outline, the warnings, and the code follow one another.
+        structureTimer.Tick += (_, _) =>
+        {
+            structureTimer.Stop();
+            RequestStructure();
+        };
+        structures.Read += (read, edit) =>
+        {
+            // Text typed since was asked for, or will be after the next pause.
+            if (edit == edits)
+                ShowStructure(read, edit);
+        };
+        structures.Failed += exception =>
+            ShowStatus(Words.Get(TextKeys.StatusStructureFailed, exception.Message), isProblem: true);
+        Outline.SelectionChanged += (_, _) =>
+        {
+            SelectOutlined();
+            // While the outline is being filled or follows the caret, the inspector is shown once that's done.
+            if (!syncingSelection)
+                ShowChosen();
+        };
+        Design.Attach(render);
+        Design.ElementClicked += ChooseFromDesign;
+        Design.RenderFailed += problem => ShowStatus(problem, isProblem: true);
+        Inspector.SetAttribute = (attribute, value) =>
+            EditChosen((text, element) => AttributeEdits.SetValue(text, element, attribute, value));
+        Inspector.AddAttribute = (name, value) =>
+            EditChosen((text, element) => AttributeEdits.Add(text, element, name, value));
+        Inspector.RemoveAttribute = attribute =>
+            EditChosen((text, element) => AttributeEdits.Remove(text, element, attribute));
+        Properties.Rename = name => EditChosen((text, element) => TagEdits.Rename(text, element, name));
+        Properties.SetLink = value => EditChosen((text, element) =>
+            element.Attributes.FirstOrDefault(attribute => string.Equals(attribute.Name, "href", StringComparison.OrdinalIgnoreCase)) is { } href
+                ? AttributeEdits.SetValue(text, element, href, value)
+                : AttributeEdits.Add(text, element, "href", value));
+        Editor.TextArea.Caret.PositionChanged += (_, _) => OutlineCaret();
+        WarningList.SelectionChanged += (_, _) => GoToWarning();
+
+        AskWhatToOpen = AskWhatToOpenAsync;
+        AskWhereToSave = AskWhereToSaveAsync;
+        AskAboutChanges = name => new UnsavedDialog(name).ShowDialog<UnsavedChoice>(this);
+
+        Menus = BuildMenus();
+        NativeMenu.SetMenu(this, nativeMenu);
+        foreach (var (key, modifiers, run) in (ReadOnlySpan<(Key, KeyModifiers, Action)>)
+                 [
+                     (Key.N, KeyModifiers.Control, () => Fire(NewPageAsync)),
+                     (Key.O, KeyModifiers.Control, () => Fire(ChooseAndOpenAsync)),
+                     (Key.S, KeyModifiers.Control, () => Fire(SaveAsync)),
+                     (Key.S, KeyModifiers.Control | KeyModifiers.Shift, () => Fire(ChooseAndSaveAsAsync)),
+                     (Key.W, KeyModifiers.Control, Close),
+                     (Key.Q, KeyModifiers.Control, Close),
+                 ])
+        {
+            // Bound to the window, so they act only when the focused control, such as the editor, hasn't already.
+            // Undo and Redo are the editor's own.
+            KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(key, modifiers), Command = AppMenu.Command(run) });
+        }
+
+        MenuButton.Click += (_, _) =>
+        {
+            var flyout = AppMenu.Flyout(Menus);
+            flyout.Placement = PlacementMode.BottomEdgeAlignedLeft;
+            flyout.ShowAt(MenuButton);
+        };
+        foreach (var (shown, toggle) in viewToggles)
+            toggle.Click += (_, _) => View = shown;
+        OutlineTab.Click += (_, _) => ShowsOutline = !ShowsOutline;
+        InspectorTab.Click += (_, _) => ShowsInspector = !ShowsInspector;
+        PropertiesTab.Click += (_, _) => ShowsProperties = !ShowsProperties;
+        PropertiesGroup.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Panels.PanelGroup.IsOpenProperty)
+                ShowBottom();
+        };
+
+        Closing += OnClosing;
+
+        // Design, as FrontPage and Dreamweaver start.
+        view = PageView.Design;
+        ShowView();
+        ShowSides();
+        ShowWarningCount(0);
+        ShowPage(page, Words.Get(TextKeys.StatusStart));
+    }
+
+    /// <summary>The menus, as the global menu bar and the ☰ button show them.</summary>
+    public IReadOnlyList<AppMenuGroup> Menus { get; }
+
+    /// <summary>The page open.</summary>
+    public PageDocument Page => page;
+
+    /// <summary>The page's text as it's being edited.</summary>
+    public string Text => Editor.Text;
+
+    /// <summary>The page's structure, as last read.</summary>
+    public PageStructure Structure => structure;
+
+    /// <summary>Whether <see cref="Structure"/> was read from the text as it is now.</summary>
+    public bool StructureIsCurrent => structureEdit == edits;
+
+    /// <summary>Whether the text differs from what's saved.</summary>
+    public bool HasUnsavedChanges => Editor.Text != page.SavedText;
+
+    /// <summary>What the status bar says.</summary>
+    public string? StatusText => Status.Text;
+
+    /// <summary>Whether the status bar is reporting a problem.</summary>
+    public bool StatusIsProblem => Status.Classes.Contains("problem");
+
+    /// <summary>Asks which page to open, giving its path, or <see langword="null"/>; tests answer it themselves.</summary>
+    public Func<Task<string?>> AskWhatToOpen { get; set; }
+
+    /// <summary>Asks where to save the page, giving the path, or <see langword="null"/>; tests answer it themselves.</summary>
+    public Func<Task<string?>> AskWhereToSave { get; set; }
+
+    /// <summary>Asks what to do with unsaved changes to the page of this name; tests answer it themselves.</summary>
+    public Func<string, Task<UnsavedChoice>> AskAboutChanges { get; set; }
+
+    /// <summary>How the page is shown: its design, its code, or both.</summary>
+    public PageView View
+    {
+        get => view;
+        set
+        {
+            view = Enum.IsDefined(value) ? value : PageView.Design;
+            ShowView();
+        }
+    }
+
+    /// <summary>Whether the outline and warnings are shown at the left.</summary>
+    public bool ShowsOutline
+    {
+        get => showsOutline;
+        set
+        {
+            if (showsOutline == value)
+                return;
+            showsOutline = value;
+            ShowSides();
+        }
+    }
+
+    /// <summary>Whether the inspector is shown at the right.</summary>
+    public bool ShowsInspector
+    {
+        get => showsInspector;
+        set
+        {
+            if (showsInspector == value)
+                return;
+            showsInspector = value;
+            ShowSides();
+        }
+    }
+
+    /// <summary>
+    /// Whether the bottom panel is shown under the page. It's shown only in Design and Split views, so this is what
+    /// it does there; Code view keeps it either way.
+    /// </summary>
+    public bool ShowsProperties
+    {
+        get => showsProperties;
+        set
+        {
+            if (showsProperties == value)
+                return;
+            showsProperties = value;
+            ShowBottom();
+        }
+    }
+
+    /// <summary>The name a page goes by in titles and messages.</summary>
+    public static string NameOf(PageDocument page) => page.FileName ?? Words.Get(TextKeys.PageUntitled);
+
+    /// <summary>What to tell someone about a page that couldn't be opened or saved.</summary>
+    public static string Describe(PageFileException failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        var reason = failure.InnerException?.Message ?? "";
+        return failure.Problem switch
+        {
+            PageFileProblem.Missing => Words.Get(TextKeys.PageMissing, failure.Path),
+            PageFileProblem.Unreadable => Words.Get(TextKeys.PageUnreadable, failure.Name, reason),
+            PageFileProblem.TooLarge => Words.Get(TextKeys.PageTooLarge, failure.Name,
+                string.Format(CultureInfo.CurrentCulture, "{0:N0} MB", PageDocument.MaximumSize / (1024 * 1024))),
+            PageFileProblem.NotText => Words.Get(TextKeys.PageNotText, failure.Name),
+            PageFileProblem.Unencodable when failure.InnerException is UnencodableTextException unencodable =>
+                Words.Get(TextKeys.PageUnencodable, failure.Name, unencodable.Encoding, unencodable.CharacterText, unencodable.CharacterReference),
+            _ => Words.Get(TextKeys.PageUnwritable, failure.Name, reason),
+        };
+    }
+
+    /// <summary>What to tell someone about an attribute edit that was refused.</summary>
+    public static string Describe(AttributeEditException refusal)
+    {
+        ArgumentNullException.ThrowIfNull(refusal);
+        return refusal.Problem switch
+        {
+            AttributeEditProblem.InvalidName => Words.Get(TextKeys.AttributeInvalidName, refusal.Attribute),
+            AttributeEditProblem.AlreadyThere => Words.Get(TextKeys.AttributeAlreadyThere, refusal.Element, refusal.Attribute),
+            _ => Words.Get(TextKeys.AttributeTagNotFound, refusal.Element),
+        };
+    }
+
+    /// <summary>What to tell someone about a tag edit that was refused.</summary>
+    public static string Describe(TagEditException refusal)
+    {
+        ArgumentNullException.ThrowIfNull(refusal);
+        return refusal.Problem switch
+        {
+            TagEditProblem.InvalidName => Words.Get(TextKeys.TagInvalidName, refusal.Name),
+            TagEditProblem.NoEndTag => Words.Get(TextKeys.TagNoEndTag, refusal.Element),
+            _ => Words.Get(TextKeys.AttributeTagNotFound, refusal.Element),
+        };
+    }
+
+    /// <summary>What to tell someone about a warning on line <paramref name="line"/>.</summary>
+    public static string Describe(PageWarning warning, int line)
+    {
+        ArgumentNullException.ThrowIfNull(warning);
+        var key = warning.Kind switch
+        {
+            PageWarningKind.NoStartTag => TextKeys.WarningNoStartTag,
+            PageWarningKind.NotClosed => TextKeys.WarningNotClosed,
+            PageWarningKind.EndTagNotNeeded => TextKeys.WarningEndTagNotNeeded,
+            PageWarningKind.EndTagNotAllowed => TextKeys.WarningEndTagNotAllowed,
+            _ => TextKeys.WarningOther,
+        };
+        return Words.Get(key, line, warning.Source);
+    }
+
+    /// <summary>Opens <paramref name="path"/> in the background, as the command line asks; a failure is reported.</summary>
+    public void BeginOpen(string path) => Fire(() => OpenAsync(path));
+
+    /// <summary>
+    /// Opens a page in place of the one open, without asking about unsaved changes, which the menu's Open does first.
+    /// The file is read off the window's thread; if another page is opened or the text is edited meanwhile, this one
+    /// isn't shown.
+    /// </summary>
+    /// <returns>Whether it was shown; when it wasn't, the status bar says why.</returns>
+    public async Task<bool> OpenAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var ticket = ++latestOpen;
+        var editsBefore = edits;
+        var name = Path.GetFileName(path);
+        ShowStatus(Words.Get(TextKeys.StatusOpening, name), isProblem: false);
+
+        PageDocument opened;
+        try
+        {
+            opened = await PageDocument.OpenAsync(path);
+        }
+        catch (PageFileException failure)
+        {
+            if (ticket == latestOpen)
+                ShowStatus(Describe(failure), isProblem: true);
+            return false;
+        }
+
+        if (ticket != latestOpen)
+            return false;
+        if (edits != editsBefore)
+        {
+            ShowStatus(Words.Get(TextKeys.StatusOpenStopped, name), isProblem: true);
+            return false;
+        }
+
+        ShowPage(opened, opened.Encoding.IsUtf8
+            ? Words.Get(TextKeys.StatusOpened, NameOf(opened))
+            : Words.Get(TextKeys.StatusOpenedEncoding, NameOf(opened), opened.Encoding));
+        return true;
+    }
+
+    /// <summary>Starts a new, untitled page, after asking about unsaved changes.</summary>
+    /// <returns>Whether it did; not when the unsaved changes were kept.</returns>
+    public async Task<bool> NewPageAsync()
+    {
+        if (!await LetGoOfChangesAsync())
+            return false;
+        latestOpen++;
+        ShowPage(PageDocument.Untitled(), Words.Get(TextKeys.StatusNewPage));
+        return true;
+    }
+
+    /// <summary>
+    /// Saves the text exactly as it is, in the page's encoding; an untitled page asks where it goes.
+    /// </summary>
+    /// <returns>Whether it saved; when it didn't, the status bar says why.</returns>
+    public async Task<bool> SaveAsync()
+    {
+        if (page.IsUntitled)
+            return await ChooseAndSaveAsAsync();
+
+        var saving = page;
+        try
+        {
+            await saving.SaveAsync(Editor.Text);
+        }
+        catch (PageFileException failure)
+        {
+            ShowStatus(Describe(failure), isProblem: true);
+            return false;
+        }
+
+        if (saving == page)
+            ShowSaved();
+        return true;
+    }
+
+    /// <summary>Saves the text to <paramref name="path"/>, which becomes the page's file.</summary>
+    /// <returns>Whether it saved; when it didn't, the status bar says why.</returns>
+    public async Task<bool> SaveAsAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var from = page;
+        PageDocument saved;
+        try
+        {
+            saved = await from.SaveAsAsync(path, Editor.Text);
+        }
+        catch (PageFileException failure)
+        {
+            ShowStatus(Describe(failure), isProblem: true);
+            return false;
+        }
+
+        // Another page may have been opened while it saved; the file was still written.
+        if (from == page)
+        {
+            page = saved;
+            ShowSaved();
+        }
+
+        return true;
+    }
+
+    /// <summary>Reports an exception nothing handled, so the window carries on and says what happened.</summary>
+    public void ShowUnexpected(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        ShowStatus(Words.Get(TextKeys.StatusUnexpected, exception.Message), isProblem: true);
+    }
+
+    private async Task<bool> ChooseAndOpenAsync()
+    {
+        if (!await LetGoOfChangesAsync())
+            return false;
+        return await AskWhatToOpen() is { } path && await OpenAsync(path);
+    }
+
+    /// <summary>Asks where the page goes, and saves it there.</summary>
+    /// <returns>Whether it was saved; not choosing a file is not saving.</returns>
+    private async Task<bool> ChooseAndSaveAsAsync() =>
+        await AskWhereToSave() is { } path && await SaveAsAsync(PageDocument.WithHtmlExtension(path));
+
+    private async Task<string?> AskWhatToOpenAsync()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Words.Get(TextKeys.ChooseOpen),
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType(Words.Get(TextKeys.FilesPages)) { Patterns = ["*.html", "*.htm", "*.xhtml"] },
+                new FilePickerFileType(Words.Get(TextKeys.FilesAll)) { Patterns = ["*"] },
+            ],
+        });
+        return files is [var file] ? file.TryGetLocalPath() : null;
+    }
+
+    private async Task<string?> AskWhereToSaveAsync()
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = Words.Get(TextKeys.ChooseSaveAs),
+            SuggestedFileName = page.FileName ?? "index.html",
+            DefaultExtension = "html",
+            ShowOverwritePrompt = true,
+            FileTypeChoices = [new FilePickerFileType(Words.Get(TextKeys.FilesPages)) { Patterns = ["*.html", "*.htm"] }],
+        });
+        return file?.TryGetLocalPath();
+    }
+
+    // Whether whatever's unsaved has been saved or let go of, asking if there's any.
+    private async Task<bool> LetGoOfChangesAsync()
+    {
+        if (!HasUnsavedChanges)
+            return true;
+        return await AskAboutChanges(NameOf(page)) switch
+        {
+            UnsavedChoice.Save => await SaveAsync(),
+            UnsavedChoice.DontSave => true,
+            _ => false,
+        };
+    }
+
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (closingConfirmed || !HasUnsavedChanges)
+            return;
+        e.Cancel = true;
+        try
+        {
+            if (await LetGoOfChangesAsync())
+            {
+                closingConfirmed = true;
+                Close();
+            }
+        }
+        catch (Exception exception)
+        {
+            // Asking failed, so the window stays open and the work with it.
+            ShowStatus(Words.Get(TextKeys.StatusUnsavedFailed, exception.Message), isProblem: true);
+        }
+    }
+
+    // Runs a command from a menu or a key. Commands report their own failures; anything that slips past is shown
+    // rather than lost, since nothing awaits a command.
+    private async void Fire(Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch (Exception exception)
+        {
+            ShowUnexpected(exception);
+        }
+    }
+
+    private void Fire(Func<Task<bool>> work) => Fire(async () => { await work(); });
+
+    // Shows a page in place of the one open, with nothing to undo.
+    private void ShowPage(PageDocument shown, string status)
+    {
+        page = shown;
+        Editor.Text = shown.SavedText;
+        Editor.Document.UndoStack.ClearAll();
+        Editor.ScrollToHome();
+        Editor.TextArea.Caret.Offset = 0;
+        ShowState();
+        ShowStatus(status, isProblem: false);
+        // A new page's outline is wanted now, not after a pause.
+        structureTimer.Stop();
+        RequestStructure();
+    }
+
+    // The group stays when there are none, so the outline doesn't jump as warnings come and go.
+    private void ShowWarningCount(int count)
+    {
+        WarningsGroup.Title = Words.Get(TextKeys.PaneWarnings, count);
+        WarningsNone.IsVisible = count == 0;
+    }
+
+    private void RequestStructure() => structures.Request(Editor.Text, edits);
+
+    private void ShowStructure(PageStructure read, int edit)
+    {
+        structure = read;
+        structureEdit = edit;
+        syncingSelection = true;
+        try
+        {
+            Outline.ItemsSource = read.Elements.Select(OutlineRow.For).ToList();
+            OutlineEmpty.IsVisible = read.Elements.Count == 0;
+            var document = Editor.Document;
+            WarningList.ItemsSource = read.Warnings
+                .Select(warning => new WarningRow(Describe(warning, document.GetLineByOffset(Math.Min(warning.Offset, document.TextLength)).LineNumber), warning.Offset))
+                .ToList();
+        }
+        finally
+        {
+            syncingSelection = false;
+        }
+
+        ShowWarningCount(read.Warnings.Count);
+
+        // After an inspector edit, the element it changed stays chosen; it's at the same place in the outline,
+        // since an attribute edit adds and removes no elements.
+        if (inspectedEdit is { } changed && changed.Edit == edit && changed.Index < read.Elements.Count
+            && read.Elements[changed.Index].Name == changed.Name)
+        {
+            syncingSelection = true;
+            try
+            {
+                Outline.SelectedIndex = changed.Index;
+            }
+            finally
+            {
+                syncingSelection = false;
+            }
+
+            ShowChosen();
+        }
+        else
+        {
+            OutlineCaret();
+        }
+
+        inspectedEdit = null;
+        // Last, once the choice is settled, since drawing can finish at once and show the choice.
+        DrawDesign();
+    }
+
+    // The inspector and the design view show the outline's choice, as the outline was last filled. The design view
+    // shows it only when it's drawing the same structure, since its places are that structure's.
+    private void ShowChosen()
+    {
+        int? chosen = Outline.SelectedIndex is >= 0 and var index && index < structure.Elements.Count ? index : null;
+        var shown = chosen is { } element ? structure.Elements[element] : null;
+        Inspector.Show(shown);
+        Properties.Show(shown);
+        Design.Choose(chosen, structure, bringIntoView: !choosingInDesign);
+    }
+
+    // Draws the page in the design view when it's shown and isn't drawing this structure already.
+    private void DrawDesign()
+    {
+        if (!DesignPane.IsVisible || Design.Shown == structure)
+            return;
+        var drawing = structure;
+        var folder = page.Path is { } path ? Path.GetDirectoryName(path) : null;
+        Fire(async () =>
+        {
+            await Design.ShowAsync(drawing, folder);
+            if (drawing == structure)
+                ShowChosen();
+        });
+    }
+
+    private void ChooseFromDesign(int index)
+    {
+        // A click on an older drawing would choose by that drawing's places.
+        if (Design.Drawn?.Tree.Structure != structure || index >= structure.Elements.Count)
+            return;
+        choosingInDesign = true;
+        try
+        {
+            Outline.SelectedIndex = index;
+            Outline.ScrollIntoView(index);
+        }
+        finally
+        {
+            choosingInDesign = false;
+        }
+    }
+
+    // Makes an inspector edit to the element it shows, as one change to the text that one Undo takes back, then reads
+    // the page again at once. Refused, it's reported and the page is left as it was.
+    // A designer edit to the chosen element, from the inspector or Properties. After a rename, the element is chosen
+    // again by the selection the outline made, which the edit falls inside, rather than by its old name.
+    private bool EditChosen(Func<string, PageElement, TextEdit> makeEdit)
+    {
+        if (Inspector.Element is not { } element)
+            return false;
+        // The element's places are only right for the text they were read from.
+        if (!StructureIsCurrent)
+        {
+            structureTimer.Stop();
+            RequestStructure();
+            ShowStatus(Words.Get(TextKeys.AttributeBehind), isProblem: true);
+            return false;
+        }
+
+        TextEdit edit;
+        try
+        {
+            edit = makeEdit(Editor.Text, element);
+        }
+        catch (AttributeEditException refusal)
+        {
+            ShowStatus(Describe(refusal), isProblem: true);
+            return false;
+        }
+        catch (TagEditException refusal)
+        {
+            ShowStatus(Describe(refusal), isProblem: true);
+            return false;
+        }
+
+        if (edit.IsEmpty)
+            return true;
+        var index = Outline.SelectedIndex;
+        Editor.Document.Replace(edit.Offset, edit.Length, edit.Text);
+        inspectedEdit = (index, element.Name, edits);
+        structureTimer.Stop();
+        RequestStructure();
+        return true;
+    }
+
+    // The outline's choice selects that element's text.
+    private void SelectOutlined()
+    {
+        if (syncingSelection || !StructureIsCurrent || Outline.SelectedIndex is not (>= 0 and var index) || index >= structure.Elements.Count)
+            return;
+        var element = structure.Elements[index];
+        syncingSelection = true;
+        try
+        {
+            Editor.Select(element.Start, element.End - element.Start);
+            var location = Editor.Document.GetLocation(element.Start);
+            Editor.ScrollTo(location.Line, location.Column);
+        }
+        finally
+        {
+            syncingSelection = false;
+        }
+    }
+
+    // The caret's element, or the selection's, is chosen in the outline.
+    private void OutlineCaret()
+    {
+        if (syncingSelection || !StructureIsCurrent)
+            return;
+        // A selection, such as one the outline made, chooses the element that holds it; the caret is at its end.
+        var index = Editor.SelectionLength > 0
+            ? structure.ElementAround(Editor.SelectionStart, Editor.SelectionStart + Editor.SelectionLength)
+            : structure.ElementAt(Editor.CaretOffset);
+        syncingSelection = true;
+        try
+        {
+            Outline.SelectedIndex = index ?? -1;
+            if (index is { } shown)
+                Outline.ScrollIntoView(shown);
+        }
+        finally
+        {
+            syncingSelection = false;
+        }
+
+        ShowChosen();
+    }
+
+    // A warning's choice puts the caret where it is.
+    private void GoToWarning()
+    {
+        if (syncingSelection || !StructureIsCurrent || WarningList.SelectedItem is not WarningRow row)
+            return;
+        Editor.CaretOffset = Math.Clamp(row.Offset, 0, Editor.Document.TextLength);
+        Editor.TextArea.Caret.BringCaretToView();
+        Editor.Focus();
+    }
+
+    private void ShowSaved()
+    {
+        ShowState();
+        ShowStatus(Words.Get(TextKeys.StatusSaved, NameOf(page)), isProblem: false);
+    }
+
+    // After an edit, the title and menus follow only when what's unsaved or undoable changed, so typing doesn't
+    // rebuild the menus at every key.
+    private void ShowEdited()
+    {
+        if ((HasUnsavedChanges, Editor.CanUndo, Editor.CanRedo) != shownState)
+            ShowState();
+    }
+
+    // Shows what's unsaved and undoable in the title and menus, and remembers it for ShowEdited. Anything that
+    // changes it without an edit, such as saving or opening, must come through here.
+    private void ShowState()
+    {
+        shownState = (HasUnsavedChanges, Editor.CanUndo, Editor.CanRedo);
+        ShowTitle();
+        RefreshMenus();
+    }
+
+    private void ShowTitle() =>
+        Title = Words.Get(HasUnsavedChanges ? TextKeys.TitlePageEdited : TextKeys.TitlePage, NameOf(page));
+
+    private void ShowView()
+    {
+        var showsCode = view is PageView.Code or PageView.Split;
+        var showsDesign = view is PageView.Design or PageView.Split;
+        CodePane.IsVisible = showsCode;
+        DesignPane.IsVisible = showsDesign;
+        PaneSplitter.IsVisible = view == PageView.Split;
+        // A hidden pane gives its row up, so the other fills the window.
+        // The design is above the code.
+        Panes.RowDefinitions[0].Height = showsDesign ? GridLength.Star : new GridLength(0);
+        Panes.RowDefinitions[1].Height = view == PageView.Split ? new GridLength(4) : new GridLength(0);
+        Panes.RowDefinitions[2].Height = showsCode ? GridLength.Star : new GridLength(0);
+
+        // A toggle clicked while on would turn itself off; the view in use always shows as on.
+        foreach (var (shown, toggle) in viewToggles)
+            toggle.IsChecked = shown == view;
+        RefreshMenus();
+        ShowBottom();
+        // The design isn't drawn while it's hidden, so it may be behind the page.
+        DrawDesign();
+    }
+
+    // The bottom panel goes with the design: Design and Split show it, and Code hides it, edge and all. Hidden from its
+    // tab, it keeps its edge so the tab can bring it back; with its group minimized, it's only the title row, and
+    // there's no height to drag. Called from ShowView in the constructor, before the menus exist.
+    private void ShowBottom()
+    {
+        var rows = PageColumn.RowDefinitions;
+        // The splitter may have changed the height since it was set.
+        if (rows[2].Height is { IsAbsolute: true, Value: > 0 } height)
+            propertiesHeight = height;
+
+        var inView = view != PageView.Code;
+        var shown = inView && showsProperties;
+        if (!shown && BottomSide.IsKeyboardFocusWithin)
+            FocusPage();
+        rows[1].Height = new GridLength(inView ? 8 : 0);
+        rows[2].Height = !shown ? new GridLength(0) : PropertiesGroup.IsOpen ? propertiesHeight : GridLength.Auto;
+        BottomEdge.IsVisible = inView;
+        PropertiesTab.IsVisible = inView;
+        BottomSplitter.IsVisible = shown && PropertiesGroup.IsOpen;
+        BottomSide.IsVisible = shown;
+        ShowTab(PropertiesTab, PropertiesTabIcon, showsProperties ? Symbol.CaretDown : Symbol.CaretUp,
+            showsProperties ? TextKeys.EdgeHideProperties : TextKeys.EdgeShowProperties);
+        RefreshMenus();
+    }
+
+    private void ShowSides()
+    {
+        ShowSide(SidebarPane, SidebarSplitter, 0, showsOutline, ref outlineWidth);
+        ShowSide(InspectorSide, InspectorSplitter, 4, showsInspector, ref inspectorWidth);
+        // Each tab's caret points the way its pane would go: toward the window's edge to hide it, back out to show it.
+        ShowTab(OutlineTab, OutlineTabIcon, showsOutline ? Symbol.CaretLeft : Symbol.CaretRight,
+            showsOutline ? TextKeys.EdgeHideOutline : TextKeys.EdgeShowOutline);
+        ShowTab(InspectorTab, InspectorTabIcon, showsInspector ? Symbol.CaretRight : Symbol.CaretLeft,
+            showsInspector ? TextKeys.EdgeHideInspector : TextKeys.EdgeShowInspector);
+        RefreshMenus();
+    }
+
+    private static void ShowTab(Button tab, FluentIcons.Avalonia.SymbolIcon icon, Symbol caret, string key)
+    {
+        icon.Symbol = caret;
+        var words = Words.Get(key);
+        ToolTip.SetTip(tab, words);
+        AutomationProperties.SetName(tab, words);
+    }
+
+    // A hidden side gives its column up, so the page fills the room. Its edge stays, with the tab to bring it back,
+    // but can't be dragged, since there's nothing to size.
+    private void ShowSide(Control pane, GridSplitter splitter, int column, bool shows, ref GridLength width)
+    {
+        var columns = Columns.ColumnDefinitions;
+        if (shows)
+        {
+            columns[column].Width = width;
+        }
+        else
+        {
+            // The splitter may have changed it since it was shown.
+            if (pane.IsVisible && columns[column].Width.Value > 0)
+                width = columns[column].Width;
+            // Typing mustn't go on into a pane that can't be seen.
+            if (pane.IsKeyboardFocusWithin)
+                FocusPage();
+            columns[column].Width = new GridLength(0);
+        }
+
+        pane.IsVisible = shows;
+        splitter.IsVisible = shows;
+    }
+
+    private void FocusPage()
+    {
+        if (CodePane.IsVisible)
+            Editor.TextArea.Focus();
+        else
+            Focus();
+    }
+
+    private List<AppMenuGroup> BuildMenus()
+    {
+        KeyGesture Ctrl(Key key, KeyModifiers more = KeyModifiers.None) => new(key, KeyModifiers.Control | more);
+        MenuCommand ViewItem(PageView shown, string key) => new(Words.Get(key), () => View = shown, IsChecked: () => View == shown);
+
+        return
+        [
+            new(Words.Get(TextKeys.MenuFile),
+            [
+                new MenuCommand(Words.Get(TextKeys.ItemNewPage), () => Fire(NewPageAsync), Ctrl(Key.N)),
+                new MenuCommand(Words.Get(TextKeys.ItemOpen), () => Fire(ChooseAndOpenAsync), Ctrl(Key.O)),
+                new MenuSeparator(),
+                new MenuCommand(Words.Get(TextKeys.ItemSave), () => Fire(SaveAsync), Ctrl(Key.S), () => HasUnsavedChanges || page.IsUntitled),
+                new MenuCommand(Words.Get(TextKeys.ItemSaveAs), () => Fire(ChooseAndSaveAsAsync), Ctrl(Key.S, KeyModifiers.Shift)),
+                new MenuSeparator(),
+                new MenuCommand(Words.Get(TextKeys.ItemCloseWindow), Close, Ctrl(Key.W)),
+                new MenuCommand(Words.Get(TextKeys.ItemQuit), Close, Ctrl(Key.Q)),
+            ]),
+            new(Words.Get(TextKeys.MenuEdit),
+            [
+                new MenuCommand(Words.Get(TextKeys.ItemUndo), () => Editor.Undo(), Ctrl(Key.Z), () => Editor.CanUndo),
+                new MenuCommand(Words.Get(TextKeys.ItemRedo), () => Editor.Redo(), Ctrl(Key.Z, KeyModifiers.Shift), () => Editor.CanRedo),
+            ]),
+            new(Words.Get(TextKeys.MenuView),
+            [
+                ViewItem(PageView.Design, TextKeys.ViewDesign),
+                ViewItem(PageView.Code, TextKeys.ViewCode),
+                ViewItem(PageView.Split, TextKeys.ViewSplit),
+                new MenuSeparator(),
+                new MenuCommand(Words.Get(TextKeys.ItemOutline), () => ShowsOutline = !ShowsOutline, IsChecked: () => ShowsOutline),
+                new MenuCommand(Words.Get(TextKeys.ItemInspector), () => ShowsInspector = !ShowsInspector, IsChecked: () => ShowsInspector),
+                new MenuCommand(Words.Get(TextKeys.ItemProperties), () => ShowsProperties = !ShowsProperties,
+                    IsEnabled: () => View != PageView.Code, IsChecked: () => ShowsProperties),
+            ]),
+        ];
+    }
+
+    // The global menu bar holds a copy of the menus, so it's filled again whenever what's enabled or checked changes.
+    // Menus is null only while the constructor builds it.
+    private void RefreshMenus()
+    {
+        if (Menus is not null)
+            AppMenu.Fill(nativeMenu, Menus);
+    }
+
+    private void ShowStatus(string message, bool isProblem)
+    {
+        Status.Text = message;
+        Status.Classes.Set("problem", isProblem);
+    }
+
+    private ThemeName HighlightTheme() => ActualThemeVariant == ThemeVariant.Dark ? ThemeName.DarkPlus : ThemeName.LightPlus;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        // Where the desktop shows the menus in its own menu bar, ☰ would only repeat them. MenuButton is null while
+        // InitializeComponent loads the window.
+        if (change.Property == NativeMenu.IsNativeMenuExportedProperty && MenuButton is not null)
+            MenuButton.IsVisible = !NativeMenu.GetIsNativeMenuExported(this);
+    }
+}

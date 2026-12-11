@@ -1,0 +1,96 @@
+<!--
+  The look of WindowTitleBar, Roundhouse's coloured bar, and the frame Avalonia draws around the window where the bar
+  is its title bar on Linux. From Roundhouse.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Nuvo.Gui">
+  <Styles.Resources>
+    <!--
+      Where the bar is the title bar on Linux, Avalonia draws the window's frame so the window manager doesn't add its
+      own title bar above. The frame keeps its edges for resizing and draws nothing else: the bar holds the title and
+      the buttons.
+    -->
+    <ControlTheme x:Key="FrameOnly" TargetType="WindowDrawnDecorations">
+      <Setter Property="DefaultTitleBarHeight" Value="44"/>
+      <Setter Property="DefaultFrameThickness" Value="4"/>
+      <Setter Property="DefaultShadowThickness" Value="0"/>
+      <Setter Property="Template">
+        <WindowDrawnDecorationsTemplate>
+          <WindowDrawnDecorationsContent/>
+        </WindowDrawnDecorationsTemplate>
+      </Setter>
+    </ControlTheme>
+  </Styles.Resources>
+
+  <!--
+    The window buttons Nuvo draws on Linux, Windows-style after Depot's: the bar's full height, square, with white
+    glyphs on the bar's colour and Windows 11's close red under the pointer. macOS and Windows draw their own.
+  -->
+  <Style Selector="local|WindowTitleBar Button.caption">
+    <Setter Property="Width" Value="46"/>
+    <Setter Property="Height" Value="44"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="CornerRadius" Value="0"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar Button.caption Path">
+    <Setter Property="Stroke" Value="White"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar Button.caption:disabled Path">
+    <Setter Property="Stroke" Value="#80FFFFFF"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar Button.caption:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#33FFFFFF"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar Button.caption:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#4DFFFFFF"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar Button.caption:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <!-- Windows 11's close red, an exact color. -->
+  <Style Selector="local|WindowTitleBar Button.caption.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#C42B1C"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar Button.caption.close:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#A32417"/>
+  </Style>
+
+  <!-- The bar's buttons sit on its colour, so they're flat and white, and only show themselves under the pointer. -->
+  <Style Selector="local|WindowTitleBar :is(Button).bar">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="10,4"/>
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar :is(Button).bar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#33FFFFFF"/>
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar :is(Button).bar:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#4DFFFFFF"/>
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar ToggleButton.bar:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#40FFFFFF"/>
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar :is(Button).bar:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="#80FFFFFF"/>
+  </Style>
+
+  <!-- The bar's title: white, and in the font's own line height, so no glyph is cut. -->
+  <Style Selector="local|WindowTitleBar TextBlock.barTitle">
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+</Styles>

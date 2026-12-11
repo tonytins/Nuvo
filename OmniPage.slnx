@@ -1,8 +1,0 @@
-<Solution>
-  <Folder Name="/tests/">
-    <Project Path="tests/OmniPage.Core.Tests/OmniPage.Core.Tests.csproj" />
-    <Project Path="tests/OmniPage.Gui.Tests/OmniPage.Gui.Tests.csproj" />
-  </Folder>
-  <Project Path="OmniPage.Core/OmniPage.Core.csproj" />
-  <Project Path="OmniPage.Gui/OmniPage.Gui.csproj" />
-</Solution>

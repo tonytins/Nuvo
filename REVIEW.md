@@ -1,6 +1,6 @@
 # Review Guide
 
-Use this checklist when reviewing a change to OmniPage. It follows
+Use this checklist when reviewing a change to Nuvo. It follows
 [VentureOS's](https://github.com/tonytins/VentureOS/blob/main/REVIEW.md) and
 [Depot's](https://github.com/tonytins/Depot/blob/main/REVIEW.md), with checks for a designer that edits HTML in
 place. The rules it checks against are in [AGENTS.md](AGENTS.md).
@@ -9,21 +9,21 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
 
 - Read the change description and the relevant code, tests, and docs.
 - Identify what the change is meant to do for someone building a website.
-- Run `dotnet build OmniPage.slnx` and every test project under `tests/`:
-  `dotnet test --project tests/OmniPage.Core.Tests` and `dotnet test --project tests/OmniPage.Gui.Tests`.
-- When the change affects what OmniPage shows or how it responds, run it and look. Report checks that couldn't be
+- Run `dotnet build Nuvo.slnx` and every test project under `tests/`:
+  `dotnet test --project tests/Nuvo.Core.Tests` and `dotnet test --project tests/Nuvo.Gui.Tests`.
+- When the change affects what Nuvo shows or how it responds, run it and look. Report checks that couldn't be
   run.
 
 ## Review checklist
 
 - Does the behavior match the stated intent, including empty files, broken markup, files that aren't HTML, and
   sizes at or past a limit?
-- **Stability:** Can anything in the change crash OmniPage? Look for the null-forgiving `!`, `.First()`,
+- **Stability:** Can anything in the change crash Nuvo? Look for the null-forgiving `!`, `.First()`,
   `.Single()`, `.Parse` on outside text, unchecked indexes and `Substring`s, direct casts, and reachable
   `NotImplementedException`s on paths that a file, a path, or user input can reach.
 - **Markup:** Does reading HTML still accept anything, unclosed, misnested, or unknown, without throwing? Is what
-  OmniPage can't design still shown and editable as text?
-- **Failures:** Is every new failure reported in the window, in plain words, with OmniPage still running and the
+  Nuvo can't design still shown and editable as text?
+- **Failures:** Is every new failure reported in the window, in plain words, with Nuvo still running and the
   document as it was? Is anything swallowed, replaced with a silent default, or shown as a success? Does the
   change lean on the last-resort handler instead of handling errors where they happen?
 - **Boundaries:** Are files, command-line arguments, and settings validated before use? Are sizes checked before a
@@ -43,8 +43,8 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
 - **Design Language:** Does new interface draw with the roles in `App.axaml`, put its words in the table, and speak
   in a plain voice? Do window buttons still follow the platform? Does the toolbar keep only what's used constantly, with the rest in the
   menus?
-- **Words in tests:** Does a test copy the table's words, or re-test CSTNet, rather than check OmniPage by its keys?
-- **Placement:** Does logic that doesn't need a window live in `OmniPage.Core`, with tests? Does `OmniPage.Core`
+- **Words in tests:** Does a test copy the table's words, or re-test CSTNet, rather than check Nuvo by its keys?
+- **Placement:** Does logic that doesn't need a window live in `Nuvo.Core`, with tests? Does `Nuvo.Core`
   still avoid Avalonia?
 - **Threads:** Does code that touches Avalonia run on its thread, tests included?
 - **Dependencies:** Are new packages or version bumps called out, approved, and kept in a change of their own?
@@ -56,7 +56,7 @@ place. The rules it checks against are in [AGENTS.md](AGENTS.md).
 - Report concrete correctness, stability, data-loss, or missing-test concerns; don't block on style.
 - Make each comment specific and actionable: the smallest relevant location, the impact, and a useful next step.
 - Prioritize findings by impact:
-  - **Blocking**: crashes OmniPage, loses or damages someone's page, or stops it building.
+  - **Blocking**: crashes Nuvo, loses or damages someone's page, or stops it building.
   - **High**: breaks opening, editing, or saving, rewrites markup the author didn't touch, or lets outside input
     reach code that can throw unhandled.
   - **Medium**: a limited but meaningful behavior or reliability issue, or docs describing something that isn't

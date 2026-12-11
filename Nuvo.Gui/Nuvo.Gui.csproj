@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Nuvo, a website designer in the spirit of FrontPage and Dreamweaver. Its shell comes from Roundhouse,
+    VentureOS's IDE, by way of Depot.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Nuvo</AssemblyName>
+    <RootNamespace>Nuvo.Gui</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
+      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+    </PackageReference>
+    <!-- The Code view: the page's HTML, highlighted with TextMate's HTML grammar, as Depot's editor is. -->
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+    <PackageReference Include="AvaloniaEdit.TextMate" Version="12.0.0" />
+    <!-- Nuvo's words, in uitext. -->
+    <PackageReference Include="CSTNet" Version="2.1.200" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.345" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Nuvo's words, read beside the app so a label changes without a rebuild. -->
+    <None Include="uitext\**\*.cst" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The tests reach the window's named controls, which Avalonia generates as internal fields. -->
+    <InternalsVisibleTo Include="Nuvo.Gui.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Nuvo.Core/Nuvo.Core.csproj" />
+  </ItemGroup>
+
+</Project>

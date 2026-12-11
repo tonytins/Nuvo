@@ -3,7 +3,7 @@ import Foundation
 /// One line of `pgmk --serve`'s input: a page's tree, how wide to lay it out, which part of it to draw, and
 /// where to write the picture.
 ///
-/// OmniPage reads the HTML and sends its elements and runs of text as one list in the order they're written, each
+/// Nuvo reads the HTML and sends its elements and runs of text as one list in the order they're written, each
 /// naming its parent by its place in the list. pgmk never reads HTML itself.
 public struct RenderRequest: Codable, Sendable, Equatable {
     /// An element, with its `name` and `attributes`, or a run of text, with its `text` as it's drawn (references
@@ -25,10 +25,10 @@ public struct RenderRequest: Codable, Sendable, Equatable {
     }
 
     public var nodes: [Node]
-    /// The text of each stylesheet a `<link>` names, by the link's node, as a string; OmniPage reads them, since
+    /// The text of each stylesheet a `<link>` names, by the link's node, as a string; Nuvo reads them, since
     /// pgmk reads nothing but its requests.
     public var stylesheets: [String: String]?
-    /// The file of each image an `<img>` names that OmniPage found beside the page, by the image's node, as a string.
+    /// The file of each image an `<img>` names that Nuvo found beside the page, by the image's node, as a string.
     /// pgmk reads only these files, and draws the rest as placeholders.
     public var images: [String: String]?
     /// How wide the page is laid out, in pixels.
@@ -56,7 +56,7 @@ public struct RenderRequest: Codable, Sendable, Equatable {
     /// The largest side of a picture, in pixels.
     public static let maximumSide: Float = 8192
 
-    /// The most nodes a page may have, far beyond the longest page OmniPage draws, so a runaway request is refused.
+    /// The most nodes a page may have, far beyond the longest page Nuvo draws, so a runaway request is refused.
     public static let maximumNodes = 1_000_000
 
     /// The linked stylesheets by node, once ``validate()`` has checked them.

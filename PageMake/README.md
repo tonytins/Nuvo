@@ -1,15 +1,15 @@
 # PageMake
 
-PageMake's program, `pgmk`, lays out and draws a page for OmniPage's design view with
+PageMake's program, `pgmk`, lays out and draws a page for Nuvo's design view with
 [raylib-swift](https://github.com/tonytins/raylib-swift), writes the picture as a PNG, and reports as JSON where it
 drew every element and every character. That map is what lets the design view say which element and which character
 are under the mouse, which HtmlRenderer, the design view's renderer before it, kept to itself.
 
 It began as [Depot](https://github.com/tonytins/Depot)'s `depot-render`, without Hudini, and it's early: it draws
 blocks, lines of text, lists, tables, and images, styled by CSS, the page's own and a built-in stylesheet after
-browsers'. OmniPage's design view draws with it.
+browsers'. Nuvo's design view draws with it.
 
-It runs in its own process, so a page that's too much for it costs a picture, not OmniPage's window. It never reads
+It runs in its own process, so a page that's too much for it costs a picture, not Nuvo's window. It never reads
 anything from the web: it draws only what the request carries, and the image files it names.
 
 It needs a display, even though its window stays hidden, since raylib needs one to draw. Without a desktop, run it
@@ -26,7 +26,7 @@ On Linux, install the X11 and GL development headers raylib-swift's README lists
 resources of the `PageMake` target, so its bundle, `PageMake_PageMake.bundle` on macOS and
 `PageMake_PageMake.resources` on Linux, must stay beside the program.
 
-OmniPage finds it through `PGMK` when that's set, then beside OmniPage, then as a build in this folder
+Nuvo finds it through `PGMK` when that's set, then beside Nuvo, then as a build in this folder
 (the newer of `.build/release` and `.build/debug`), then on the `PATH`.
 
 ## Requests
@@ -43,8 +43,8 @@ accepted, and is what it always does.
 | Field | |
 | --- | --- |
 | `nodes` | The page: its elements and runs of text, in the order they're written. Required. |
-| `stylesheets` | The text of each stylesheet a `<link rel="stylesheet">` names, by the link's place in `nodes`, as a string: `{"4": "p { color: red }"}`. OmniPage reads them; a link without one is left out. |
-| `images` | The full path of each image an `<img>` names, by the image's place in `nodes`, as a string: `{"7": "/site/logo.png"}`. OmniPage finds them beside the page; an image without one is drawn as a placeholder. |
+| `stylesheets` | The text of each stylesheet a `<link rel="stylesheet">` names, by the link's place in `nodes`, as a string: `{"4": "p { color: red }"}`. Nuvo reads them; a link without one is left out. |
+| `images` | The full path of each image an `<img>` names, by the image's place in `nodes`, as a string: `{"7": "/site/logo.png"}`. Nuvo finds them beside the page; an image without one is drawn as a placeholder. |
 | `width` | How wide to lay the page out, in pixels, from 1 to 8192. Required. |
 | `top` | How far down the page the picture starts: how far it's scrolled. Defaults to 0. |
 | `height` | How tall the picture is, from 1 to 8192: the part of the page that shows. Required. |
@@ -53,7 +53,7 @@ accepted, and is what it always does.
 Each node is an element, `{"name": "p", "attributes": {"class": "note"}}`, or a run of text, `{"text": "Café"}`, with
 character references already worked out in both. An element's attributes are named in lower case, the first of two
 with one name winning. Either can have a `parent`: the node it's in, by its place in the list. A parent always comes
-before what's in it, and is an element. pgmk never reads HTML itself; OmniPage does, and sends the tree.
+before what's in it, and is an element. pgmk never reads HTML itself; Nuvo does, and sends the tree.
 
 ```json
 {"nodes": [{"name": "body"}, {"name": "p", "attributes": {"style": "color: navy"}, "parent": 0}, {"text": "Hello", "parent": 1}], "width": 800, "height": 600, "output": "/tmp/page.png"}
@@ -96,7 +96,7 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
   tall as their row, and sit at its top, middle, or bottom. Rows can be in `<thead>`, `<tbody>`, and `<tfoot>`, and
   captions go above. Borders are separate, `border-spacing` apart, never collapsed. Tables nested more than 16 deep
   are laid out as blocks.
-- **Images:** the PNG, GIF, BMP, and QOI files OmniPage names are drawn. An image takes its own size, or what its
+- **Images:** the PNG, GIF, BMP, and QOI files Nuvo names are drawn. An image takes its own size, or what its
   style and attributes give it, keeping its shape when only one side is given, then its `max-width`. Its bottom sits
   on the baseline. JPEG and WebP files take their place at their own size but are drawn as a pale box, since raylib
   is built without them; so is any image that's missing, unreadable, over 8 MB, or over 8,192 pixels a side, at the

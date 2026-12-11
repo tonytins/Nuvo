@@ -2,7 +2,8 @@
 
 ## Project Structure
 
-OmniPage (a working title) is a website designer in the spirit of FrontPage and Dreamweaver. Its look comes from
+Nuvo is a website designer in the spirit of FrontPage and Dreamweaver, named in homage to
+[Nvu](https://en.wikipedia.org/wiki/Nvu), Mozilla's short-lived editor. Its look comes from
 Roundhouse, VentureOS's IDE, unified blue toolbar included. It edits `.html` files the way Roundhouse and
 [Depot](https://github.com/tonytins/Depot) edit `.uix` files: by changing the document's text in place.
 
@@ -12,11 +13,11 @@ and a Properties panel under the page for its format or link, and save. The desi
 yet: changes go through the code, the inspector, or Properties.
 The layout below is what exists today; update it as the project grows.
 
-- `OmniPage.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
+- `Nuvo.Gui` is the app, in C# with Avalonia (.NET 10), for Linux, macOS, and Windows. `MainWindow` holds the
   title bar, the Code view (an AvaloniaEdit editor with TextMate's HTML highlighting) and the Design view, which
   `PageView` switches between, the outline and warnings at the left, the inspector at the right, the Properties
   panel under the page in Design and Split views (the View menu, or the tab on its edge, hides any of the three),
-  and the status bar; it opens and saves pages through `OmniPage.Core`, and `UnsavedDialog` asks about unsaved
+  and the status bar; it opens and saves pages through `Nuvo.Core`, and `UnsavedDialog` asks about unsaved
   changes. `Structure/` holds `StructureQueue`, which reads a page's structure off the window's thread, and the
   outline's and warnings' rows. `Design/` holds `DesignView`, which shows the page as pgmk draws it,
   asking for the part that shows as it's scrolled, chooses the element under a click from the renderer's map, and
@@ -28,9 +29,9 @@ The layout below is what exists today; update it as the project grows.
   set, add, or remove them. `Menus/` holds the menus, shown in the desktop's global menu bar or behind ☰.
   `WindowTitleBar`, `TitleBarPanel`, `TitleBars`, and `TitleBarStyles.axaml` make Roundhouse's blue title bar, which
   is the toolbar, and `MacTitleBar` centres macOS's window buttons in it. `StartupArguments` reads the command line
-  (`OmniPage [page.html]`). `App.axaml` holds the color roles; `uitext/english.dir/_100_omnipage.cst` holds the
+  (`Nuvo [page.html]`). `App.axaml` holds the color roles; `uitext/english.dir/_100_nuvo.cst` holds the
   words, which `Words` reads by the keys in `TextKeys`.
-- `OmniPage.Core` is the logic that doesn't need a window, and never references Avalonia. `Pages/` opens and saves
+- `Nuvo.Core` is the logic that doesn't need a window, and never references Avalonia. `Pages/` opens and saves
   pages: `PageDocument` reads a file, refusing what's missing, too large, or not text, and saves through a temporary
   file; `PageEncoding` finds the encoding a file is in and writes it back the same way. `Structure/` reads a page's
   elements, where each starts and ends, their attributes, its runs of text, and warnings: `PageStructure` uses Html Agility Pack (HAP)
@@ -50,10 +51,10 @@ The layout below is what exists today; update it as the project grows.
   built-in stylesheet is CSS too), `PageLayout` lays the page out without raylib, walking it into a `Flow` (blocks,
   lines, list markers, images) and laying out tables in `Tables`, `Fonts` reads the bundled fonts' metrics,
   `ImageFile` reads an image's kind and size from its header, and `Renderer` draws with raylib.
-- `tests/OmniPage.Core.Tests` covers `OmniPage.Core`, and `tests/OmniPage.Gui.Tests` covers the app, driving its
+- `tests/Nuvo.Core.Tests` covers `Nuvo.Core`, and `tests/Nuvo.Gui.Tests` covers the app, driving its
   window off-screen with `Avalonia.Headless`, with `FakeRenderer` standing in for pgmk. Each new test project goes under `tests/`, named after the project
   it covers.
-- `OmniPage.slnx` lists the projects, and `Directory.Build.props` holds the settings they share: .NET 10, nullable
+- `Nuvo.slnx` lists the projects, and `Directory.Build.props` holds the settings they share: .NET 10, nullable
   on, and warnings as errors.
 
 Never commit build output (`bin/`, `obj/`, `TestResults/`, `artifacts/`).
@@ -61,14 +62,14 @@ Never commit build output (`bin/`, `obj/`, `TestResults/`, `artifacts/`).
 ## Build and Run
 
 ```sh
-dotnet build OmniPage.slnx                       # no warnings; they're errors
-dotnet test --project tests/OmniPage.Core.Tests  # all must pass
-dotnet test --project tests/OmniPage.Gui.Tests
-dotnet run --project OmniPage.Gui -- page.html   # the app, opening a page
+dotnet build Nuvo.slnx                       # no warnings; they're errors
+dotnet test --project tests/Nuvo.Core.Tests  # all must pass
+dotnet test --project tests/Nuvo.Gui.Tests
+dotnet run --project Nuvo.Gui -- page.html   # the app, opening a page
 (cd PageMake && swift build && swift test) # the renderer; it needs a display to draw
 ```
 
-- Tests don't prove the app works. When a change affects what OmniPage shows or how it responds, run it and look.
+- Tests don't prove the app works. When a change affects what Nuvo shows or how it responds, run it and look.
   Without a desktop, start Xvfb on a free display, such as `:99`, and set `DISPLAY`; `import -window root`
   captures the screen and `xdotool` clicks and types. Say what you checked and what you couldn't.
 
@@ -76,7 +77,7 @@ dotnet run --project OmniPage.Gui -- page.html   # the app, opening a page
 
 ### Design Process
 
-- **Iterate**. A first design or name is a draft, OmniPage's name included. Rebuild clumsy parts as understanding
+- **Iterate**. A first design or name is a draft. Rebuild clumsy parts as understanding
   improves.
 - **Ask when a decision is open**, and explain the reasoning behind what you suggest. A request that starts a
   discussion ("discuss", "brainstorm", a question) gets an answer, not code.
@@ -85,7 +86,7 @@ dotnet run --project OmniPage.Gui -- page.html   # the app, opening a page
 
 ### Never Crash (Outranks Feature Work)
 
-OmniPage opens pages nobody controls: hand-written HTML, the output of other editors and generators, pages saved
+Nuvo opens pages nobody controls: hand-written HTML, the output of other editors and generators, pages saved
 from the web, and files that only look like HTML. Broken markup is normal on the web, not an exception. A crash
 closes the window and takes every unsaved change with it, so stability outranks features. Fix a crash before
 building on top of it.
@@ -95,13 +96,13 @@ building on top of it.
   and a reachable `NotImplementedException`. None of them may depend on a file's contents, a path, or user input.
   Use `TryParse`, `FirstOrDefault`, bounds checks, and pattern matching instead.
 - **Accept any markup.** Reading HTML never throws on content: unclosed tags, stray `</div>`s, bad nesting,
-  unknown elements and attributes, odd encodings, and binary junk all open. What OmniPage can't design is still
+  unknown elements and attributes, odd encodings, and binary junk all open. What Nuvo can't design is still
   shown and edited as text.
 - **Validate everything that crosses a boundary**: files (missing, unreadable, locked, huge, not text),
   command-line arguments, settings, and anything read from disk. Check sizes before reading a whole file into
   memory.
 - **Catch where the work happens.** Each command, such as opening, saving, or a designer edit, handles its own
-  failures, reports them, and leaves OmniPage running and the document as it was. A last-resort handler for
+  failures, reports them, and leaves Nuvo running and the document as it was. A last-resort handler for
   unhandled exceptions is a safety net, not a way to skip handling errors where they happen.
 - **Report failures explicitly** in the window, in plain words someone can act on. Don't swallow one, substitute
   a silent default, or show success for something that didn't happen.
@@ -127,29 +128,29 @@ building on top of it.
 - **A late result never lands on the wrong page.** Files are read and written off the window's thread; an open
   that finishes after a later one began, or after the page was typed in, isn't shown.
 - **Keep the author's HTML.** A designer edit changes only the text it has to; everything else stays byte for
-  byte, including whitespace, comments, attribute order and quoting, and markup OmniPage doesn't understand.
-  OmniPage never reformats a page behind someone's back.
+  byte, including whitespace, comments, attribute order and quoting, and markup Nuvo doesn't understand.
+  Nuvo never reformats a page behind someone's back.
 - **Every change is a change to the text**, typed or designed, so Undo takes it back. A designer edit is worked
-  out in `OmniPage.Core` as a `TextEdit`, made only while the structure it was worked out from is current, and
+  out in `Nuvo.Core` as a `TextEdit`, made only while the structure it was worked out from is current, and
   applied as one `Document.Replace`, which is one Undo.
 - **What's drawn is never saved.** The design view sends pgmk a tree made from the page, and nothing
   the renderer answers finds its way back into the editor or a file.
-- **HAP reads; it never writes.** Its own output doesn't reproduce a page exactly, so nothing OmniPage saves comes
+- **HAP reads; it never writes.** Its own output doesn't reproduce a page exactly, so nothing Nuvo saves comes
   from it. Take only places from it, and check them against the text: `OuterLength` is wrong wherever an end tag
   is left out, and `EndNode` counts only when the text there really is that end tag.
 - **Ask about unsaved changes** before closing or opening another document.
 
 ### Design Language
 
-OmniPage has a design language of its own. It borrows from the
+Nuvo has a design language of its own. It borrows from the
 [Venture Design Language](https://github.com/tonytins/VentureOS/tree/main/docs/design-language) where that has
 proven to work, such as its color roles, its plain voice, and Roundhouse's title bar, and otherwise goes its own way.
-When the two differ, follow OmniPage's and write the decision down here.
+When the two differ, follow Nuvo's and write the decision down here.
 
 - The title bar is the toolbar, in Roundhouse's unified blue. It keeps only what's used constantly or shows what's
   in use; every other command goes in the menus.
 - Window buttons follow the platform: macOS's own (the same style as VentureOS's) on macOS, and Windows-style
-  everywhere else. macOS and Windows draw theirs beside the bar; on Linux, OmniPage draws minimize, maximize, and
+  everywhere else. macOS and Windows draw theirs beside the bar; on Linux, Nuvo draws minimize, maximize, and
   close at the bar's right end.
 - Draw with named roles defined in one place in `App.axaml`, not with colors in code or scattered through XAML. A
   hex color is for something that must be exactly that color, and says why.
@@ -165,7 +166,7 @@ break a test.
 
 - Never copy the table's words into a test. Find a menu item or check a message by its key, with
   `Words.Get(TextKeys.…)`.
-- Test OmniPage's side of the table, not CSTNet: every `TextKeys` key is in the table, the XAML names only real
+- Test Nuvo's side of the table, not CSTNet: every `TextKeys` key is in the table, the XAML names only real
   keys, a missing key shows itself, and the window shows words rather than keys.
 
 ### Code
@@ -173,7 +174,7 @@ break a test.
 - C# with nullable on and warnings as errors. `///` comments explain why, not what.
 - Follow the [.NET guidelines skill](.agents/skills/dotnet-guidelines/SKILL.md) and [.editorconfig](.editorconfig)
   for style. Where they disagree with this file, this file wins.
-- Keep `MainWindow` the glue. Logic that doesn't need a window goes in `OmniPage.Core`, with tests.
+- Keep `MainWindow` the glue. Logic that doesn't need a window goes in `Nuvo.Core`, with tests.
 - Code that touches Avalonia runs on its thread. Tests that touch it run inside `TestApp.Run`, including ones that
   only call a static method on a window class.
 - `App` catches exceptions nothing else handled, reports them in the status bar, and keeps the window open. That's

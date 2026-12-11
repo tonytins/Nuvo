@@ -7,7 +7,7 @@ import PageMake
 let usage = """
     usage: pgmk [--serve]
 
-    Lays out and draws pages for OmniPage's design view. It reads one JSON request per line from standard input and \
+    Lays out and draws pages for Nuvo's design view. It reads one JSON request per line from standard input and \
     answers each with one line on standard output: {"map": {...}}, where it drew everything, or {"error": "..."}. It \
     runs until its input ends. --serve is accepted, and is what it always does.
 

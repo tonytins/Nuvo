@@ -1,0 +1,134 @@
+namespace Nuvo.Gui;
+
+/// <summary>
+/// The keys of Nuvo's words in <c>uitext/english.dir/_100_nuvo.cst</c>, in the table's order. Every key here
+/// is in the table, which a test checks.
+/// </summary>
+public static class TextKeys
+{
+    // The window's title
+    public const string AppName = "app name";
+    public const string TitlePage = "title page";
+    public const string TitlePageEdited = "title page edited";
+    public const string PageUntitled = "page untitled";
+
+    // The title bar
+    public const string BarMenuTip = "bar menu tip";
+    public const string WindowClose = "window close";
+    public const string WindowMinimize = "window minimize";
+    public const string WindowMaximize = "window maximize";
+    public const string WindowRestore = "window restore";
+
+    // The views, in the title bar and the View menu
+    public const string ViewDesign = "view design";
+    public const string ViewDesignTip = "view design tip";
+    public const string ViewCode = "view code";
+    public const string ViewCodeTip = "view code tip";
+    public const string ViewSplit = "view split";
+    public const string ViewSplitTip = "view split tip";
+
+    // The menus
+    public const string MenuFile = "menu file";
+    public const string MenuEdit = "menu edit";
+    public const string MenuView = "menu view";
+    public const string ItemNewPage = "item new page";
+    public const string ItemOpen = "item open";
+    public const string ItemSave = "item save";
+    public const string ItemSaveAs = "item save as";
+    public const string ItemCloseWindow = "item close window";
+    public const string ItemQuit = "item quit";
+    public const string ItemUndo = "item undo";
+    public const string ItemRedo = "item redo";
+    public const string ItemOutline = "item outline";
+    public const string ItemInspector = "item inspector";
+    public const string ItemProperties = "item properties";
+
+    // Choosing files
+    public const string ChooseOpen = "choose open";
+    public const string ChooseSaveAs = "choose save as";
+    public const string FilesPages = "files pages";
+    public const string FilesAll = "files all";
+
+    // Unsaved changes
+    public const string UnsavedTitle = "unsaved title";
+    public const string UnsavedQuestion = "unsaved question";
+    public const string UnsavedNote = "unsaved note";
+    public const string UnsavedSave = "unsaved save";
+    public const string UnsavedDontSave = "unsaved dont save";
+    public const string UnsavedCancel = "unsaved cancel";
+
+    // The panes
+    public const string DesignNoRenderer = "design no renderer";
+    public const string DesignCantStart = "design cant start";
+    public const string DesignNoFolder = "design no folder";
+    public const string PaneOutline = "pane outline";
+    public const string PaneWarnings = "pane warnings";
+    public const string OutlineEmpty = "outline empty";
+    public const string WarningsNone = "warnings none";
+    public const string EdgeHideOutline = "edge hide outline";
+    public const string EdgeShowOutline = "edge show outline";
+    public const string EdgeHideInspector = "edge hide inspector";
+    public const string EdgeShowInspector = "edge show inspector";
+    public const string EdgeHideProperties = "edge hide properties";
+    public const string EdgeShowProperties = "edge show properties";
+
+    // The inspector
+    public const string PaneInspector = "pane inspector";
+    public const string InspectorHint = "inspector hint";
+    public const string InspectorElement = "inspector element";
+    public const string InspectorNoAttributes = "inspector no attributes";
+    public const string InspectorAddHeading = "inspector add heading";
+    public const string InspectorName = "inspector name";
+    public const string InspectorValue = "inspector value";
+    public const string InspectorAdd = "inspector add";
+    public const string InspectorRemoveTip = "inspector remove tip";
+    public const string InspectorValueTip = "inspector value tip";
+
+    // The bottom panel, under the page in Design and Split views
+    public const string PaneProperties = "pane properties";
+    public const string PropertiesHint = "properties hint";
+    public const string PropertiesNothingHere = "properties nothing here";
+    public const string PropertiesFormat = "properties format";
+    public const string PropertiesLink = "properties link";
+    public const string PropertiesLinkTip = "properties link tip";
+    public const string FormatParagraph = "format paragraph";
+    public const string FormatHeading = "format heading";
+    public const string FormatPreformatted = "format preformatted";
+
+    // What looks wrong in a page's markup
+    public const string WarningNoStartTag = "warning no start tag";
+    public const string WarningNotClosed = "warning not closed";
+    public const string WarningEndTagNotNeeded = "warning end tag not needed";
+    public const string WarningEndTagNotAllowed = "warning end tag not allowed";
+    public const string WarningOther = "warning other";
+
+    // The status bar
+    public const string StatusStart = "status start";
+    public const string StatusNewPage = "status new page";
+    public const string StatusOpening = "status opening";
+    public const string StatusOpened = "status opened";
+    public const string StatusOpenedEncoding = "status opened encoding";
+    public const string StatusOpenStopped = "status open stopped";
+    public const string StatusSaved = "status saved";
+    public const string StatusUnsavedFailed = "status unsaved failed";
+    public const string StatusStructureFailed = "status structure failed";
+    public const string AttributeInvalidName = "attribute invalid name";
+    public const string AttributeAlreadyThere = "attribute already there";
+    public const string AttributeTagNotFound = "attribute tag not found";
+    public const string AttributeBehind = "attribute behind";
+    public const string TagInvalidName = "tag invalid name";
+    public const string TagNoEndTag = "tag no end tag";
+    public const string StatusDesignFailed = "status design failed";
+    public const string StatusRendererStopped = "status renderer stopped";
+    public const string StatusRendererStoppedSaying = "status renderer stopped saying";
+    public const string StatusRendererTimedOut = "status renderer timed out";
+    public const string StatusUnexpected = "status unexpected";
+
+    // Why a page couldn't be opened or saved
+    public const string PageMissing = "page missing";
+    public const string PageUnreadable = "page unreadable";
+    public const string PageTooLarge = "page too large";
+    public const string PageNotText = "page not text";
+    public const string PageUnencodable = "page unencodable";
+    public const string PageUnwritable = "page unwritable";
+}

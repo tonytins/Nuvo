@@ -27,7 +27,7 @@ public struct PageLayout: Encodable, Sendable {
         }
     }
 
-    /// A run of text's characters from `start` to `end` (counted in UTF-16, as OmniPage counts them) drawn on one
+    /// A run of text's characters from `start` to `end` (counted in UTF-16, as Nuvo counts them) drawn on one
     /// line, with how far each moves the pen. One that isn't drawn, such as whitespace collapsed into the space before
     /// it, or the second half of a surrogate pair, moves it by nothing. A piece outside the picture has no advances in
     /// the map (``keepAdvances(from:to:)``), since only what shows can be clicked, and they're most of a long page's map.
@@ -132,7 +132,7 @@ public struct PageLayout: Encodable, Sendable {
     }
 
     /// The page's stylesheets in the order it has them: each `<style>`'s text, and the text of each stylesheet a
-    /// `<link>` names that OmniPage sent, leaving out those whose `media` isn't for screens.
+    /// `<link>` names that Nuvo sent, leaving out those whose `media` isn't for screens.
     static func sheets(nodes: [RenderRequest.Node], children: [[Int]], linked: [Int: String]) -> [StyleSheet] {
         var sheets: [StyleSheet] = []
         for (index, node) in nodes.enumerated() {
