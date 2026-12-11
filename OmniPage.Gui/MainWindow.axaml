@@ -5,6 +5,7 @@
         xmlns:structure="using:OmniPage.Gui.Structure"
         xmlns:inspector="using:OmniPage.Gui.Inspector"
         xmlns:design="using:OmniPage.Gui.Design"
+        xmlns:ic="using:FluentIcons.Avalonia"
         x:Class="OmniPage.Gui.MainWindow"
         Title="{local:Words 'app name'}"
         Width="1100" Height="720"
@@ -30,9 +31,10 @@
 
     <!--
       The outline and warnings at the left and the inspector at the right, after Roundhouse's; the page between. Either
-      side can be hidden from the View menu; MainWindow sets their columns.
+      side can be hidden, from the View menu or the tab on its edge, after Dreamweaver's; MainWindow sets their columns.
+      A hidden side keeps its edge, so its tab can bring it back.
     -->
-    <Grid x:Name="Columns" ColumnDefinitions="220,4,*,4,260">
+    <Grid x:Name="Columns" ColumnDefinitions="220,8,*,8,260">
       <Border x:Name="SidebarPane" Grid.Column="0" Classes="sidebar">
         <Grid x:Name="Sidebar" RowDefinitions="Auto,*,Auto,0">
           <TextBlock Grid.Row="0" Classes="heading" Text="{local:Words 'pane outline'}"/>
@@ -57,7 +59,12 @@
           </ListBox>
         </Grid>
       </Border>
-      <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" ResizeDirection="Columns"/>
+      <Panel Grid.Column="1" Classes="paneEdge">
+        <GridSplitter x:Name="SidebarSplitter" ResizeDirection="Columns"/>
+        <Button x:Name="OutlineTab" Classes="edgeTab">
+          <ic:SymbolIcon x:Name="OutlineTabIcon" IconVariant="Filled"/>
+        </Button>
+      </Panel>
       <!-- The design over its code; MainWindow sets the rows for the view in use. -->
       <Grid x:Name="Panes" Grid.Column="2" RowDefinitions="*,4,*">
         <Panel x:Name="CodePane" Grid.Row="2" Background="{DynamicResource inputBackground}">
@@ -73,7 +80,12 @@
           <design:DesignView x:Name="Design"/>
         </Panel>
       </Grid>
-      <GridSplitter x:Name="InspectorSplitter" Grid.Column="3" ResizeDirection="Columns"/>
+      <Panel Grid.Column="3" Classes="paneEdge">
+        <GridSplitter x:Name="InspectorSplitter" ResizeDirection="Columns"/>
+        <Button x:Name="InspectorTab" Classes="edgeTab">
+          <ic:SymbolIcon x:Name="InspectorTabIcon" IconVariant="Filled"/>
+        </Button>
+      </Panel>
       <inspector:InspectorPane x:Name="Inspector" Grid.Column="4"/>
     </Grid>
   </DockPanel>

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -7,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using AvaloniaEdit.TextMate;
+using FluentIcons.Common;
 using OmniPage.Core.Editing;
 using OmniPage.Core.Pages;
 using OmniPage.Core.Structure;
@@ -146,6 +148,8 @@ public sealed partial class MainWindow : Window
         };
         foreach (var (shown, toggle) in viewToggles)
             toggle.Click += (_, _) => View = shown;
+        OutlineTab.Click += (_, _) => ShowsOutline = !ShowsOutline;
+        InspectorTab.Click += (_, _) => ShowsInspector = !ShowsInspector;
 
         Closing += OnClosing;
 
@@ -724,19 +728,32 @@ public sealed partial class MainWindow : Window
 
     private void ShowSides()
     {
-        ShowSide(SidebarPane, SidebarSplitter, 0, 1, showsOutline, ref outlineWidth);
-        ShowSide(Inspector, InspectorSplitter, 4, 3, showsInspector, ref inspectorWidth);
+        ShowSide(SidebarPane, SidebarSplitter, 0, showsOutline, ref outlineWidth);
+        ShowSide(Inspector, InspectorSplitter, 4, showsInspector, ref inspectorWidth);
+        // Each tab's caret points the way its pane would go: toward the window's edge to hide it, back out to show it.
+        ShowTab(OutlineTab, OutlineTabIcon, showsOutline ? Symbol.CaretLeft : Symbol.CaretRight,
+            showsOutline ? TextKeys.EdgeHideOutline : TextKeys.EdgeShowOutline);
+        ShowTab(InspectorTab, InspectorTabIcon, showsInspector ? Symbol.CaretRight : Symbol.CaretLeft,
+            showsInspector ? TextKeys.EdgeHideInspector : TextKeys.EdgeShowInspector);
         RefreshMenus();
     }
 
-    // A hidden side gives its column and its splitter's up, so the page fills the room.
-    private void ShowSide(Control pane, GridSplitter splitter, int column, int splitterColumn, bool shows, ref GridLength width)
+    private static void ShowTab(Button tab, FluentIcons.Avalonia.SymbolIcon icon, Symbol caret, string key)
+    {
+        icon.Symbol = caret;
+        var words = Words.Get(key);
+        ToolTip.SetTip(tab, words);
+        AutomationProperties.SetName(tab, words);
+    }
+
+    // A hidden side gives its column up, so the page fills the room. Its edge stays, with the tab to bring it back,
+    // but can't be dragged, since there's nothing to size.
+    private void ShowSide(Control pane, GridSplitter splitter, int column, bool shows, ref GridLength width)
     {
         var columns = Columns.ColumnDefinitions;
         if (shows)
         {
             columns[column].Width = width;
-            columns[splitterColumn].Width = new GridLength(4);
         }
         else
         {
@@ -747,7 +764,6 @@ public sealed partial class MainWindow : Window
             if (pane.IsKeyboardFocusWithin)
                 FocusPage();
             columns[column].Width = new GridLength(0);
-            columns[splitterColumn].Width = new GridLength(0);
         }
 
         pane.IsVisible = shows;

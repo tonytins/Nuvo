@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
+using FluentIcons.Common;
 using Avalonia.Media;
 using Avalonia.Threading;
 using OmniPage.Gui.Menus;
@@ -34,7 +36,9 @@ public sealed class SidesTests
         Assert.False(window.SidebarPane.IsVisible);
         Assert.False(window.SidebarSplitter.IsVisible);
         Assert.Equal(0, window.Columns.ColumnDefinitions[0].Width.Value);
-        Assert.Equal(0, window.Columns.ColumnDefinitions[1].Width.Value);
+        // Its edge stays, with the tab to bring it back.
+        Assert.Equal(8, window.Columns.ColumnDefinitions[1].Width.Value);
+        Assert.True(window.OutlineTab.IsVisible);
         // The other side stays.
         Assert.True(window.Inspector.IsVisible);
 
@@ -58,13 +62,64 @@ public sealed class SidesTests
         Assert.False(window.Inspector.IsVisible);
         Assert.False(window.InspectorSplitter.IsVisible);
         Assert.Equal(0, window.Columns.ColumnDefinitions[4].Width.Value);
-        Assert.Equal(0, window.Columns.ColumnDefinitions[3].Width.Value);
+        Assert.Equal(8, window.Columns.ColumnDefinitions[3].Width.Value);
+        Assert.True(window.InspectorTab.IsVisible);
         Assert.True(window.SidebarPane.IsVisible);
 
         inspector.Run();
 
         Assert.True(window.Inspector.IsVisible);
         Assert.Equal(260, window.Columns.ColumnDefinitions[4].Width.Value);
+    });
+
+    [Fact]
+    public void TheOutlinesTabHidesItAndBringsItBack() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+        Assert.Equal(Symbol.CaretLeft, window.OutlineTabIcon.Symbol);
+        Assert.Equal(Words.Get(TextKeys.EdgeHideOutline), ToolTip.GetTip(window.OutlineTab));
+
+        Click(window.OutlineTab);
+
+        Assert.False(window.ShowsOutline);
+        Assert.False(window.SidebarPane.IsVisible);
+        Assert.Equal(Symbol.CaretRight, window.OutlineTabIcon.Symbol);
+        Assert.Equal(Words.Get(TextKeys.EdgeShowOutline), ToolTip.GetTip(window.OutlineTab));
+        Assert.False(Item(window, TextKeys.ItemOutline).IsChecked?.Invoke());
+
+        Click(window.OutlineTab);
+
+        Assert.True(window.SidebarPane.IsVisible);
+        Assert.Equal(Symbol.CaretLeft, window.OutlineTabIcon.Symbol);
+    });
+
+    [Fact]
+    public void TheInspectorsTabHidesItAndBringsItBack() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+        Assert.Equal(Symbol.CaretRight, window.InspectorTabIcon.Symbol);
+        Assert.Equal(Words.Get(TextKeys.EdgeHideInspector), ToolTip.GetTip(window.InspectorTab));
+
+        Click(window.InspectorTab);
+
+        Assert.False(window.ShowsInspector);
+        Assert.False(window.Inspector.IsVisible);
+        Assert.Equal(Symbol.CaretLeft, window.InspectorTabIcon.Symbol);
+        Assert.Equal(Words.Get(TextKeys.EdgeShowInspector), ToolTip.GetTip(window.InspectorTab));
+
+        Click(window.InspectorTab);
+
+        Assert.True(window.Inspector.IsVisible);
+        Assert.Equal(Symbol.CaretRight, window.InspectorTabIcon.Symbol);
+    });
+
+    [Fact]
+    public void AHiddenSidesEdgeCantBeDragged() => TestApp.Run(() =>
+    {
+        MainWindow window = new() { ShowsOutline = false, ShowsInspector = false };
+
+        Assert.False(window.SidebarSplitter.IsVisible);
+        Assert.False(window.InspectorSplitter.IsVisible);
     });
 
     [Fact]
@@ -113,6 +168,8 @@ public sealed class SidesTests
         Assert.Null(window.Editor.TextArea.SelectionForeground);
         window.Close();
     });
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     private static MenuCommand Item(MainWindow window, string key) =>
         AppMenu.Find(window.Menus, Words.Get(TextKeys.MenuView), Words.Get(key))

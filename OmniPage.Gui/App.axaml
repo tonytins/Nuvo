@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
+             xmlns:ic="using:FluentIcons.Avalonia"
              x:Class="OmniPage.Gui.App"
              RequestedThemeVariant="Default">
   <!--
@@ -70,6 +71,43 @@
     </Style>
     <Style Selector="GridSplitter">
       <Setter Property="Background" Value="{DynamicResource border}"/>
+    </Style>
+    <!--
+      The edge between a side pane and the page, after Dreamweaver's: a bar to drag, with a tab in its middle that
+      hides or shows the pane. The bar draws the edge, so the splitter in it needn't.
+    -->
+    <Style Selector="Panel.paneEdge">
+      <Setter Property="Background" Value="{DynamicResource border}"/>
+    </Style>
+    <Style Selector="Panel.paneEdge > GridSplitter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.edgeTab">
+      <Setter Property="Width" Value="8"/>
+      <Setter Property="Height" Value="44"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="CornerRadius" Value="2"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Background" Value="{DynamicResource border}"/>
+      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+      <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <!--
+      The icon's box is wider than the bar, but a Fluent caret sits in the middle third of it, so centred and clipped,
+      the caret fits; a smaller box made the caret too small to see.
+    -->
+    <Style Selector="Button.edgeTab ic|SymbolIcon">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Width" Value="6"/>
+      <Setter Property="Height" Value="12"/>
+    </Style>
+    <Style Selector="Button.edgeTab:pointerover /template/ ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
     </Style>
 
     <!-- Text in the roles. A TextBlock takes one color class. -->
