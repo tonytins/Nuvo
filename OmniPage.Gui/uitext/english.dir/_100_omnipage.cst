@@ -21,7 +21,7 @@ view design tip ^Show the page as it's drawn^
 view code ^Code^
 view code tip ^Show the page's HTML^
 view split ^Split^
-view split tip ^Show the HTML over the page^
+view split tip ^Show the page over its HTML^
 
 // The menus
 menu file ^File^

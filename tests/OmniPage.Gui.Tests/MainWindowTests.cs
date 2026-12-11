@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Threading;
 using OmniPage.Gui.Menus;
 
@@ -34,6 +35,30 @@ public sealed class MainWindowTests
         Assert.Equal(design, window.DesignPane.IsVisible);
         Assert.Equal(code, window.CodePane.IsVisible);
         Assert.Equal(view == PageView.Split, window.PaneSplitter.IsVisible);
+    });
+
+    [Fact]
+    public void SplitPutsTheDesignAboveTheCode() => TestApp.Run(() =>
+    {
+        MainWindow window = new() { View = PageView.Split };
+
+        Assert.True(Grid.GetRow(window.DesignPane) < Grid.GetRow(window.PaneSplitter));
+        Assert.True(Grid.GetRow(window.PaneSplitter) < Grid.GetRow(window.CodePane));
+        Assert.True(window.Panes.RowDefinitions[Grid.GetRow(window.DesignPane)].Height.IsStar);
+        Assert.True(window.Panes.RowDefinitions[Grid.GetRow(window.CodePane)].Height.IsStar);
+    });
+
+    [Theory]
+    [InlineData(PageView.Design)]
+    [InlineData(PageView.Code)]
+    public void AViewOfOnePaneGivesItTheWholeWindow(PageView view) => TestApp.Run(() =>
+    {
+        MainWindow window = new() { View = view };
+        var shown = view == PageView.Design ? window.DesignPane : window.CodePane;
+        var hidden = view == PageView.Design ? window.CodePane : window.DesignPane;
+
+        Assert.True(window.Panes.RowDefinitions[Grid.GetRow(shown)].Height.IsStar);
+        Assert.Equal(0, window.Panes.RowDefinitions[Grid.GetRow(hidden)].Height.Value);
     });
 
     [Fact]

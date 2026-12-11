@@ -397,9 +397,10 @@ public sealed partial class MainWindow : Window
         DesignPane.IsVisible = showsDesign;
         PaneSplitter.IsVisible = view == PageView.Split;
         // A hidden pane gives its row up, so the other fills the window.
-        Panes.RowDefinitions[0].Height = showsCode ? GridLength.Star : new GridLength(0);
+        // The design is above the code.
+        Panes.RowDefinitions[0].Height = showsDesign ? GridLength.Star : new GridLength(0);
         Panes.RowDefinitions[1].Height = view == PageView.Split ? new GridLength(4) : new GridLength(0);
-        Panes.RowDefinitions[2].Height = showsDesign ? GridLength.Star : new GridLength(0);
+        Panes.RowDefinitions[2].Height = showsCode ? GridLength.Star : new GridLength(0);
 
         // A toggle clicked while on would turn itself off; the view in use always shows as on.
         foreach (var (shown, toggle) in viewToggles)

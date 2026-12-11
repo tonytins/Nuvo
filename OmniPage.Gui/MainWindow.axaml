@@ -25,9 +25,9 @@
       <TextBlock x:Name="Status" FontSize="12" TextTrimming="CharacterEllipsis" Text="{local:Words 'status start'}"/>
     </Border>
 
-    <!-- Code over design, as Dreamweaver splits them; MainWindow sets the rows for the view in use. -->
+    <!-- The design over its code; MainWindow sets the rows for the view in use. -->
     <Grid x:Name="Panes" RowDefinitions="*,4,*">
-      <Panel x:Name="CodePane" Grid.Row="0" Background="{DynamicResource inputBackground}">
+      <Panel x:Name="CodePane" Grid.Row="2" Background="{DynamicResource inputBackground}">
         <ae:TextEditor x:Name="Editor"
                        FontFamily="Cascadia Code,Fira Code,JetBrains Mono,DejaVu Sans Mono,Menlo,Consolas,monospace"
                        FontSize="13"
@@ -36,7 +36,7 @@
                        Padding="4,4,0,0"/>
       </Panel>
       <GridSplitter x:Name="PaneSplitter" Grid.Row="1" ResizeDirection="Rows"/>
-      <Panel x:Name="DesignPane" Grid.Row="2" Background="{DynamicResource canvasBackground}">
+      <Panel x:Name="DesignPane" Grid.Row="0" Background="{DynamicResource canvasBackground}">
         <TextBlock Classes="secondary" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
                    TextWrapping="Wrap" TextAlignment="Center" Text="{local:Words 'design not drawn'}"/>
       </Panel>
