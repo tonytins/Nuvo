@@ -168,9 +168,9 @@ break a test.
 Approved: Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent2, Avalonia.Fonts.Inter, and
 AvaloniaUI.DiagnosticsSupport (debug builds only); Avalonia.AvaloniaEdit and AvaloniaEdit.TextMate, for the Code
 view; CSTNet; Html Agility Pack (HtmlAgilityPack), for reading HTML; Avalonia.HtmlRenderer, for the design view;
-and xunit.v3, Avalonia.Headless, and Avalonia.Skia for tests.
-The owner's own packages (published by `tonytins`) are approved too. Anything else needs the owner's approval.
-Bump versions in a change of their own.
+FluentIcons.Avalonia, for icons; and xunit.v3, Avalonia.Headless, and Avalonia.Skia for tests. The owner's own
+packages (published by `tonytins`) are approved too. Anything else needs the owner's approval. Bump versions in a
+change of their own.
 
 ## Keeping Docs Current
 
