@@ -81,6 +81,10 @@ The layout below is what exists today; update it as the project grows.
 - `Nuvo.slnx` lists the projects, and `Directory.Build.props` holds the settings they share: .NET 10, nullable
   on, and warnings as errors.
 
+The version comes from Git, through GitInfo: `GitInfo.txt` holds the base version, and its patch counts up with each
+commit since the file last changed. Patches go in feature bands (`1xx`, `2xx`, ...): to start a band, change the
+file to its first number, such as `0.1.200`.
+
 Never commit build output (`bin/`, `obj/`, `TestResults/`, `artifacts/`).
 
 ## Build and Run
@@ -227,7 +231,7 @@ break a test.
 Approved: Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent2, Avalonia.Fonts.Inter, and
 AvaloniaUI.DiagnosticsSupport (debug builds only); Avalonia.AvaloniaEdit and AvaloniaEdit.TextMate, for the Code
 view; CSTNet; Html Agility Pack (HtmlAgilityPack), for reading HTML;
-FluentIcons.Avalonia, for icons; and xunit.v3, Avalonia.Headless, and Avalonia.Skia for tests. For
+FluentIcons.Avalonia, for icons; GitInfo, for the version; and xunit.v3, Avalonia.Headless, and Avalonia.Skia for tests. For
 `PageMake`: raylib-swift, and the Liberation fonts (SIL OFL 1.1), whose license sits beside them. The owner's own
 packages (published by `tonytins`) are approved too. Anything else needs the owner's approval. Bump versions in a
 change of their own.
