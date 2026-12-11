@@ -28,6 +28,9 @@ public struct RenderRequest: Codable, Sendable, Equatable {
     /// The text of each stylesheet a `<link>` names, by the link's node, as a string; OmniPage reads them, since
     /// omnipage-render reads nothing but its requests.
     public var stylesheets: [String: String]?
+    /// The file of each image an `<img>` names that OmniPage found beside the page, by the image's node, as a string.
+    /// omnipage-render reads only these files, and draws the rest as placeholders.
+    public var images: [String: String]?
     /// How wide the page is laid out, in pixels.
     public var width: Float
     /// How far down the page the picture starts: how far it's scrolled.
@@ -37,9 +40,13 @@ public struct RenderRequest: Codable, Sendable, Equatable {
     /// Where to write the PNG.
     public var output: String
 
-    public init(nodes: [Node], stylesheets: [String: String]? = nil, width: Float, top: Float? = nil, height: Float, output: String) {
+    public init(
+        nodes: [Node], stylesheets: [String: String]? = nil, images: [String: String]? = nil, width: Float,
+        top: Float? = nil, height: Float, output: String
+    ) {
         self.nodes = nodes
         self.stylesheets = stylesheets
+        self.images = images
         self.width = width
         self.top = top
         self.height = height
@@ -55,6 +62,11 @@ public struct RenderRequest: Codable, Sendable, Equatable {
     /// The linked stylesheets by node, once ``validate()`` has checked them.
     public var linked: [Int: String] {
         Dictionary(uniqueKeysWithValues: (stylesheets ?? [:]).compactMap { key, text in Int(key).map { ($0, text) } })
+    }
+
+    /// The images' files by node, once ``validate()`` has checked them.
+    public var imageFiles: [Int: String] {
+        Dictionary(uniqueKeysWithValues: (images ?? [:]).compactMap { key, path in Int(key).map { ($0, path) } })
     }
 
     /// Refuses a request that doesn't make sense, before anything is laid out.
@@ -93,6 +105,14 @@ public struct RenderRequest: Codable, Sendable, Equatable {
         for key in (stylesheets ?? [:]).keys {
             guard let index = Int(key), index >= 0, index < nodes.count, nodes[index].name != nil else {
                 throw .invalidRequest("it has a stylesheet for \"\(key)\", which isn't one of its elements")
+            }
+        }
+        for (key, path) in images ?? [:] {
+            guard let index = Int(key), index >= 0, index < nodes.count, nodes[index].name?.lowercased() == "img" else {
+                throw .invalidRequest("it has an image for \"\(key)\", which isn't one of its img elements")
+            }
+            guard path.hasPrefix("/") || path.dropFirst().hasPrefix(":") else {
+                throw .invalidRequest("the image for node \(index) isn't a full path: \(path)")
             }
         }
     }

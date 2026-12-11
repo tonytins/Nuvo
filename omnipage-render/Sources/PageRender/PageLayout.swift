@@ -1,10 +1,13 @@
+import Foundation
+
 /// A page laid out: where each element's box is, and where each character of its text goes, in pixels from the
 /// page's top-left corner. This is the page map omnipage-render answers with, and what it draws from, so the two can't
 /// drift apart.
 ///
 /// The layout is CSS's normal flow, simplified: blocks stack down the page with their vertical margins collapsed,
-/// and take their width, padding, borders, and margins from their style; text and inline elements fill lines, which
-/// wrap between words and sit on one baseline. Styles come from the ``Cascade``.
+/// and take their width, padding, borders, and margins from their style; text, images, and inline elements fill
+/// lines, which wrap between words, sit on one baseline, and line up as `text-align` says. List items have markers,
+/// and tables are laid out in rows and columns (``Flow`` and `Tables.swift`). Styles come from the ``Cascade``.
 public struct PageLayout: Encodable, Sendable {
     /// Where an element is drawn: its border box for a block, and for an inline element, the area of its text on
     /// each line it's on.
@@ -15,9 +18,9 @@ public struct PageLayout: Encodable, Sendable {
         public var width: Float
         public var height: Float
 
-        /// How the box is drawn, which the map doesn't carry. An inline box draws only its background.
+        /// How the box is drawn, which the map doesn't carry. An inline element's box draws only its background.
         public var style: Style
-        public var isBlock: Bool
+        public var drawsBorders: Bool
 
         enum CodingKeys: String, CodingKey {
             case node, x, y, width, height
@@ -52,6 +55,35 @@ public struct PageLayout: Encodable, Sendable {
         }
     }
 
+    /// A list item's marker, drawn beside its first line. It isn't in the map, since it isn't in the page's text.
+    public struct Marker: Sendable, Equatable {
+        public enum Kind: Sendable, Equatable {
+            case disc
+            case circle
+            case square
+            /// A number, such as `3.` or `iv.`.
+            case text(String)
+        }
+
+        public var kind: Kind
+        /// Where it starts across.
+        public var x: Float
+        /// The top of its font's ascent on the line it's beside.
+        public var textTop: Float = 0
+        public var style: Style
+        public var ascent: Float
+        public var descent: Float
+    }
+
+    /// Where an image is drawn: inside its box's padding and borders, which is in ``boxes``.
+    public struct Picture: Sendable, Equatable {
+        public var node: Int
+        public var x: Float
+        public var y: Float
+        public var width: Float
+        public var height: Float
+    }
+
     public var width: Float
     /// How tall the whole page is.
     public var height: Float
@@ -59,6 +91,8 @@ public struct PageLayout: Encodable, Sendable {
     public var background: Color?
     public var boxes: [PageLayout.Box]
     public var pieces: [Piece]
+    public var markers: [Marker]
+    public var pictures: [Picture]
 
     /// Each node's text in UTF-16, as pieces count it; empty for an element.
     public let texts: [[UInt16]]
@@ -68,99 +102,26 @@ public struct PageLayout: Encodable, Sendable {
     }
 
     /// Lays out `nodes`, which a ``RenderRequest`` has validated, `width` pixels wide. `linked` holds the text of the
-    /// stylesheets the page links to, by their `link` element's node.
-    public init(nodes: [RenderRequest.Node], width: Float, linked: [Int: String] = [:], fonts: any Fonts) {
-        var children = [[Int]](repeating: [], count: nodes.count)
-        var roots: [Int] = []
-        for (index, node) in nodes.enumerated() {
-            if let parent = node.parent, parent >= 0, parent < index {
-                children[parent].append(index)
-            } else {
-                roots.append(index)
-            }
-        }
-        texts = nodes.map { $0.text.map { Array($0.utf16) } ?? [] }
-
-        let cascade = Cascade(sheets: Self.sheets(nodes: nodes, children: children, linked: linked))
-        var infos = [ElementInfo?](repeating: nil, count: nodes.count)
-        var styles = [Style?](repeating: nil, count: nodes.count)
-        // Selectors look only at an element and what it's inside, so elements with the same name and attributes, in
-        // parents that are alike in the same way, have the same style; each such kind is worked out once.
-        struct Kind: Hashable {
-            var parent: Int
-            var name: String
-            var attributes: [String: String]
-        }
-        var kinds: [Kind: Int] = [:]
-        var kindStyles: [Style] = []
-        var kindOf = [Int](repeating: -1, count: nodes.count)
+    /// stylesheets the page links to, by their `link` element's node, and `images` the sizes of the images it could
+    /// read, by their `img` element's node; an image without one is drawn as a placeholder.
+    public init(nodes: [RenderRequest.Node], width: Float, linked: [Int: String] = [:], images: [Int: ImageSize] = [:], fonts: any Fonts) {
+        var builder = Builder(nodes: nodes, linked: linked, images: images, fonts: fonts)
         var flow = Flow(width: width, fonts: fonts)
-
-        // Walked with a stack, not recursion, so a page nested thousands deep can't overflow the call stack.
-        enum Step {
-            case enter(Int)
-            case exit(Int)
-        }
-        var steps: [Step] = roots.reversed().map { .enter($0) }
-        while let step = steps.popLast() {
-            switch step {
-            case let .enter(index):
-                let node = nodes[index]
-                let outer = node.parent.flatMap { styles[$0] } ?? Style.page
-                guard let name = node.name?.lowercased() else {
-                    flow.add(text: texts[index], node: index, style: outer)
-                    continue
-                }
-                let attributes = node.attributes ?? [:]
-                infos[index] = ElementInfo(name: name, attributes: attributes)
-                let kind = Kind(parent: node.parent.map { kindOf[$0] } ?? -1, name: name, attributes: attributes)
-                let style: Style
-                if let known = kinds[kind] {
-                    style = kindStyles[known]
-                    kindOf[index] = known
-                } else {
-                    style = cascade.style(
-                        of: index,
-                        attributes: attributes,
-                        inside: outer,
-                        info: { infos[$0] },
-                        parent: { nodes[$0].parent }
-                    )
-                    kinds[kind] = kindStyles.count
-                    kindOf[index] = kindStyles.count
-                    kindStyles.append(style)
-                }
-                styles[index] = style
-                switch style.display {
-                case .none:
-                    continue
-                case .block:
-                    flow.enterBlock(node: index, style: style)
-                case .inline:
-                    break
-                case .lineBreak:
-                    flow.lineBreak(style: style)
-                    continue
-                }
-                steps.append(.exit(index))
-                steps.append(contentsOf: children[index].reversed().map { .enter($0) })
-            case let .exit(index):
-                if styles[index]?.display == .block {
-                    flow.exitBlock()
-                }
-            }
-        }
+        builder.lay(builder.roots, into: &flow, tables: 0)
         flow.finish()
 
         self.width = width
         height = flow.height
         pieces = flow.pieces
-        boxes = flow.boxes + Self.inlineBoxes(pieces: flow.pieces, nodes: nodes, styles: styles)
+        markers = flow.markers
+        pictures = flow.pictures
+        texts = builder.texts
+        boxes = flow.boxes + Self.inlineBoxes(pieces: flow.pieces, nodes: nodes, styles: builder.styles)
 
         // The canvas takes the root's background, or, when it has none, the body's.
-        let root = roots.first { nodes[$0].name?.lowercased() == "html" }
-        let body = root.flatMap { root in children[root].first { nodes[$0].name?.lowercased() == "body" } }
-        background = root.flatMap { styles[$0]?.background } ?? body.flatMap { styles[$0]?.background }
+        let root = builder.roots.first { builder.names[$0] == "html" }
+        let body = root.flatMap { root in builder.children[root].first { builder.names[$0] == "body" } }
+        background = root.flatMap { builder.styles[$0]?.background } ?? body.flatMap { builder.styles[$0]?.background }
     }
 
     /// Drops the advances of pieces outside `top` to `bottom`, so the map carries them only for what's drawn.
@@ -211,7 +172,7 @@ public struct PageLayout: Encodable, Sendable {
                     lines[last].width = right - lines[last].x
                     lines[last].height = lower - lines[last].y
                 } else {
-                    lines.append(Box(node: element, x: piece.x, y: top, width: piece.width, height: bottom - top, style: style, isBlock: false))
+                    lines.append(Box(node: element, x: piece.x, y: top, width: piece.width, height: bottom - top, style: style, drawsBorders: false))
                 }
                 found[element] = lines
                 at = nodes[element].parent
@@ -221,307 +182,277 @@ public struct PageLayout: Encodable, Sendable {
     }
 }
 
-/// The state of laying out the normal flow: the blocks open, the line being filled, and the word being gathered.
-private struct Flow {
-    struct Block {
-        var style: Style
-        /// How far its own text reaches above and below the baseline: the least any of its lines reaches.
-        var strut: Extent
-        /// The content's left and width, inside its padding and borders.
-        var contentX: Float
-        var contentWidth: Float
-        /// Its top, set when its first content is placed, after the margins before it have collapsed.
-        var top: Float?
-        /// Its box in `boxes`, filled in when it ends; `nil` for the page.
-        var box: Int?
-        /// Its bottom padding and border, and its bottom margin.
-        var bottomInset: Float
-        var marginBottom: Float
-    }
+/// An image's own size, in pixels, which omnipage-render reads from its file.
+public struct ImageSize: Sendable, Equatable {
+    public var width: Float
+    public var height: Float
 
-    /// How far text reaches: its font's ascent and descent, and with half its leading each way, above and below.
-    struct Extent {
-        var ascent: Float
-        var descent: Float
-        var above: Float
-        var below: Float
+    public init(width: Float, height: Float) {
+        self.width = width
+        self.height = height
     }
+}
 
-    /// A run of text's style and extent, worked out once for all its characters.
-    struct Run {
-        var style: Style
-        var extent: Extent
-    }
-
-    struct Character {
-        var node: Int
-        var index: Int
-        var length: Int
-        var advance: Float
-        /// Its run, in `runs`.
-        var run: Int
-    }
-
+/// Walks a page's nodes into flows, working out each element's style the first time it's met. A table walks its
+/// cells more than once, to measure them and then to lay them out, so the walk is separate from the page's flow.
+struct Builder {
+    let nodes: [RenderRequest.Node]
+    /// Each element's name in lower case; `nil` for text.
+    let names: [String?]
+    let children: [[Int]]
+    let roots: [Int]
+    /// Each node's text in UTF-16; empty for an element.
+    let texts: [[UInt16]]
+    let images: [Int: ImageSize]
     let fonts: any Fonts
-    var boxes: [PageLayout.Box] = []
-    var pieces: [PageLayout.Piece] = []
-    var blocks: [Block]
-    var y: Float = 0
-    /// The vertical margins met since the last content, which collapse: the largest positive and the most negative.
-    var positive: Float = 0
-    var negative: Float = 0
+    private let cascade: Cascade
+    private var infos: [ElementInfo?]
+    private(set) var styles: [Style?]
 
-    var line: [PageLayout.Piece] = []
-    var lineX: Float = 0
-    /// How far the line's tallest text reaches above its baseline, and below, with half its leading each way.
-    var above: Float = 0
-    var below: Float = 0
-    var hasContent = false
-    /// Whether the last character placed was a space, or the line has none yet, so whitespace that follows collapses.
-    var afterSpace = true
+    // Selectors look only at an element and what it's inside, so elements with the same name and attributes, in
+    // parents that are alike in the same way, have the same style; each such kind is worked out once.
+    private struct Kind: Hashable {
+        var parent: Int
+        var name: String
+        var attributes: [String: String]
+    }
+    private var kinds: [Kind: Int] = [:]
+    private var kindStyles: [Style] = []
+    private var kindOf: [Int]
 
-    var word: [Character] = []
-    var wordWidth: Float = 0
-    var runs: [Run] = []
+    /// List items' numbers, worked out a list at a time.
+    private var numbers: [Int: Int] = [:]
+    /// Tables' rows and cells, and the narrowest and widest tables and cells can be, worked out once each.
+    var grids: [Int: Grid] = [:]
+    var measures: [Int: (narrowest: Float, widest: Float)] = [:]
 
-    init(width: Float, fonts: any Fonts) {
+    /// How deep tables are laid out as tables. Each level lays out the next by calling back into the walk, so it's
+    /// bounded; tables deeper still are laid out as blocks.
+    static let maximumTableNesting = 16
+
+    /// The size an image that can't be read, and has no size of its own, takes.
+    static let placeholderSide: Float = 16
+
+    init(nodes: [RenderRequest.Node], linked: [Int: String], images: [Int: ImageSize], fonts: any Fonts) {
+        self.nodes = nodes
+        self.images = images
         self.fonts = fonts
-        blocks = []
-        blocks = [Block(style: .page, strut: extent(.page), contentX: 0, contentWidth: width, top: 0, box: nil, bottomInset: 0, marginBottom: 0)]
+        names = nodes.map { $0.name?.lowercased() }
+        var children = [[Int]](repeating: [], count: nodes.count)
+        var roots: [Int] = []
+        for (index, node) in nodes.enumerated() {
+            if let parent = node.parent, parent >= 0, parent < index {
+                children[parent].append(index)
+            } else {
+                roots.append(index)
+            }
+        }
+        self.children = children
+        self.roots = roots
+        texts = nodes.map { $0.text.map { Array($0.utf16) } ?? [] }
+        cascade = Cascade(sheets: PageLayout.sheets(nodes: nodes, children: children, linked: linked))
+        infos = [ElementInfo?](repeating: nil, count: nodes.count)
+        styles = [Style?](repeating: nil, count: nodes.count)
+        kindOf = [Int](repeating: -1, count: nodes.count)
     }
 
-    var height: Float { y + max(0, positive + negative) }
+    /// The style of the element `index`, worked out the first time; `nil` for text. Its parent's is worked out
+    /// first, since walks go down the page.
+    mutating func style(of index: Int) -> Style? {
+        if let known = styles[index] {
+            return known
+        }
+        guard let name = names[index] else {
+            return nil
+        }
+        let node = nodes[index]
+        let outer = node.parent.flatMap { styles[$0] } ?? Style.page
+        let attributes = node.attributes ?? [:]
+        infos[index] = ElementInfo(name: name, attributes: attributes)
+        let kind = Kind(parent: node.parent.map { kindOf[$0] } ?? -1, name: name, attributes: attributes)
+        let style: Style
+        if let known = kinds[kind] {
+            style = kindStyles[known]
+            kindOf[index] = known
+        } else {
+            let infos = infos
+            let nodes = nodes
+            style = cascade.style(
+                of: index,
+                attributes: attributes,
+                inside: outer,
+                info: { infos[$0] },
+                parent: { nodes[$0].parent }
+            )
+            kinds[kind] = kindStyles.count
+            kindOf[index] = kindStyles.count
+            kindStyles.append(style)
+        }
+        styles[index] = style
+        return style
+    }
 
-    mutating func add(text units: [UInt16], node: Int, style: Style) {
-        let run = runs.count
-        runs.append(Run(style: style, extent: extent(style)))
-        let widths = fonts.widths(of: style.face)
-        let size = style.size
-        let space = widths(0x20) * size
-        var index = 0
-        while index < units.count {
-            let unit = units[index]
-            var length = 1
-            let scalar: Unicode.Scalar
-            if UTF16.isLeadSurrogate(unit), index + 1 < units.count, UTF16.isTrailSurrogate(units[index + 1]) {
-                scalar = UTF16.decode(UTF16.EncodedScalar([unit, units[index + 1]]))
-                length = 2
-            } else {
-                scalar = Unicode.Scalar(unit) ?? "\u{FFFD}"
-            }
-
-            if Self.isWhitespace(unit) {
-                commitWord()
-                if afterSpace {
-                    place(Character(node: node, index: index, length: 1, advance: 0, run: run))
-                } else {
-                    place(Character(node: node, index: index, length: 1, advance: space, run: run))
-                    afterSpace = true
+    /// Lays `roots`, and what's inside them, into `flow`, inside `tables` tables.
+    mutating func lay(_ roots: [Int], into flow: inout Flow, tables: Int) {
+        // Walked with a stack, not recursion, so a page nested thousands deep can't overflow the call stack.
+        enum Step {
+            case enter(Int)
+            case exit(Int)
+        }
+        var steps: [Step] = roots.reversed().map { .enter($0) }
+        while let step = steps.popLast() {
+            switch step {
+            case let .enter(index):
+                guard let style = style(of: index) else {
+                    let outer = nodes[index].parent.flatMap { styles[$0] } ?? Style.page
+                    flow.add(text: texts[index], node: index, style: outer, skippingLeadingNewline: startsPreformatted(index))
+                    continue
                 }
-            } else {
-                let advance = widths(scalar.value) * size
-                word.append(Character(node: node, index: index, length: length, advance: advance, run: run))
-                wordWidth += advance
-                afterSpace = false
+                if style.display == .none {
+                    continue
+                }
+                if names[index] == "img" {
+                    image(index, style: style, into: &flow)
+                    continue
+                }
+                switch style.display {
+                case .lineBreak:
+                    flow.lineBreak(style: style)
+                    continue
+                case .inline:
+                    break
+                case .table where tables < Self.maximumTableNesting:
+                    table(index, style: style, into: &flow, tables: tables + 1)
+                    continue
+                case .listItem:
+                    flow.enterBlock(node: index, style: style, marker: marker(of: index, style: style))
+                default:
+                    // Blocks, and parts of tables outside one, or in one nested too deep, as blocks.
+                    flow.enterBlock(node: index, style: style)
+                }
+                steps.append(.exit(index))
+                steps.append(contentsOf: children[index].reversed().map { .enter($0) })
+            case let .exit(index):
+                if styles[index]?.display.isBlock == true {
+                    flow.exitBlock()
+                }
             }
-            index += length
         }
     }
 
-    mutating func lineBreak(style: Style) {
-        commitWord()
-        endLine(forcedBy: style)
+    // HTML drops a newline right after `<pre>`'s start tag, which is the start of its first run of text.
+    private func startsPreformatted(_ text: Int) -> Bool {
+        guard let parent = nodes[text].parent, ["pre", "listing", "textarea"].contains(names[parent]) else {
+            return false
+        }
+        return children[parent].first == text
     }
 
-    mutating func enterBlock(node: Int, style: Style) {
-        commitWord()
-        endLine()
-        let outer = blocks[blocks.count - 1]
-        let containing = outer.contentWidth
-        let padding = style.padding.map { $0.resolve(containing) }
-        let border = style.borderWidth
-        let insets = padding[1] + padding[3] + border[1] + border[3]
-
-        var width: Float
-        if style.width != .auto {
-            var content = style.width.resolve(containing)
-            if let maximum = style.maxWidth {
-                content = min(content, maximum.resolve(containing))
-            }
-            width = content + insets
+    // An image takes the size its style or attributes give it, keeping its own shape where only one side is given,
+    // then is held to its `max-width`.
+    private func image(_ index: Int, style: Style, into flow: inout Flow) {
+        let containing = flow.containingWidth
+        let own = images[index].flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil }
+        var width: Float? = style.width == .auto ? nil : style.width.resolve(containing)
+        var height: Float? = if case let .px(pixels) = style.height { pixels } else { nil }
+        switch (width, height, own) {
+        case let (given?, nil, own?):
+            height = given * own.height / own.width
+        case let (nil, given?, own?):
+            width = given * own.width / own.height
+        case let (nil, nil, own?):
+            width = own.width
+            height = own.height
+        default:
+            break
+        }
+        var drawnWidth = width ?? height ?? Self.placeholderSide
+        var drawnHeight = height ?? width ?? Self.placeholderSide
+        if let maximum = style.maxWidth?.resolve(containing), drawnWidth > maximum, drawnWidth > 0 {
+            drawnHeight *= max(0, maximum) / drawnWidth
+            drawnWidth = max(0, maximum)
+        }
+        drawnWidth = min(max(0, drawnWidth), RenderRequest.maximumSide * 4)
+        drawnHeight = min(max(0, drawnHeight), RenderRequest.maximumSide * 4)
+        if style.display.isBlock {
+            flow.addBlockImage(node: index, style: style, width: drawnWidth, height: drawnHeight)
         } else {
-            width = containing - style.margin[3].resolve(containing) - style.margin[1].resolve(containing)
-            if let maximum = style.maxWidth {
-                width = min(width, maximum.resolve(containing) + insets)
+            flow.addImage(node: index, style: style, width: drawnWidth, height: drawnHeight)
+        }
+    }
+
+    // MARK: Lists
+
+    private mutating func marker(of item: Int, style: Style) -> PageLayout.Marker.Kind? {
+        switch style.listStyle {
+        case .none: nil
+        case .disc: .disc
+        case .circle: .circle
+        case .square: .square
+        default: .text(Self.format(number(of: item), as: style.listStyle) + ".")
+        }
+    }
+
+    // A list item's number: the one after the item before it, or its `value`; the first is its list's `start`, and
+    // in a `reversed` list they count down.
+    private mutating func number(of item: Int) -> Int {
+        if let known = numbers[item] {
+            return known
+        }
+        guard let list = nodes[item].parent else {
+            return 1
+        }
+        let attributes = nodes[list].attributes ?? [:]
+        let items = children[list].filter { names[$0] == "li" || $0 == item }
+        let ordered = names[list] == "ol"
+        let reversed = ordered && attributes["reversed"] != nil
+        let start = ordered ? attributes["start"].flatMap { Int($0.trimmingCharacters(in: .whitespaces)) } : nil
+        var next = start ?? (reversed ? items.count : 1)
+        for child in items {
+            if let value = nodes[child].attributes?["value"].flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }) {
+                next = value
             }
+            numbers[child] = next
+            next = reversed ? next &- 1 : next &+ 1
         }
-        width = max(0, width)
-        // Auto margins share what's left: both centre the box, one pushes it to the other side.
-        let free = containing - width
-        let left: Float = switch (style.margin[3], style.margin[1]) {
-        case (.auto, .auto): max(0, free / 2)
-        case let (.auto, right): max(0, free - right.resolve(containing))
-        case let (left, _): left.resolve(containing)
-        }
-        let x = outer.contentX + left
-
-        collapse(style.margin[0].resolve(containing))
-        var top: Float?
-        // A top border or padding keeps the margins before it from collapsing with what's inside.
-        if border[0] + padding[0] > 0 {
-            settle()
-            top = y
-            y += border[0] + padding[0]
-        }
-        boxes.append(PageLayout.Box(node: node, x: x, y: top ?? y, width: width, height: 0, style: style, isBlock: true))
-        blocks.append(Block(
-            style: style,
-            strut: extent(style),
-            contentX: x + border[3] + padding[3],
-            contentWidth: max(0, width - insets),
-            top: top,
-            box: boxes.count - 1,
-            bottomInset: border[2] + padding[2],
-            marginBottom: style.margin[2].resolve(containing)
-        ))
+        return numbers[item] ?? 1
     }
 
-    mutating func exitBlock() {
-        commitWord()
-        endLine()
-        guard blocks.count > 1 else {
-            return
-        }
-        if blocks[blocks.count - 1].bottomInset > 0 {
-            settle()
-            y += blocks[blocks.count - 1].bottomInset
-        }
-        let block = blocks.removeLast()
-        let top = block.top ?? y
-        if let box = block.box {
-            boxes[box].y = top
-            boxes[box].height = max(0, y - top)
-        }
-        collapse(block.marginBottom)
-    }
-
-    mutating func finish() {
-        commitWord()
-        endLine()
-    }
-
-    // How far a style's text reaches above its baseline and below, with half its leading each way.
-    private func extent(_ style: Style) -> Extent {
-        let metrics = fonts.metrics(of: style.face)
-        let ascent = metrics.ascent * style.size
-        let descent = metrics.descent * style.size
-        let halfLeading = (style.lineHeight(metrics) - ascent - descent) / 2
-        return Extent(ascent: ascent, descent: descent, above: halfLeading + ascent, below: halfLeading + descent)
-    }
-
-    private mutating func collapse(_ margin: Float) {
-        if margin >= 0 {
-            positive = max(positive, margin)
-        } else {
-            negative = min(negative, margin)
-        }
-    }
-
-    // Content starts here: the collapsed margins before it take their place, and the blocks it starts have their top.
-    private mutating func settle() {
-        y += positive + negative
-        positive = 0
-        negative = 0
-        for index in blocks.indices where blocks[index].top == nil {
-            blocks[index].top = y
-        }
-    }
-
-    // The word gathered goes on this line if it fits, or on the next; a word wider than a line overflows it.
-    private mutating func commitWord() {
-        guard !word.isEmpty else {
-            return
-        }
-        if lineX > 0, lineX + wordWidth > blocks[blocks.count - 1].contentWidth {
-            endLine()
-        }
-        for character in word {
-            place(character)
-        }
-        word.removeAll(keepingCapacity: true)
-        wordWidth = 0
-        // A new line collapses the whitespace that starts it, but the word placed on it now ends it.
-        afterSpace = false
-    }
-
-    private mutating func place(_ character: Character) {
-        let block = blocks[blocks.count - 1]
-        if let last = line.indices.last, line[last].node == character.node, line[last].end == character.index {
-            line[last].end += character.length
-            line[last].width += character.advance
-            line[last].advances.append(character.advance)
-            if character.length > 1 {
-                line[last].advances.append(0)
+    /// `number` written as `style` writes it; as a plain number where letters or Roman numerals can't write it.
+    static func format(_ number: Int, as style: Style.ListStyle) -> String {
+        switch style {
+        case .lowerAlpha, .upperAlpha:
+            guard number > 0 else {
+                return String(number)
             }
-        } else {
-            let run = runs[character.run]
-            line.append(PageLayout.Piece(
-                node: character.node,
-                start: character.index,
-                end: character.index + character.length,
-                x: block.contentX + lineX,
-                y: 0,
-                width: character.advance,
-                height: 0,
-                advances: character.length > 1 ? [character.advance, 0] : [character.advance],
-                style: run.style,
-                ascent: run.extent.ascent,
-                descent: run.extent.descent
-            ))
-        }
-        lineX += character.advance
-        if character.advance > 0 {
-            if !hasContent {
-                hasContent = true
-                // Every line is at least as tall as its block's own text would make it: CSS's strut.
-                above = max(above, block.strut.above)
-                below = max(below, block.strut.below)
+            var letters: [Character] = []
+            var rest = number
+            while rest > 0 {
+                rest -= 1
+                letters.append(Character(Unicode.Scalar(UInt8(97 + rest % 26))))
+                rest /= 26
             }
-            let extent = runs[character.run].extent
-            above = max(above, extent.above)
-            below = max(below, extent.below)
+            let text = String(letters.reversed())
+            return style == .upperAlpha ? text.uppercased() : text
+        case .lowerRoman, .upperRoman:
+            guard (1...3999).contains(number) else {
+                return String(number)
+            }
+            let numerals: [(Int, String)] = [
+                (1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"),
+                (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i"),
+            ]
+            var text = ""
+            var rest = number
+            for (value, numeral) in numerals {
+                while rest >= value {
+                    text += numeral
+                    rest -= value
+                }
+            }
+            return style == .upperRoman ? text.uppercased() : text
+        default:
+            return String(number)
         }
-    }
-
-    // Finishes the line: a line with something drawn on it, or one a `<br>` forces, takes its height and moves the page
-    // down.
-    private mutating func endLine(forcedBy breaking: Style? = nil) {
-        if let breaking {
-            let extent = extent(breaking)
-            above = max(above, extent.above)
-            below = max(below, extent.below)
-        }
-        let height = hasContent || breaking != nil ? max(0, above + below) : 0
-        if height > 0 {
-            settle()
-        }
-        for var piece in line {
-            piece.y = y
-            piece.height = height
-            piece.textTop = y + above - piece.ascent
-            pieces.append(piece)
-        }
-        y += height
-        line.removeAll(keepingCapacity: true)
-        lineX = 0
-        above = 0
-        below = 0
-        hasContent = false
-        afterSpace = true
-    }
-
-    // HTML's whitespace, which collapses; a no-break space doesn't.
-    private static func isWhitespace(_ unit: UInt16) -> Bool {
-        unit == 0x20 || unit == 0x09 || unit == 0x0A || unit == 0x0C || unit == 0x0D
     }
 }

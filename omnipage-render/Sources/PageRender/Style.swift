@@ -10,6 +10,77 @@ public struct Style: Sendable, Equatable {
         case inline
         /// Ends the line, as `<br>` does.
         case lineBreak
+        /// A block with a marker beside its first line, as `<li>` is.
+        case listItem
+        /// A table, laid out in rows and columns from what's inside it.
+        case table
+        /// Holds rows, as `<thead>`, `<tbody>`, and `<tfoot>` do.
+        case rowGroup
+        case row
+        case cell
+        case caption
+
+        /// Whether it starts on a line of its own.
+        public var isBlock: Bool {
+            switch self {
+            case .block, .listItem, .table, .rowGroup, .row, .cell, .caption: true
+            case .none, .inline, .lineBreak: false
+            }
+        }
+    }
+
+    /// Where a line's text sits between its block's sides.
+    public enum TextAlign: Sendable, Equatable {
+        case left
+        case right
+        case center
+        /// Justified text, drawn as text to the left, since omnipage-render doesn't stretch spaces.
+        case justify
+
+        /// How much of a line's free space goes before it.
+        var share: Float {
+            switch self {
+            case .left, .justify: 0
+            case .center: 0.5
+            case .right: 1
+            }
+        }
+    }
+
+    /// CSS's `white-space`: whether spaces and newlines are kept, and whether lines wrap.
+    public enum WhiteSpace: Sendable, Equatable {
+        case normal
+        case nowrap
+        case pre
+        case preWrap
+        case preLine
+
+        /// Whether runs of spaces and tabs collapse into one.
+        var collapsesSpaces: Bool { self == .normal || self == .nowrap || self == .preLine }
+        /// Whether a newline in the text ends the line.
+        var keepsNewlines: Bool { self == .pre || self == .preWrap || self == .preLine }
+        /// Whether lines wrap at their block's side.
+        var wraps: Bool { self != .nowrap && self != .pre }
+    }
+
+    /// The marker beside a list item.
+    public enum ListStyle: Sendable, Equatable {
+        case none
+        case disc
+        case circle
+        case square
+        case decimal
+        case lowerAlpha
+        case upperAlpha
+        case lowerRoman
+        case upperRoman
+    }
+
+    /// Where a table cell's content sits in its row.
+    public enum VerticalAlign: Sendable, Equatable {
+        case top
+        case middle
+        case bottom
     }
 
     /// CSS's `line-height`, kept as written so a factor is inherited as a factor, as CSS inherits it.
@@ -38,6 +109,14 @@ public struct Style: Sendable, Equatable {
     public var lineHeight: LineHeight = .normal
     public var color: Color = .black
     public var decoration: Decoration = []
+    public var textAlign: TextAlign = .left
+    /// Whether blocks inside are centred, or pushed to a side, with the text: what `<center>` and HTML's `align`
+    /// attribute do, beyond CSS's `text-align`.
+    public var alignsBlocks = false
+    public var whiteSpace: WhiteSpace = .normal
+    public var listStyle: ListStyle = .disc
+    /// The space between a table's cells, across and down, in pixels.
+    public var borderSpacing: Float = 0
     /// What's drawn behind it; `nil` for nothing.
     public var background: Color?
     /// Top, right, bottom, left.
@@ -49,6 +128,9 @@ public struct Style: Sendable, Equatable {
     /// The content's width; `auto` takes what's given.
     public var width: Length = .auto
     public var maxWidth: Length?
+    /// The content's height; `auto` takes what the content needs. A share of a height that isn't set is `auto`.
+    public var height: Length = .auto
+    public var verticalAlign: VerticalAlign = .middle
 
     /// The page's own style, which everything inherits from.
     public static let page = Style(display: .block)
@@ -64,6 +146,11 @@ public struct Style: Sendable, Equatable {
         lineHeight = outer.lineHeight
         color = outer.color
         decoration = outer.decoration
+        textAlign = outer.textAlign
+        alignsBlocks = outer.alignsBlocks
+        whiteSpace = outer.whiteSpace
+        listStyle = outer.listStyle
+        borderSpacing = outer.borderSpacing
     }
 
     /// How tall a line of this text is, in pixels, in a font measured `metrics`.

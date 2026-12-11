@@ -17,6 +17,19 @@ public final class Renderer {
     /// The faces raylib has made so far, each with the characters it has.
     private var loaded: [Face: (font: Font, codepoints: Set<Int32>)] = [:]
 
+    /// An image read for the last page, kept while its file is unchanged so typing doesn't read it again.
+    private struct LoadedImage {
+        var modified: Date?
+        var size: Int?
+        var file: ImageFile
+        /// `nil` for an image raylib can't decode, or one too large to draw, which is drawn as a placeholder.
+        var texture: Texture2D?
+    }
+    private var images: [String: LoadedImage] = [:]
+    /// The largest side of an image drawn, and the most pixels of images one page draws; past them, placeholders.
+    private static let maximumImageSide = 8192
+    private static let maximumImagePixels = 64 * 1024 * 1024
+
     /// How long the last page took to lay out, to draw, and to write, for `OMNIPAGE_RENDER_TIMING`.
     public private(set) var lastTimes: (layout: Duration, draw: Duration, write: Duration) = (.zero, .zero, .zero)
 
@@ -41,6 +54,10 @@ public final class Renderer {
             UnloadFont(font)
         }
         loaded = [:]
+        for case let texture? in images.values.map(\.texture) {
+            UnloadTexture(texture)
+        }
+        images = [:]
         CloseWindow()
         isOpen = false
     }
@@ -53,15 +70,31 @@ public final class Renderer {
         try request.validate()
         let clock = ContinuousClock()
         let started = clock.now
-        var layout = PageLayout(nodes: request.nodes, width: request.width, linked: request.linked, fonts: library)
+        let textures = loadImages(request.imageFiles)
+        var sizes: [Int: ImageSize] = [:]
+        for (node, path) in request.imageFiles {
+            if let file = images[path]?.file {
+                sizes[node] = ImageSize(width: Float(file.width), height: Float(file.height))
+            }
+        }
+        var layout = PageLayout(nodes: request.nodes, width: request.width, linked: request.linked, images: sizes, fonts: library)
         let laidOut = clock.now
 
         let top = request.top ?? 0
         let bottom = top + request.height
         let shown = layout.pieces.filter { $0.y < bottom && $0.y + $0.height > top && $0.width > 0 }
+        let shownMarkers = layout.markers.filter {
+            $0.textTop < bottom && $0.textTop + $0.ascent + $0.descent > top
+        }
         var fonts: [Face: Font] = [:]
-        for face in Set(shown.map(\.style.face)) {
-            fonts[face] = try font(face, for: shown.filter { $0.style.face == face }, texts: layout.texts)
+        for face in Set(shown.map(\.style.face) + shownMarkers.map(\.style.face)) {
+            var extra = Set<Int32>()
+            for marker in shownMarkers where marker.style.face == face {
+                if case let .text(text) = marker.kind {
+                    extra.formUnion(text.unicodeScalars.map { Int32($0.value) })
+                }
+            }
+            fonts[face] = try font(face, for: shown.filter { $0.style.face == face }, texts: layout.texts, extra: extra)
         }
 
         let width = Int(request.width.rounded(.up))
@@ -78,6 +111,14 @@ public final class Renderer {
         // Boxes come parents first, so what's inside is drawn over what it's in; then the text over all of them.
         for box in layout.boxes where box.y < bottom && box.y + box.height > top {
             draw(box, top: top)
+        }
+        for picture in layout.pictures where picture.y < bottom && picture.y + picture.height > top {
+            draw(picture, texture: textures[picture.node], top: top)
+        }
+        for marker in shownMarkers {
+            if let font = fonts[marker.style.face] {
+                draw(marker, font: font, top: top)
+            }
         }
         for piece in shown {
             if let font = fonts[piece.style.face] {
@@ -104,7 +145,7 @@ public final class Renderer {
         if let background = box.style.background {
             DrawRectangleRec(Rectangle(x: box.x, y: y, width: box.width, height: box.height), Self.color(background))
         }
-        guard box.isBlock else {
+        guard box.drawsBorders else {
             return
         }
         // Each side as a solid line, whatever its style.
@@ -121,6 +162,47 @@ public final class Renderer {
         }
         if widths[1] > 0 {
             DrawRectangleRec(Rectangle(x: box.x + box.width - widths[1], y: y, width: widths[1], height: box.height), colors[1])
+        }
+    }
+
+    // An image scaled to its place, or, for one that couldn't be read, a pale box where it goes.
+    private func draw(_ picture: PageLayout.Picture, texture: Texture2D?, top: Float) {
+        let place = Rectangle(x: picture.x, y: picture.y - top, width: picture.width, height: picture.height)
+        guard let texture else {
+            DrawRectangleRec(place, Self.color(Self.placeholderFill))
+            DrawRectangleLinesEx(place, 1, Self.color(Self.placeholderEdge))
+            return
+        }
+        let whole = Rectangle(x: 0, y: 0, width: Float(texture.width), height: Float(texture.height))
+        DrawTexturePro(texture, whole, place, Vector2(x: 0, y: 0), 0, Self.color(.white))
+    }
+
+    /// What a placeholder for an image that can't be drawn is drawn in: a pale grey with a darker edge, as browsers
+    /// draw a missing image's box.
+    private static let placeholderFill = Color(red: 0xF0, green: 0xF0, blue: 0xF0)
+    private static let placeholderEdge = Color(red: 0xA0, green: 0xA0, blue: 0xA0)
+
+    // A bullet is a shape, sized to the text, about the middle of its lower-case letters; a number is text.
+    private func draw(_ marker: PageLayout.Marker, font: Font, top: Float) {
+        let style = marker.style
+        let color = Self.color(style.color)
+        let baseline = marker.textTop + marker.ascent - top
+        let side = style.size * 0.35
+        let centre = Vector2(x: marker.x + side / 2, y: baseline - style.size * 0.27)
+        switch marker.kind {
+        case .disc:
+            DrawCircleV(centre, side / 2, color)
+        case .circle:
+            DrawRing(centre, max(0, side / 2 - max(1, style.size / 16)), side / 2, 0, 360, 24, color)
+        case .square:
+            DrawRectangleRec(Rectangle(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side), color)
+        case let .text(text):
+            let widths = library.widths(of: style.face)
+            var x = marker.x
+            for scalar in text.unicodeScalars {
+                DrawTextCodepoint(font, Int(scalar.value), Vector2(x: x, y: marker.textTop - top), marker.ascent + marker.descent, color)
+                x += widths(scalar.value) * style.size
+            }
         }
     }
 
@@ -171,8 +253,8 @@ public final class Renderer {
 
     // The face, with every character its pieces use. It's made again when they use one it hasn't, so a page drawn as
     // it's typed in rarely makes it again.
-    private func font(_ face: Face, for pieces: [PageLayout.Piece], texts: [[UInt16]]) throws(RenderError) -> Font {
-        var wanted = Set<Int32>([0x20, 0x3F])
+    private func font(_ face: Face, for pieces: [PageLayout.Piece], texts: [[UInt16]], extra: Set<Int32>) throws(RenderError) -> Font {
+        var wanted = Set<Int32>([0x20, 0x3F]).union(extra)
         for piece in pieces {
             let units = texts[piece.node]
             for index in piece.start..<min(piece.end, units.count) {
@@ -204,5 +286,56 @@ public final class Renderer {
         }
         loaded[face] = (font, union)
         return font
+    }
+
+    // Reads the images a page names, keeping those already read whose files haven't changed, and lets go of the rest:
+    // the textures to draw, by node. An image that can't be read has no size, and one that can't be decoded, or is too
+    // large, no texture.
+    private func loadImages(_ files: [Int: String]) -> [Int: Texture2D] {
+        var kept: [String: LoadedImage] = [:]
+        var pixels = 0
+        for path in Set(files.values).sorted() {
+            let attributes = try? FileManager.default.attributesOfItem(atPath: path)
+            let modified = attributes?[.modificationDate] as? Date
+            let size = attributes?[.size] as? Int
+            if let known = images[path], known.modified == modified, known.size == size {
+                kept[path] = known
+                images[path] = nil
+                pixels += known.texture.map { Int($0.width) * Int($0.height) } ?? 0
+                continue
+            }
+            guard let (file, bytes) = ImageFile.read(path: path) else {
+                continue
+            }
+            var loadedImage = LoadedImage(modified: modified, size: size, file: file, texture: nil)
+            let area = file.width * file.height
+            if let type = file.decoderType, file.width <= Self.maximumImageSide, file.height <= Self.maximumImageSide,
+               pixels + area <= Self.maximumImagePixels {
+                let image = bytes.withUnsafeBufferPointer { buffer in
+                    buffer.baseAddress.map { LoadImageFromMemory(type, $0, buffer.count) }
+                }
+                if let image, IsImageValid(image) {
+                    var texture = LoadTextureFromImage(image)
+                    UnloadImage(image)
+                    if IsTextureValid(texture) {
+                        GenTextureMipmaps(&texture)
+                        SetTextureFilter(texture, .trilinear)
+                        loadedImage.texture = texture
+                        pixels += area
+                    }
+                }
+            }
+            kept[path] = loadedImage
+        }
+        // What's left wasn't named this time.
+        for case let texture? in images.values.map(\.texture) {
+            UnloadTexture(texture)
+        }
+        images = kept
+        var textures: [Int: Texture2D] = [:]
+        for (node, path) in files {
+            textures[node] = images[path]?.texture
+        }
+        return textures
     }
 }

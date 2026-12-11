@@ -18,6 +18,12 @@ public sealed record RenderRequest
     /// </summary>
     public IReadOnlyDictionary<int, string>? Stylesheets { get; init; }
 
+    /// <summary>
+    /// The full path of each image an <c>&lt;img&gt;</c> names that's beside the page, by the image's place in
+    /// <see cref="Nodes"/>. omnipage-render reads only these files, and draws any other image as a placeholder.
+    /// </summary>
+    public IReadOnlyDictionary<int, string>? Images { get; init; }
+
     /// <summary>How wide the page is laid out, in pixels.</summary>
     public required float Width { get; init; }
 

@@ -188,11 +188,15 @@ public struct ElementInfo: Sendable {
     public var classes: Set<String>
     /// An `a` with an `href`.
     public var isLink: Bool
+    /// A table's attributes, which its cells take some of their looks from, such as `cellpadding`; `nil` for any
+    /// other element.
+    public var tableAttributes: [String: String]?
 
     public init(name: String, attributes: [String: String]) {
         self.name = name
         id = attributes["id"]?.lowercased()
         classes = Set((attributes["class"] ?? "").lowercased().split(whereSeparator: \.isWhitespace).map(String.init))
         isLink = name == "a" && attributes["href"] != nil
+        tableAttributes = name == "table" ? attributes : nil
     }
 }

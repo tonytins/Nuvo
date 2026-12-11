@@ -47,8 +47,9 @@ The layout below is what exists today; update it as the project grows.
   with raylib-swift and answers where every element and character went, so the design view can place a caret. It's
   meant to replace HtmlRenderer; see its [README](omnipage-render/README.md) for its requests and limits. In
   `Sources/PageRender`, `StyleSheet` and `Selector` read CSS, `Cascade` works out each element's `Style` (its
-  built-in stylesheet is CSS too), `PageLayout` lays the page out without raylib, `Fonts` reads the bundled fonts'
-  metrics, and `Renderer` draws with raylib.
+  built-in stylesheet is CSS too), `PageLayout` lays the page out without raylib, walking it into a `Flow` (blocks,
+  lines, list markers, images) and laying out tables in `Tables`, `Fonts` reads the bundled fonts' metrics,
+  `ImageFile` reads an image's kind and size from its header, and `Renderer` draws with raylib.
 - `tests/OmniPage.Core.Tests` covers `OmniPage.Core`, and `tests/OmniPage.Gui.Tests` covers the app, driving its
   window off-screen with `Avalonia.Headless`. Each new test project goes under `tests/`, named after the project
   it covers.

@@ -208,6 +208,11 @@ enum Shorthands {
             return font(value)
         case "text-decoration":
             return [("text-decoration-line", value)]
+        case "list-style":
+            // Only the marker's type is drawn; a type left out goes back to disc, and `none` takes it away.
+            let types = ["disc", "circle", "square", "decimal", "decimal-leading-zero", "lower-alpha", "lower-latin",
+                         "upper-alpha", "upper-latin", "lower-roman", "upper-roman", "none"]
+            return [("list-style-type", parts.first { types.contains($0.lowercased()) } ?? "disc")]
         default:
             return [(property, value)]
         }

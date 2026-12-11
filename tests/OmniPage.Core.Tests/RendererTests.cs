@@ -69,20 +69,26 @@ public sealed class RendererTests : IDisposable
     }
 
     [Fact]
-    public async Task AttributesAndLinkedStylesheetsAreWrittenByNode()
+    public async Task AttributesLinkedStylesheetsAndImagesAreWrittenByNode()
     {
         StringWriter input = new();
         RenderSession session = new(input, new StringReader(MapLine + "\n"), TimeSpan.FromSeconds(5));
 
         await session.RenderAsync(Request with
         {
-            Nodes = [new PageNode("link", null, null, new Dictionary<string, string> { ["rel"] = "stylesheet" })],
+            Nodes =
+            [
+                new PageNode("link", null, null, new Dictionary<string, string> { ["rel"] = "stylesheet" }),
+                new PageNode("img", null, null),
+            ],
             Stylesheets = new Dictionary<int, string> { [0] = "p { color: red }" },
+            Images = new Dictionary<int, string> { [1] = "/pages/logo.png" },
         });
 
         using var json = JsonDocument.Parse(input.ToString());
         Assert.Equal("stylesheet", json.RootElement.GetProperty("nodes")[0].GetProperty("attributes").GetProperty("rel").GetString());
         Assert.Equal("p { color: red }", json.RootElement.GetProperty("stylesheets").GetProperty("0").GetString());
+        Assert.Equal("/pages/logo.png", json.RootElement.GetProperty("images").GetProperty("1").GetString());
     }
 
     [Fact]

@@ -1,0 +1,575 @@
+/// The state of laying out CSS's normal flow, simplified: the blocks open, the line being filled, and the word being
+/// gathered. A page is one flow; each table cell is laid out in a flow of its own, which the table moves into place.
+struct Flow {
+    /// What a flow is for: laying out, or finding how narrow or how wide its content can be, as a table measures its
+    /// cells. A measuring flow's boxes and pieces are thrown away; only ``widest`` matters.
+    enum Purpose {
+        case layout
+        case narrowest
+        case widest
+    }
+
+    /// What a flow laid out, to be moved into another.
+    struct Output {
+        var boxes: [PageLayout.Box] = []
+        var pieces: [PageLayout.Piece] = []
+        var markers: [PageLayout.Marker] = []
+        var pictures: [PageLayout.Picture] = []
+
+        mutating func append(_ other: Output) {
+            boxes += other.boxes
+            pieces += other.pieces
+            markers += other.markers
+            pictures += other.pictures
+        }
+
+        mutating func shift(down: Float) {
+            for index in boxes.indices {
+                boxes[index].y += down
+            }
+            for index in pieces.indices {
+                pieces[index].y += down
+                pieces[index].textTop += down
+            }
+            for index in markers.indices {
+                markers[index].textTop += down
+            }
+            for index in pictures.indices {
+                pictures[index].y += down
+            }
+        }
+    }
+
+    struct Block {
+        var style: Style
+        /// How far its own text reaches above and below the baseline: the least any of its lines reaches.
+        var strut: Extent
+        /// The content's left and width, inside its padding and borders.
+        var contentX: Float
+        var contentWidth: Float
+        /// Its top, set when its first content is placed, after the margins before it have collapsed, and where its
+        /// content starts, below its top border and padding.
+        var top: Float?
+        var contentTop: Float?
+        /// Its box in `boxes`, filled in when it ends; `nil` for the flow's own.
+        var box: Int?
+        /// Its bottom padding and border, and its bottom margin.
+        var bottomInset: Float
+        var marginBottom: Float
+        /// How far past its content's right side it and the blocks around it reach, margins included: what a line
+        /// in it adds to the flow's width.
+        var rightInset: Float
+    }
+
+    /// How far text reaches: its font's ascent and descent, and with half its leading each way, above and below.
+    struct Extent {
+        var ascent: Float
+        var descent: Float
+        var above: Float
+        var below: Float
+    }
+
+    /// A run of text's style and extent, worked out once for all its characters.
+    struct Run {
+        var style: Style
+        var extent: Extent
+    }
+
+    struct Character {
+        var node: Int
+        var index: Int
+        var length: Int
+        var advance: Float
+        /// Its run, in `runs`.
+        var run: Int
+        var isSpace = false
+    }
+
+    /// A picture on the line being filled, placed when the line ends.
+    struct LinePicture {
+        var box: Int
+        var picture: Int
+        var height: Float
+        var topInset: Float
+    }
+
+    let fonts: any Fonts
+    let purpose: Purpose
+    /// The left of the flow's content, which ``widest`` is measured from.
+    let left: Float
+    var boxes: [PageLayout.Box] = []
+    var pieces: [PageLayout.Piece] = []
+    var markers: [PageLayout.Marker] = []
+    var pictures: [PageLayout.Picture] = []
+    var blocks: [Block]
+    var y: Float
+    /// The vertical margins met since the last content, which collapse: the largest positive and the most negative.
+    var positive: Float = 0
+    var negative: Float = 0
+    /// How far right the content reaches, from ``left``: the right of its widest line, or of its widest box with a
+    /// width of its own, with what's around them.
+    var widest: Float = 0
+
+    var line: [PageLayout.Piece] = []
+    var linePictures: [LinePicture] = []
+    var lineX: Float = 0
+    /// Where the line's last character that isn't a space ends: its width, for aligning and measuring it.
+    var lineEnd: Float = 0
+    /// How far the line's tallest text reaches above its baseline, and below, with half its leading each way.
+    var above: Float = 0
+    var below: Float = 0
+    var hasContent = false
+    /// Whether the last character placed was a space, or the line has none yet, so whitespace that follows collapses.
+    var afterSpace = true
+    /// List items' markers, waiting for the first line after them.
+    var waitingMarkers: [PageLayout.Marker] = []
+
+    var word: [Character] = []
+    var wordWidth: Float = 0
+    var runs: [Run] = []
+
+    /// A flow `width` wide whose content starts at `x` and `y`, inside a block styled `style`.
+    init(x: Float = 0, y: Float = 0, width: Float, style: Style = .page, purpose: Purpose = .layout, fonts: any Fonts) {
+        self.fonts = fonts
+        self.purpose = purpose
+        self.y = y
+        left = x
+        blocks = []
+        blocks = [Block(
+            style: style, strut: extent(style), contentX: x, contentWidth: width, top: y, contentTop: y, box: nil,
+            bottomInset: 0, marginBottom: 0, rightInset: 0
+        )]
+    }
+
+    /// Where the flow's content ends, its last margins included.
+    var height: Float { y + max(0, positive + negative) }
+
+    /// The width of the block content is being placed in.
+    var containingWidth: Float { blocks[blocks.count - 1].contentWidth }
+
+    // MARK: Text
+
+    /// Adds a run of text. With `skippingLeadingNewline`, a newline it starts with is dropped, as HTML drops one
+    /// right after `<pre>`.
+    mutating func add(text units: [UInt16], node: Int, style: Style, skippingLeadingNewline: Bool = false) {
+        let run = runs.count
+        runs.append(Run(style: style, extent: extent(style)))
+        let widths = fonts.widths(of: style.face)
+        let size = style.size
+        let space = widths(0x20) * size
+        let mode = style.whiteSpace
+        var index = 0
+        if skippingLeadingNewline, let first = units.first, first == 0x0A || first == 0x0D {
+            index = first == 0x0D && units.count > 1 && units[1] == 0x0A ? 2 : 1
+            for skipped in 0..<index {
+                place(Character(node: node, index: skipped, length: 1, advance: 0, run: run, isSpace: true))
+            }
+        }
+        while index < units.count {
+            let unit = units[index]
+            var length = 1
+            let scalar: Unicode.Scalar
+            if UTF16.isLeadSurrogate(unit), index + 1 < units.count, UTF16.isTrailSurrogate(units[index + 1]) {
+                scalar = UTF16.decode(UTF16.EncodedScalar([unit, units[index + 1]]))
+                length = 2
+            } else {
+                scalar = Unicode.Scalar(unit) ?? "\u{FFFD}"
+            }
+
+            if mode.keepsNewlines, unit == 0x0A || unit == 0x0D {
+                commitWord()
+                place(Character(node: node, index: index, length: 1, advance: 0, run: run, isSpace: true))
+                // A carriage return and the newline after it end one line, not two.
+                if !(unit == 0x0D && index + 1 < units.count && units[index + 1] == 0x0A) {
+                    endLine(forcedBy: style)
+                }
+            } else if Self.isWhitespace(unit) {
+                commitWord()
+                if !mode.collapsesSpaces {
+                    // Kept: a tab moves to the next stop, every eight spaces.
+                    let stop = space * 8
+                    let advance = unit == 0x09 ? (stop > 0 ? stop - lineX.truncatingRemainder(dividingBy: stop) : 0)
+                        : unit == 0x20 ? space : 0
+                    place(Character(node: node, index: index, length: 1, advance: advance, run: run, isSpace: true))
+                    afterSpace = false
+                } else if afterSpace {
+                    place(Character(node: node, index: index, length: 1, advance: 0, run: run, isSpace: true))
+                } else {
+                    place(Character(node: node, index: index, length: 1, advance: space, run: run, isSpace: true))
+                    afterSpace = true
+                }
+            } else {
+                let advance = widths(scalar.value) * size
+                word.append(Character(node: node, index: index, length: length, advance: advance, run: run))
+                wordWidth += advance
+                afterSpace = false
+            }
+            index += length
+        }
+    }
+
+    mutating func lineBreak(style: Style) {
+        commitWord()
+        endLine(forcedBy: style)
+    }
+
+    // MARK: Pictures
+
+    /// Adds an image in the line, `width` by `height` inside its padding and borders, with its bottom on the
+    /// baseline.
+    mutating func addImage(node: Int, style: Style, width: Float, height: Float) {
+        commitWord()
+        let block = blocks[blocks.count - 1]
+        let padding = style.padding.map { $0.resolve(block.contentWidth) }
+        let border = style.borderWidth
+        let outerWidth = width + padding[1] + padding[3] + border[1] + border[3]
+        let outerHeight = height + padding[0] + padding[2] + border[0] + border[2]
+        if style.whiteSpace.wraps, lineX > 0, lineX + outerWidth > block.contentWidth {
+            endLine()
+        }
+        let x = block.contentX + lineX
+        boxes.append(PageLayout.Box(node: node, x: x, y: 0, width: outerWidth, height: outerHeight, style: style, drawsBorders: true))
+        pictures.append(PageLayout.Picture(node: node, x: x + border[3] + padding[3], y: 0, width: width, height: height))
+        linePictures.append(LinePicture(box: boxes.count - 1, picture: pictures.count - 1, height: outerHeight, topInset: border[0] + padding[0]))
+        lineX += outerWidth
+        lineEnd = lineX
+        startContent()
+        above = max(above, outerHeight)
+        afterSpace = false
+    }
+
+    /// Adds an image as a block of its own, `width` by `height` inside its padding and borders.
+    mutating func addBlockImage(node: Int, style: Style, width: Float, height: Float) {
+        let containing = containingWidth
+        let padding = style.padding.map { $0.resolve(containing) }
+        let border = style.borderWidth
+        let outerWidth = width + padding[1] + padding[3] + border[1] + border[3]
+        let outerHeight = height + padding[0] + padding[2] + border[0] + border[2]
+        let (x, top) = startAtomic(style: style, width: outerWidth)
+        var output = Output()
+        output.pictures.append(PageLayout.Picture(node: node, x: x + border[3] + padding[3], y: top + border[0] + padding[0], width: width, height: height))
+        endAtomic(
+            style: style, height: outerHeight,
+            box: PageLayout.Box(node: node, x: x, y: top, width: outerWidth, height: outerHeight, style: style, drawsBorders: true),
+            output: output
+        )
+    }
+
+    // MARK: Blocks
+
+    mutating func enterBlock(node: Int, style: Style, marker: PageLayout.Marker.Kind? = nil) {
+        commitWord()
+        endLine()
+        let outer = blocks[blocks.count - 1]
+        let containing = outer.contentWidth
+        let padding = style.padding.map { $0.resolve(containing) }
+        let border = style.borderWidth
+        let insets = padding[1] + padding[3] + border[1] + border[3]
+
+        var width: Float
+        if style.width != .auto {
+            var content = style.width.resolve(containing)
+            if let maximum = style.maxWidth {
+                content = min(content, maximum.resolve(containing))
+            }
+            width = content + insets
+        } else {
+            width = containing - style.margin[3].resolve(containing) - style.margin[1].resolve(containing)
+            if let maximum = style.maxWidth {
+                width = min(width, maximum.resolve(containing) + insets)
+            }
+        }
+        width = max(0, width)
+        let x = outer.contentX + offset(of: width, style: style, in: outer)
+        let marginRight = style.margin[1].resolve(containing)
+        if case .px = style.width {
+            widest = max(widest, x + width + marginRight + outer.rightInset - left)
+        }
+
+        collapse(style.margin[0].resolve(containing))
+        var top: Float?
+        // A top border or padding keeps the margins before it from collapsing with what's inside.
+        if border[0] + padding[0] > 0 {
+            settle()
+            top = y
+            y += border[0] + padding[0]
+        }
+        boxes.append(PageLayout.Box(node: node, x: x, y: top ?? y, width: width, height: 0, style: style, drawsBorders: true))
+        let contentX = x + border[3] + padding[3]
+        blocks.append(Block(
+            style: style,
+            strut: extent(style),
+            contentX: contentX,
+            contentWidth: max(0, width - insets),
+            top: top,
+            contentTop: top.map { $0 + border[0] + padding[0] },
+            box: boxes.count - 1,
+            bottomInset: border[2] + padding[2],
+            marginBottom: style.margin[2].resolve(containing),
+            rightInset: outer.rightInset + marginRight + border[1] + padding[1]
+        ))
+        if let marker {
+            waitingMarkers.append(self.marker(marker, style: style, before: contentX))
+        }
+    }
+
+    mutating func exitBlock() {
+        commitWord()
+        endLine()
+        guard blocks.count > 1 else {
+            return
+        }
+        // A list item with nothing in it still shows its marker, on a line of its own.
+        if !waitingMarkers.isEmpty {
+            endLine(forcedBy: blocks[blocks.count - 1].style)
+        }
+        let last = blocks.count - 1
+        if case let .px(height) = blocks[last].style.height, height > 0 {
+            settle()
+            y = (blocks[last].contentTop ?? y) + height
+        }
+        if blocks[last].bottomInset > 0 {
+            settle()
+            y += blocks[last].bottomInset
+        }
+        let block = blocks.removeLast()
+        let top = block.top ?? y
+        if let box = block.box {
+            boxes[box].y = top
+            boxes[box].height = max(0, y - top)
+        }
+        collapse(block.marginBottom)
+    }
+
+    /// Starts a block whose width is already worked out, such as a table, whose content its caller lays out:
+    /// where its box goes.
+    mutating func startAtomic(style: Style, width: Float) -> (x: Float, y: Float) {
+        commitWord()
+        endLine()
+        let outer = blocks[blocks.count - 1]
+        let containing = outer.contentWidth
+        let x = outer.contentX + offset(of: width, style: style, in: outer)
+        widest = max(widest, x + width + style.margin[1].resolve(containing) + outer.rightInset - left)
+        collapse(style.margin[0].resolve(containing))
+        settle()
+        // A list item that starts with one has its marker beside the top.
+        for var marker in waitingMarkers {
+            marker.textTop = y + outer.strut.above - marker.ascent
+            markers.append(marker)
+        }
+        waitingMarkers.removeAll()
+        return (x, y)
+    }
+
+    /// Ends what ``startAtomic(style:width:)`` started: `height` tall, with its `box` and what's in it.
+    mutating func endAtomic(style: Style, height: Float, box: PageLayout.Box?, output: Output) {
+        if let box {
+            boxes.append(box)
+        }
+        append(output)
+        y += height
+        collapse(style.margin[2].resolve(containingWidth))
+    }
+
+    mutating func finish() {
+        commitWord()
+        endLine()
+    }
+
+    /// What the flow laid out, once it's finished.
+    var output: Output {
+        Output(boxes: boxes, pieces: pieces, markers: markers, pictures: pictures)
+    }
+
+    mutating func append(_ output: Output) {
+        boxes += output.boxes
+        pieces += output.pieces
+        markers += output.markers
+        pictures += output.pictures
+    }
+
+    // MARK: Working it out
+
+    // How far right of its containing block's content a block `width` wide starts. Auto margins share what's left:
+    // both centre it, one pushes it to the other side. Inside `<center>`, or a `<div align>`, it moves with the text.
+    private func offset(of width: Float, style: Style, in outer: Block) -> Float {
+        let containing = outer.contentWidth
+        let free = containing - width
+        switch (style.margin[3], style.margin[1]) {
+        case (.auto, .auto):
+            return max(0, free / 2)
+        case let (.auto, right):
+            return max(0, free - right.resolve(containing))
+        case let (left, right):
+            let start = left.resolve(containing)
+            guard outer.style.alignsBlocks else {
+                return start
+            }
+            return start + max(0, free - start - right.resolve(containing)) * outer.style.textAlign.share
+        }
+    }
+
+    // A list item's marker, beside content that starts at `contentX`: a number's text ends a space before it, and a
+    // bullet sits a little further out.
+    private func marker(_ kind: PageLayout.Marker.Kind, style: Style, before contentX: Float) -> PageLayout.Marker {
+        let extent = extent(style)
+        let x: Float
+        switch kind {
+        case let .text(text):
+            let widths = fonts.widths(of: style.face)
+            let width = text.unicodeScalars.reduce(widths(0x20)) { $0 + widths($1.value) } * style.size
+            x = contentX - width
+        case .disc, .circle, .square:
+            x = contentX - style.size * 0.9
+        }
+        return PageLayout.Marker(kind: kind, x: x, style: style, ascent: extent.ascent, descent: extent.descent)
+    }
+
+    // How far a style's text reaches above its baseline and below, with half its leading each way.
+    private func extent(_ style: Style) -> Extent {
+        let metrics = fonts.metrics(of: style.face)
+        let ascent = metrics.ascent * style.size
+        let descent = metrics.descent * style.size
+        let halfLeading = (style.lineHeight(metrics) - ascent - descent) / 2
+        return Extent(ascent: ascent, descent: descent, above: halfLeading + ascent, below: halfLeading + descent)
+    }
+
+    private mutating func collapse(_ margin: Float) {
+        if margin >= 0 {
+            positive = max(positive, margin)
+        } else {
+            negative = min(negative, margin)
+        }
+    }
+
+    // Content starts here: the collapsed margins before it take their place, and the blocks it starts have their top.
+    private mutating func settle() {
+        y += positive + negative
+        positive = 0
+        negative = 0
+        for index in blocks.indices where blocks[index].top == nil {
+            blocks[index].top = y
+            blocks[index].contentTop = y
+        }
+    }
+
+    // The word gathered goes on this line if it fits, or on the next; a word wider than a line overflows it, as does
+    // every word where lines don't wrap.
+    private mutating func commitWord() {
+        guard let first = word.first else {
+            return
+        }
+        if runs[first.run].style.whiteSpace.wraps, lineX > 0, lineX + wordWidth > blocks[blocks.count - 1].contentWidth {
+            endLine()
+        }
+        for character in word {
+            place(character)
+        }
+        word.removeAll(keepingCapacity: true)
+        wordWidth = 0
+        // A new line collapses the whitespace that starts it, but the word placed on it now ends it.
+        afterSpace = false
+    }
+
+    private mutating func place(_ character: Character) {
+        let block = blocks[blocks.count - 1]
+        if let last = line.indices.last, line[last].node == character.node, line[last].end == character.index {
+            line[last].end += character.length
+            line[last].width += character.advance
+            line[last].advances.append(character.advance)
+            if character.length > 1 {
+                line[last].advances.append(0)
+            }
+        } else {
+            let run = runs[character.run]
+            line.append(PageLayout.Piece(
+                node: character.node,
+                start: character.index,
+                end: character.index + character.length,
+                x: block.contentX + lineX,
+                y: 0,
+                width: character.advance,
+                height: 0,
+                advances: character.length > 1 ? [character.advance, 0] : [character.advance],
+                style: run.style,
+                ascent: run.extent.ascent,
+                descent: run.extent.descent
+            ))
+        }
+        lineX += character.advance
+        if character.advance > 0 {
+            if !character.isSpace {
+                lineEnd = lineX
+            }
+            startContent()
+            let extent = runs[character.run].extent
+            above = max(above, extent.above)
+            below = max(below, extent.below)
+        }
+    }
+
+    // The line has something on it: it's at least as tall as its block's own text would make it, CSS's strut.
+    private mutating func startContent() {
+        guard !hasContent else {
+            return
+        }
+        hasContent = true
+        let strut = blocks[blocks.count - 1].strut
+        above = max(above, strut.above)
+        below = max(below, strut.below)
+    }
+
+    // Finishes the line: a line with something drawn on it, or one a `<br>` or a kept newline forces, takes its height
+    // and moves the page down. Its content moves along it as its block's `text-align` says.
+    private mutating func endLine(forcedBy breaking: Style? = nil) {
+        if let breaking {
+            let extent = extent(breaking)
+            above = max(above, extent.above)
+            below = max(below, extent.below)
+        }
+        let height = hasContent || breaking != nil ? max(0, above + below) : 0
+        if height > 0 {
+            settle()
+        }
+        let block = blocks[blocks.count - 1]
+        let share = block.style.textAlign.share
+        let shift = share > 0 ? max(0, block.contentWidth - lineEnd) * share : 0
+        if hasContent {
+            widest = max(widest, block.contentX + lineEnd + block.rightInset - left)
+        }
+        for var piece in line {
+            piece.x += shift
+            piece.y = y
+            piece.height = height
+            piece.textTop = y + above - piece.ascent
+            pieces.append(piece)
+        }
+        for placed in linePictures {
+            boxes[placed.box].x += shift
+            boxes[placed.box].y = y + above - placed.height
+            pictures[placed.picture].x += shift
+            pictures[placed.picture].y = boxes[placed.box].y + placed.topInset
+        }
+        if height > 0 {
+            for var marker in waitingMarkers {
+                marker.textTop = y + above - marker.ascent
+                markers.append(marker)
+            }
+            waitingMarkers.removeAll()
+        }
+        y += height
+        line.removeAll(keepingCapacity: true)
+        linePictures.removeAll(keepingCapacity: true)
+        lineX = 0
+        lineEnd = 0
+        above = 0
+        below = 0
+        hasContent = false
+        afterSpace = true
+    }
+
+    // HTML's whitespace, which collapses; a no-break space doesn't.
+    private static func isWhitespace(_ unit: UInt16) -> Bool {
+        unit == 0x20 || unit == 0x09 || unit == 0x0A || unit == 0x0C || unit == 0x0D
+    }
+}

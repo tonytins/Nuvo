@@ -29,10 +29,16 @@ public struct Cascade: Sendable {
     public static let builtIn = StyleSheet("""
         html, address, blockquote, body, center, dialog, div, figure, figcaption, footer, form, header, hr, legend,
         listing, main, p, plaintext, pre, xmp, search, article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section,
-        dd, dl, dt, menu, ol, ul, li, fieldset, details, summary, optgroup,
-        table, caption, thead, tbody, tfoot, tr, td, th, colgroup, col { display: block }
+        dd, dl, dt, menu, dir, ol, ul, fieldset, details, summary, optgroup { display: block }
+        li { display: list-item }
         head, title, meta, link, base, style, script, template, noscript, area, param, source, track,
-        datalist { display: none }
+        datalist, colgroup, col { display: none }
+        table { display: table; border-spacing: 2px; border-color: gray }
+        caption { display: table-caption; text-align: center }
+        thead, tbody, tfoot { display: table-row-group }
+        tr { display: table-row }
+        td, th { display: table-cell; padding: 1px }
+        th { text-align: -webkit-center }
         body { margin: 8px }
         p, dl, figure, pre, listing, xmp, plaintext, blockquote { margin-top: 1em; margin-bottom: 1em }
         blockquote, figure { margin-left: 40px; margin-right: 40px }
@@ -45,8 +51,14 @@ public struct Cascade: Sendable {
         h5 { font-size: 0.83em; margin-top: 1.67em; margin-bottom: 1.67em; font-weight: bold }
         h6 { font-size: 0.67em; margin-top: 2.33em; margin-bottom: 2.33em; font-weight: bold }
         pre, listing, xmp, plaintext, code, kbd, samp, tt { font-family: monospace }
-        ul, ol, menu { margin-top: 1em; margin-bottom: 1em; padding-left: 40px }
+        pre, listing, xmp, plaintext { white-space: pre }
+        center { text-align: -webkit-center }
+        ul, ol, menu, dir { margin-top: 1em; margin-bottom: 1em; padding-left: 40px }
+        ul, menu, dir { list-style-type: disc }
+        ol { list-style-type: decimal }
         ul ul, ul ol, ol ul, ol ol, ul menu, menu ul { margin-top: 0; margin-bottom: 0 }
+        ul ul, ol ul, menu ul, ul menu { list-style-type: circle }
+        ul ul ul, ul ol ul, ol ul ul, ol ol ul { list-style-type: square }
         dd { margin-left: 40px }
         a:link { color: #0000EE; text-decoration: underline }
         u, ins { text-decoration: underline }
@@ -54,7 +66,7 @@ public struct Cascade: Sendable {
         small, sub, sup { font-size: smaller }
         big { font-size: larger }
         mark { background-color: yellow; color: black }
-        hr { border: 1px inset gray; margin-top: 0.5em; margin-bottom: 0.5em }
+        hr { border: 1px inset gray; margin: 0.5em auto }
         """)
 
     /// A cascade of the built-in stylesheet and `sheets`, the page's, in the order the page has them.
@@ -108,7 +120,22 @@ public struct Cascade: Sendable {
                 found.append((tier, entry.selector.specificity, entry.order, declaration))
             }
         }
-        for declaration in Self.hints(name: details.name, attributes: attributes) {
+        // A cell takes some of its looks from its table's attributes, such as `cellpadding`.
+        var table: [String: String]?
+        if details.name == "td" || details.name == "th" {
+            var at = parent(element)
+            for _ in 0..<3 {
+                guard let index = at, let outer = info(index) else {
+                    break
+                }
+                if outer.name == "table" {
+                    table = outer.tableAttributes
+                    break
+                }
+                at = parent(index)
+            }
+        }
+        for declaration in Self.hints(name: details.name, attributes: attributes, table: table) {
             found.append((.attributes, 0, 0, declaration))
         }
         if let inline = attributes["style"] {
@@ -142,35 +169,146 @@ public struct Cascade: Sendable {
 
     private static let fontSizes: [Float] = [10, 13, 16, 18, 24, 32, 48]
 
-    /// What HTML's presentational attributes ask for, as CSS, which a page's stylesheets override.
-    static func hints(name: String, attributes: [String: String]) -> [Declaration] {
+    /// What HTML's presentational attributes ask for, as CSS, which a page's stylesheets override. A cell's `table`
+    /// holds its table's attributes.
+    static func hints(name: String, attributes: [String: String], table: [String: String]? = nil) -> [Declaration] {
         var hints: [Declaration] = []
+        func hint(_ property: String, _ value: String) {
+            for (longhand, part) in Shorthands.expand(property: property, value: value) {
+                hints.append(Declaration(property: longhand, value: part))
+            }
+        }
+        // A length as HTML's attributes write one: pixels without a unit, or a share.
+        func length(_ text: String?) -> String? {
+            guard let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else {
+                return nil
+            }
+            if text.hasSuffix("%"), let share = Float(text.dropLast()), share >= 0 {
+                return "\(share)%"
+            }
+            let digits = text.prefix { $0.isNumber || $0 == "." }
+            return Float(digits).map { "\($0)px" }
+        }
+        let cells: Set<String> = ["td", "th"]
+        let rows: Set<String> = ["tr", "thead", "tbody", "tfoot"]
+
         if attributes["hidden"] != nil {
-            hints.append(Declaration(property: "display", value: "none"))
+            hint("display", "none")
         }
         if ["body", "table", "tr", "td", "th"].contains(name), let color = attributes["bgcolor"] {
-            hints.append(Declaration(property: "background-color", value: color))
+            hint("background-color", color)
         }
         if name == "body", let color = attributes["text"] {
-            hints.append(Declaration(property: "color", value: color))
+            hint("color", color)
         }
         if name == "font" {
             if let color = attributes["color"] {
-                hints.append(Declaration(property: "color", value: color))
+                hint("color", color)
             }
             if let face = attributes["face"] {
-                hints.append(Declaration(property: "font-family", value: face))
+                hint("font-family", face)
             }
             if let size = attributes["size"]?.trimmingCharacters(in: .whitespaces), let number = Int(size.filter { $0 != "+" }) {
                 // 1 to 7, or relative to 3 with a sign.
                 let relative = size.hasPrefix("+") || size.hasPrefix("-")
                 let index = min(7, max(1, relative ? 3 + number : number)) - 1
-                hints.append(Declaration(property: "font-size", value: "\(fontSizes[index])px"))
+                hint("font-size", "\(fontSizes[index])px")
             }
         }
-        if ["table", "td", "th", "hr", "col"].contains(name), let width = attributes["width"]?.trimmingCharacters(in: .whitespaces) {
-            let value = Float(width).map { "\($0)px" } ?? width
-            hints.append(Declaration(property: "width", value: value))
+        if ["table", "td", "th", "hr", "col", "img"].contains(name), let width = length(attributes["width"]) {
+            hint("width", width)
+        }
+        if ["table", "td", "th", "tr", "img"].contains(name), let height = length(attributes["height"]) {
+            hint("height", height)
+        }
+
+        // Alignment: `<div align>` and cells move what's inside them with their text, as `<center>` does; a
+        // paragraph's or heading's moves only its text.
+        if let align = attributes["align"]?.trimmingCharacters(in: .whitespaces).lowercased(),
+           ["left", "right", "center", "middle", "justify"].contains(align) {
+            let side = align == "middle" ? "center" : align
+            if name == "div" || cells.contains(name) || rows.contains(name) {
+                hint("text-align", side == "justify" ? side : "-webkit-\(side)")
+            } else if ["p", "h1", "h2", "h3", "h4", "h5", "h6", "caption", "legend"].contains(name) {
+                hint("text-align", side)
+            } else if name == "table" || name == "hr" {
+                switch side {
+                case "center":
+                    hint("margin-left", "auto")
+                    hint("margin-right", "auto")
+                case "right" where name == "hr":
+                    hint("margin-left", "auto")
+                    hint("margin-right", "0")
+                case "left" where name == "hr":
+                    hint("margin-left", "0")
+                    hint("margin-right", "auto")
+                default:
+                    break
+                }
+            }
+        }
+        if cells.contains(name) || rows.contains(name),
+           let valign = attributes["valign"]?.trimmingCharacters(in: .whitespaces).lowercased() {
+            hint("vertical-align", valign)
+        }
+        if cells.contains(name), attributes["nowrap"] != nil {
+            hint("white-space", "nowrap")
+        }
+
+        if name == "table" {
+            if let spacing = length(attributes["cellspacing"]), !spacing.hasSuffix("%") {
+                hint("border-spacing", spacing)
+            }
+            if let border = attributes["border"] {
+                // A border without a width, as in `<table border>`, is one pixel wide.
+                let width = border.trimmingCharacters(in: .whitespaces).isEmpty ? "1px" : length(border) ?? "1px"
+                hint("border-width", width)
+                hint("border-style", "outset")
+            }
+            if let color = attributes["bordercolor"] {
+                hint("border-color", color)
+            }
+        }
+        if cells.contains(name), let table {
+            if let padding = length(table["cellpadding"]), !padding.hasSuffix("%") {
+                hint("padding", padding)
+            }
+            if let border = table["border"], length(border) != "0.0px" {
+                hint("border", "1px inset")
+                hint("border-color", table["bordercolor"] ?? "gray")
+            }
+        }
+
+        if name == "img", let border = length(attributes["border"]), !border.hasSuffix("%") {
+            hint("border", "\(border) solid")
+        }
+        if name == "hr" {
+            if let color = attributes["color"] {
+                hint("border-color", color)
+                hint("background-color", color)
+            }
+            if attributes["noshade"] != nil {
+                hint("border-style", "solid")
+                hint("background-color", attributes["color"] ?? "gray")
+            }
+            if let size = attributes["size"].flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }), size > 1 {
+                hint("height", "\(size - 2)px")
+            }
+        }
+
+        if let type = attributes["type"]?.trimmingCharacters(in: .whitespaces), ["ol", "ul", "li"].contains(name) {
+            // Case matters: `a` is lower-case letters and `A` capitals.
+            let style: String? = switch type {
+            case "1": "decimal"
+            case "a": "lower-alpha"
+            case "A": "upper-alpha"
+            case "i": "lower-roman"
+            case "I": "upper-roman"
+            default: ["disc", "circle", "square", "none"].contains(type.lowercased()) ? type.lowercased() : nil
+            }
+            if let style {
+                hint("list-style-type", style)
+            }
         }
         return hints
     }
@@ -252,12 +390,62 @@ public struct Cascade: Sendable {
             if decoration.contains("overline") { lines.insert(.overline) }
             style.decoration = lines
         }
+        if let align = value("text-align")?.lowercased() {
+            let legacy = align.hasPrefix("-webkit-") || align.hasPrefix("-moz-") || align.hasPrefix("-internal-")
+            let side = legacy ? String(align.drop { $0 != "-" }.dropFirst().drop { $0 != "-" }.dropFirst()) : align
+            let known: Style.TextAlign? = switch side {
+            case "left", "start": .left
+            case "right", "end": .right
+            case "center": .center
+            case "justify": .justify
+            default: nil
+            }
+            if let known {
+                style.textAlign = known
+                style.alignsBlocks = legacy && known != .justify
+            }
+        }
+        if let space = value("white-space")?.lowercased() {
+            switch space {
+            case "normal": style.whiteSpace = .normal
+            case "nowrap": style.whiteSpace = .nowrap
+            case "pre": style.whiteSpace = .pre
+            case "pre-wrap", "break-spaces": style.whiteSpace = .preWrap
+            case "pre-line": style.whiteSpace = .preLine
+            default: break
+            }
+        }
+        if let type = value("list-style-type")?.lowercased() {
+            switch type {
+            case "none": style.listStyle = .none
+            case "disc": style.listStyle = .disc
+            case "circle": style.listStyle = .circle
+            case "square": style.listStyle = .square
+            case "decimal", "decimal-leading-zero": style.listStyle = .decimal
+            case "lower-alpha", "lower-latin": style.listStyle = .lowerAlpha
+            case "upper-alpha", "upper-latin": style.listStyle = .upperAlpha
+            case "lower-roman": style.listStyle = .lowerRoman
+            case "upper-roman": style.listStyle = .upperRoman
+            default: break
+            }
+        }
+        if let spacing = value("border-spacing").flatMap({ Shorthands.words($0).first }),
+           let length = Length.parse(spacing, em: em), case let .px(pixels) = length {
+            style.borderSpacing = max(0, pixels)
+        }
 
         // What isn't inherited.
         if let display = value("display")?.lowercased() {
             switch display {
             case "none": style.display = .none
             case "inline", "inline-block", "inline-flex", "inline-grid", "inline-table", "contents", "ruby": style.display = .inline
+            case "list-item": style.display = .listItem
+            case "table": style.display = .table
+            case "table-row-group", "table-header-group", "table-footer-group": style.display = .rowGroup
+            case "table-row": style.display = .row
+            case "table-cell": style.display = .cell
+            case "table-caption": style.display = .caption
+            case "table-column", "table-column-group": style.display = .none
             default: style.display = .block
             }
         } else if inherits("display") {
@@ -302,6 +490,20 @@ public struct Cascade: Sendable {
         }
         if let width = value("width").flatMap({ Length.parse($0, em: em) }), width.resolve(0) >= 0 {
             style.width = width
+        }
+        if let height = value("height").flatMap({ Length.parse($0, em: em) }), height.resolve(0) >= 0 {
+            style.height = height
+        }
+        if let align = value("vertical-align")?.lowercased() {
+            switch align {
+            case "top", "text-top", "baseline": style.verticalAlign = .top
+            case "middle": style.verticalAlign = .middle
+            case "bottom", "text-bottom": style.verticalAlign = .bottom
+            default: break
+            }
+        } else if ["td", "th", "tr", "thead", "tbody", "tfoot"].contains(name) {
+            // Cells take their row's, and rows their group's, as browsers' own stylesheet has them.
+            style.verticalAlign = outer.verticalAlign
         }
         if let maximum = value("max-width")?.lowercased(), maximum != "none",
            let length = Length.parse(maximum, em: em), length != .auto {

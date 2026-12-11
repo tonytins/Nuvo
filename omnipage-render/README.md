@@ -6,11 +6,11 @@ drew every element and every character. That map is what lets the design view sa
 mouse, which HtmlRenderer, the design view's current renderer, keeps to itself.
 
 It began as [Depot](https://github.com/tonytins/Depot)'s `depot-render`, without Hudini, and it's early: it draws
-blocks and lines of text styled by CSS, the page's own and a built-in stylesheet after browsers'. Images, tables,
-lists' markers, and text alignment come next. OmniPage doesn't use it yet.
+blocks, lines of text, lists, tables, and images, styled by CSS, the page's own and a built-in stylesheet after
+browsers'. OmniPage doesn't use it yet.
 
 It runs in its own process, so a page that's too much for it costs a picture, not OmniPage's window. It never reads
-anything from the web: it draws only what the request carries.
+anything from the web: it draws only what the request carries, and the image files it names.
 
 It needs a display, even though its window stays hidden, since raylib needs one to draw. Without a desktop, run it
 on a virtual display such as Xvfb.
@@ -44,6 +44,7 @@ accepted, and is what it always does.
 | --- | --- |
 | `nodes` | The page: its elements and runs of text, in the order they're written. Required. |
 | `stylesheets` | The text of each stylesheet a `<link rel="stylesheet">` names, by the link's place in `nodes`, as a string: `{"4": "p { color: red }"}`. OmniPage reads them; a link without one is left out. |
+| `images` | The full path of each image an `<img>` names, by the image's place in `nodes`, as a string: `{"7": "/site/logo.png"}`. OmniPage finds them beside the page; an image without one is drawn as a placeholder. |
 | `width` | How wide to lay the page out, in pixels, from 1 to 8192. Required. |
 | `top` | How far down the page the picture starts: how far it's scrolled. Defaults to 0. |
 | `height` | How tall the picture is, from 1 to 8192: the part of the page that shows. Required. |
@@ -60,24 +61,46 @@ before what's in it, and is an element. omnipage-render never reads HTML itself;
 
 ## Styles
 
-Each element's style comes from CSS's cascade: the built-in stylesheet, then what HTML's old attributes ask for
-(`bgcolor`, `text` on `body`, `<font color size face>`, `width` on tables and rules, `hidden`), then the page's
-`<style>` elements and linked stylesheets in the order it has them, then `style` attributes, with `!important` above
-each.
+Each element's style comes from CSS's cascade: the built-in stylesheet, then what HTML's old attributes ask for,
+then the page's `<style>` elements and linked stylesheets in the order it has them, then `style` attributes, with
+`!important` above each. The old attributes read are `bgcolor`; `text` on `body`; `<font color size face>`; `width`
+and `height` on tables, cells, rows, images, and rules; `align` on blocks, cells, rows, tables, and rules; `valign`
+and `nowrap` on cells and rows; `border`, `cellpadding`, `cellspacing`, and `bordercolor` on tables; `border` on
+images; `color`, `noshade`, and `size` on rules; `type` on lists and their items; and `hidden`.
 
 - **Selectors:** type, class, id, `*`, and `:link`, joined by descendant and child combinators. A selector with
   anything else, such as `[href]`, `:hover`, `::before`, or `+`, is dropped, and with it its whole list, as browsers
   drop a list with a selector they can't read. Classes and ids match whatever their case, as in quirks mode.
 - **At-rules:** `@media` applies when it may be for screens; `media` on a `<style>` or `<link>` is read the same way.
   `@import`, `@font-face`, and the rest are skipped.
-- **Properties:** `display` (`none`, block, or inline); `color`, `background-color` and `background`'s color;
-  `font-family`, `font-size`, `font-weight`, `font-style`, `font`, and `line-height`; `text-decoration`; `margin`,
-  `padding`, and `border` and their sides; `width` and `max-width`. Anything else is skipped.
+- **Properties:** `display` (`none`, block, inline, `list-item`, and the table values); `color`,
+  `background-color` and `background`'s color; `font-family`, `font-size`, `font-weight`, `font-style`, `font`, and
+  `line-height`; `text-decoration`; `text-align`, with browsers' `-webkit-center` and its kin, which move blocks too;
+  `white-space`; `list-style-type` and `list-style`'s type; `margin`, `padding`, and `border` and their sides;
+  `width`, `max-width`, and `height` in pixels; `border-spacing`; and `vertical-align` on cells. Anything else is
+  skipped.
 - **Fonts:** the Liberation fonts (SIL OFL 1.1), Serif, Sans, and Mono, each regular, bold, italic, and bold italic.
   They match the widths of Times New Roman, Arial, and Courier New, so pages of FrontPage's and Dreamweaver's day wrap
   where they did. A `font-family` is drawn in the first family in it that's known, such as Verdana as Sans; one with
   none known is drawn in Serif, as browsers' default. The generic `monospace` is drawn at 13 pixels where other text
   is 16, as browsers draw it.
+
+## Lists, tables, and images
+
+- **Lists:** an item's marker sits outside it, beside its first line: a disc, circle, or square, or a number written
+  as `decimal`, letters, or Roman numerals. Numbers count from an `<ol>`'s `start`, down in a `reversed` list, and
+  from an item's `value`. Bullets change from disc to circle to square as lists nest.
+- **Tables:** laid out as CSS's automatic table layout does, simplified. Each column is as wide as its cells need,
+  from their longest word to everything on one line, and a table with a width shares what's over between its
+  columns; a cell's width in pixels or as a share of the table holds its column. Cells span columns and rows, are as
+  tall as their row, and sit at its top, middle, or bottom. Rows can be in `<thead>`, `<tbody>`, and `<tfoot>`, and
+  captions go above. Borders are separate, `border-spacing` apart, never collapsed. Tables nested more than 16 deep
+  are laid out as blocks.
+- **Images:** the PNG, GIF, BMP, and QOI files OmniPage names are drawn. An image takes its own size, or what its
+  style and attributes give it, keeping its shape when only one side is given, then its `max-width`. Its bottom sits
+  on the baseline. JPEG and WebP files take their place at their own size but are drawn as a pale box, since raylib
+  is built without them; so is any image that's missing, unreadable, over 8 MB, or over 8,192 pixels a side, at the
+  size its attributes give it, or 16 pixels square.
 
 ## The map
 
@@ -103,9 +126,11 @@ Set `OMNIPAGE_RENDER_TIMING=1` to have it say on standard error how long each pa
 ## Limits
 
 - The layout is CSS's normal flow, simplified: blocks stack with their vertical margins collapsed, and text fills
-  lines that wrap between words and sit on one baseline. A word wider than its line overflows it. Tables, list
-  items, and `inline-block`s are drawn as blocks or inline text; there are no floats, positioning, heights, or text
-  alignment yet.
+  lines that wrap between words and sit on one baseline. A word wider than its line overflows it. `inline-block`s
+  are drawn as inline text; there are no floats or positioning, and an image's `align` and `vertical-align` are
+  ignored. Justified text is drawn to the left.
+- In a table, text that isn't in a cell, and elements that aren't rows, cells, or captions, aren't drawn, where
+  browsers draw them before the table.
 - Inline elements draw their background, but not their margins, padding, or borders. Every border is drawn solid.
 - Text is rasterized at 48 pixels and drawn smaller through mipmaps. There's no kerning, no shaping, no right-to-left
   text, and no fallback font: a character the Liberation fonts haven't, such as Japanese or emoji, doesn't draw
