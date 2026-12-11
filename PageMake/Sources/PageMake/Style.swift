@@ -92,6 +92,15 @@ public struct Style: Sendable, Equatable {
         public static let both: Clear = [.left, .right]
     }
 
+    /// A shadow outside a box, as `box-shadow` gives one.
+    public struct Shadow: Sendable, Equatable {
+        public var x: Float
+        public var y: Float
+        public var blur: Float
+        public var spread: Float
+        public var color: Color
+    }
+
     /// How a background image repeats, as CSS's `background-repeat` says.
     public enum BackgroundRepeat: Sendable, Equatable {
         case both
@@ -160,6 +169,8 @@ public struct Style: Sendable, Equatable {
     /// only when the request names a file for it.
     public var backgroundImage: String?
     public var backgroundRepeat: BackgroundRepeat = .both
+    /// The shadows outside its box, the first drawn over the rest.
+    public var shadows: [Shadow] = []
     /// Top, right, bottom, left.
     public var margin: [Length] = [.px(0), .px(0), .px(0), .px(0)]
     public var padding: [Length] = [.px(0), .px(0), .px(0), .px(0)]

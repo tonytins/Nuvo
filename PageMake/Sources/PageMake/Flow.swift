@@ -121,6 +121,10 @@ struct Flow {
         /// Its run, in `runs`.
         var run: Int
         var isSpace = false
+        /// Room before and after it: the margins, borders, and padding of inline elements that start before it or
+        /// end after it.
+        var lead: Float = 0
+        var trail: Float = 0
     }
 
     /// A float's margin box, where it was placed.
@@ -201,6 +205,8 @@ struct Flow {
     var word: [Character] = []
     var wordWidth: Float = 0
     var runs: [Run] = []
+    /// Room the inline elements just started take, before the next character.
+    var pendingLead: Float = 0
 
     /// A flow `width` wide whose content starts at `x` and `y`, inside a block styled `style`.
     init(x: Float = 0, y: Float = 0, width: Float, style: Style = .page, purpose: Purpose = .layout, fonts: any Fonts) {
@@ -239,6 +245,15 @@ struct Flow {
                 place(Character(node: node, index: skipped, length: 1, advance: 0, run: run, isSpace: true))
             }
         }
+        // Where to put the room an inline element starts with: on the first character drawn.
+        func leading(_ character: Character) -> Character {
+            var character = character
+            if character.advance > 0 || !character.isSpace {
+                character.lead = pendingLead
+                pendingLead = 0
+            }
+            return character
+        }
         while index < units.count {
             let unit = units[index]
             var length = 1
@@ -264,21 +279,46 @@ struct Flow {
                     let stop = space * 8
                     let advance = unit == 0x09 ? (stop > 0 ? stop - lineX.truncatingRemainder(dividingBy: stop) : 0)
                         : unit == 0x20 ? space : 0
-                    place(Character(node: node, index: index, length: 1, advance: advance, run: run, isSpace: true))
+                    place(leading(Character(node: node, index: index, length: 1, advance: advance, run: run, isSpace: true)))
                     afterSpace = false
                 } else if afterSpace {
                     place(Character(node: node, index: index, length: 1, advance: 0, run: run, isSpace: true))
                 } else {
-                    place(Character(node: node, index: index, length: 1, advance: space, run: run, isSpace: true))
+                    place(leading(Character(node: node, index: index, length: 1, advance: space, run: run, isSpace: true)))
                     afterSpace = true
                 }
             } else {
-                let advance = widths(scalar.value) * size
-                word.append(Character(node: node, index: index, length: length, advance: advance, run: run))
-                wordWidth += advance
+                let character = leading(Character(node: node, index: index, length: length, advance: widths(scalar.value) * size, run: run))
+                word.append(character)
+                wordWidth += character.lead + character.advance
                 afterSpace = false
             }
             index += length
+        }
+    }
+
+    /// An inline element starts, taking `room` for its left margin, border, and padding before what's in it, on the
+    /// same line as it.
+    mutating func startInline(room: Float) {
+        pendingLead += max(0, room)
+    }
+
+    /// An inline element ends, taking `room` for its right padding, border, and margin after what's in it, on the same
+    /// line as its last word.
+    mutating func endInline(room: Float) {
+        let room = max(0, room) + pendingLead
+        pendingLead = 0
+        guard room > 0 else {
+            return
+        }
+        if let last = word.indices.last {
+            word[last].trail += room
+            wordWidth += room
+        } else {
+            lineX += room
+            if hasContent {
+                lineEnd = lineX
+            }
         }
     }
 
@@ -300,11 +340,13 @@ struct Flow {
         let outerWidth = width + padding[1] + padding[3] + border[1] + border[3]
         let outerHeight = height + padding[0] + padding[2] + border[0] + border[2]
         if lineX == 0 {
-            moveBelowFloats(toFit: outerWidth)
+            moveBelowFloats(toFit: pendingLead + outerWidth)
         }
-        if style.whiteSpace.wraps, lineX > 0, lineX + outerWidth > lineRoom().width {
+        if style.whiteSpace.wraps, lineX > 0, lineX + pendingLead + outerWidth > lineRoom().width {
             endLine()
         }
+        lineX += pendingLead
+        pendingLead = 0
         let x = block.contentX + lineRoom().start + lineX
         boxes.append(PageLayout.Box(node: node, x: x, y: 0, width: outerWidth, height: outerHeight, style: style, drawsBorders: true))
         pictures.append(PageLayout.Picture(node: node, x: x + border[3] + padding[3], y: 0, width: width, height: height))
@@ -754,6 +796,13 @@ struct Flow {
 
     private mutating func place(_ character: Character) {
         let block = blocks[blocks.count - 1]
+        lineX += character.lead
+        defer {
+            lineX += character.trail
+            if character.trail > 0, hasContent {
+                lineEnd = lineX
+            }
+        }
         if let last = line.indices.last, line[last].node == character.node, line[last].end == character.index {
             line[last].end += character.length
             line[last].width += character.advance

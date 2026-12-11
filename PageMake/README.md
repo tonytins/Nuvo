@@ -81,7 +81,7 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
   `line-height`; `text-decoration`; `text-align`, with browsers' `-webkit-center` and its kin, which move blocks too;
   `white-space`; `list-style-type` and `list-style`'s type; `margin`, `padding`, and `border` and their sides;
   `width`, `min-width`, `max-width`, and `height` in pixels; `float` and `clear`;
-  `position`, `top`, `right`, `bottom`, `left`, and `z-index`; `border-spacing`; and `vertical-align` on cells. Anything else is
+  `position`, `top`, `right`, `bottom`, `left`, and `z-index`; `box-shadow`; `border-spacing`; and `vertical-align` on cells. Anything else is
   skipped.
 - **Fonts:** the Liberation fonts (SIL OFL 1.1), Serif, Sans, and Mono, each regular, bold, italic, and bold italic.
   They match the widths of Times New Roman, Arial, and Courier New, so pages of FrontPage's and Dreamweaver's day wrap
@@ -146,7 +146,12 @@ Set `PGMK_TIMING=1` to have it say on standard error how long each part of each 
   its `top` and `bottom` only in pixels; `sticky` is drawn as `relative`.
 - In a table, text that isn't in a cell, and elements that aren't rows, cells, or captions, aren't drawn, where
   browsers draw them before the table.
-- Inline elements draw their background, but not their margins, padding, or borders. Every border is drawn solid.
+- An inline element's margins, borders, and padding take room before its first word and after its last, and its
+  background covers its padding, but its borders aren't drawn, and its padding above and below doesn't move lines.
+  Every border is drawn solid.
+- `box-shadow` is drawn outside a block's box, its blur as layers that fade as a Gaussian blur does, with corners
+  as round as the blur makes them. `inset` shadows, and shadows on inline elements, aren't drawn; nor is
+  `border-radius`, so every box is square.
 - A background image is drawn at its own size from the top left of the padding box, repeated or not, but not
   positioned, sized, or fixed, and only on the element that has it: the root's and body's don't fill the canvas
   as their color does. Gradients aren't drawn.

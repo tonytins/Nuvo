@@ -26,6 +26,8 @@ public final class Renderer {
         var texture: Texture2D?
     }
     private var images: [String: LoadedImage] = [:]
+    /// The size of the picture being drawn, which shadows are cut to.
+    private var canvas = (width: 0, height: 0)
     /// The largest side of an image drawn, and the most pixels of images one page draws; past them, placeholders.
     private static let maximumImageSide = 8192
     private static let maximumImagePixels = 64 * 1024 * 1024
@@ -114,6 +116,7 @@ public final class Renderer {
             throw .drawingFailed("raylib couldn't make a \(width) by \(height) picture")
         }
         defer { UnloadRenderTexture(target) }
+        canvas = (width, height)
 
         BeginTextureMode(target)
         // What a browser draws behind a page that sets no background of its own.
@@ -155,6 +158,12 @@ public final class Renderer {
 
     private func draw(_ box: PageLayout.Box, top: Float, backgrounds: [String: Texture2D]) {
         let y = box.y - top
+        if box.drawsBorders {
+            // The first shadow is drawn over the rest.
+            for shadow in box.style.shadows.reversed() {
+                draw(shadow, around: Rectangle(x: box.x, y: y, width: box.width, height: box.height), canvas: canvas)
+            }
+        }
         if let background = box.style.background {
             DrawRectangleRec(Rectangle(x: box.x, y: y, width: box.width, height: box.height), Self.color(background))
         }
@@ -179,6 +188,82 @@ public final class Renderer {
         if widths[1] > 0 {
             DrawRectangleRec(Rectangle(x: box.x + box.width - widths[1], y: y, width: widths[1], height: box.height), colors[1])
         }
+    }
+
+    /// The most layers a shadow's blur is drawn in.
+    private nonisolated static let shadowSteps = 16
+
+    // A shadow outside a box, as CSS draws one: the box's shape, moved and spread, blurred. The blur is drawn as layers,
+    // each a little larger, rounder, and fainter, so together they fade as a Gaussian blur does, over the blur radius
+    // each side of the shape's edge. What's inside the box isn't drawn, as CSS clips a shadow to its outside: the
+    // layers are drawn four times, cut to the strips above, below, left, and right of it.
+    private func draw(_ shadow: Style.Shadow, around box: Rectangle, canvas: (width: Int, height: Int)) {
+        let layers = Self.shadowLayers(shadow)
+        guard !layers.isEmpty else {
+            return
+        }
+        let left = Int(box.x.rounded()), top = Int(box.y.rounded())
+        let right = Int((box.x + box.width).rounded()), bottom = Int((box.y + box.height).rounded())
+        let strips = [
+            (0, 0, canvas.width, top),
+            (0, bottom, canvas.width, canvas.height - bottom),
+            (0, top, left, bottom - top),
+            (right, top, canvas.width - right, bottom - top),
+        ]
+        for (x, y, width, height) in strips {
+            let x0 = max(0, x), y0 = max(0, y)
+            let x1 = min(canvas.width, x + width), y1 = min(canvas.height, y + height)
+            guard x1 > x0, y1 > y0 else {
+                continue
+            }
+            BeginScissorMode(x0, y0, x1 - x0, y1 - y0)
+            for layer in layers {
+                let rectangle = Rectangle(
+                    x: box.x + shadow.x - layer.grow, y: box.y + shadow.y - layer.grow,
+                    width: box.width + 2 * layer.grow, height: box.height + 2 * layer.grow
+                )
+                guard rectangle.width > 0, rectangle.height > 0 else {
+                    continue
+                }
+                var color = Self.color(shadow.color)
+                color.a = UInt8(clamping: Int((layer.alpha * 255).rounded()))
+                // A square grown outward has corners as round as it grew.
+                let radius = max(0, layer.grow - shadow.spread) + max(0, shadow.spread)
+                let roundness = radius > 0 ? min(1, 2 * radius / min(rectangle.width, rectangle.height)) : 0
+                DrawRectangleRounded(rectangle, roundness, 8, color)
+            }
+            EndScissorMode()
+        }
+    }
+
+    /// A shadow's layers, outermost first: how far each grows the box, and its alpha. Each covers those inside it, so
+    /// where `k` layers cover, the shadow is as dark as a Gaussian blur makes it at that distance from the edge.
+    nonisolated static func shadowLayers(_ shadow: Style.Shadow) -> [(grow: Float, alpha: Float)] {
+        let alpha = Float(shadow.color.alpha) / 255
+        guard alpha > 0 else {
+            return []
+        }
+        guard shadow.blur > 0 else {
+            return [(shadow.spread, alpha)]
+        }
+        let steps = min(shadowSteps, max(2, Int(shadow.blur.rounded(.up))))
+        let band = 2 * shadow.blur / Float(steps)
+        // CSS blurs with a standard deviation of half the blur radius.
+        let deviation = shadow.blur / 2
+        var layers: [(grow: Float, alpha: Float)] = []
+        var covered: Float = 0
+        for step in 0..<steps {
+            let outer = shadow.blur - Float(step) * band
+            let distance = step == steps - 1 ? -shadow.blur : outer - band / 2
+            // How dark the blur is this far outside the edge: the share of a Gaussian beyond it.
+            let spread: Float = deviation * Float(2).squareRoot()
+            let beyond: Float = erf(-distance / spread)
+            let target: Float = alpha * 0.5 * (1 + beyond)
+            let own = covered < 1 ? max(0, 1 - (1 - target) / (1 - covered)) : 0
+            layers.append((shadow.spread + outer, own))
+            covered = max(covered, target)
+        }
+        return layers
     }
 
     // A background image at its own size from the padding box's top left, repeated as its style says and cut off at

@@ -515,6 +515,9 @@ public struct Cascade: Sendable {
            let length = Length.parse(maximum, em: em), length != .auto {
             style.maxWidth = length
         }
+        if let shadows = value("box-shadow") {
+            style.shadows = Self.shadows(shadows, em: em, current: style.color)
+        }
         switch value("float")?.lowercased() {
         case "left": style.floating = .left
         case "right": style.floating = .right
@@ -565,6 +568,33 @@ public struct Cascade: Sendable {
         default: break
         }
         return style
+    }
+
+    /// The shadows `box-shadow` lists: two to four lengths and a color each. An `inset` shadow, drawn inside the box,
+    /// is left out, and so is one that can't be read.
+    static func shadows(_ value: String, em: Float, current: Color) -> [Style.Shadow] {
+        StyleSheet.split(value, on: UInt8(ascii: ",")).compactMap { part in
+            var lengths: [Float] = []
+            var color: Color?
+            for word in Shorthands.words(part) {
+                if word.lowercased() == "inset" {
+                    return nil
+                } else if let length = Length.parse(word, em: em), case let .px(pixels) = length {
+                    lengths.append(pixels)
+                } else if let parsed = Color.parse(word, current: current) {
+                    color = parsed
+                } else {
+                    return nil
+                }
+            }
+            guard (2...4).contains(lengths.count) else {
+                return nil
+            }
+            return Style.Shadow(
+                x: lengths[0], y: lengths[1], blur: lengths.count > 2 ? max(0, lengths[2]) : 0,
+                spread: lengths.count > 3 ? lengths[3] : 0, color: color ?? current
+            )
+        }
     }
 
     /// The address in a `url()`, without its quotes, or `nil` for anything else, such as `none` or a gradient.

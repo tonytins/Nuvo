@@ -230,8 +230,9 @@ public struct PageLayout: Encodable, Sendable {
         return sheets
     }
 
-    /// The boxes of inline elements: on each line, the union of the text inside them. An element with no text, such
-    /// as an empty `<b></b>`, has none.
+    /// The boxes of inline elements: on each line, the union of the text inside them, out to their padding, which
+    /// their background covers: above and below on each line, and before the first and after the last. An element
+    /// with no text, such as an empty `<b></b>`, has none.
     private static func inlineBoxes(pieces: [Piece], nodes: [RenderRequest.Node], styles: [Style?]) -> [Box] {
         // By element, then by line's top, in the order they're found.
         var found: [Int: [Box]] = [:]
@@ -254,6 +255,23 @@ public struct PageLayout: Encodable, Sendable {
                 found[element] = lines
                 at = nodes[element].parent
             }
+        }
+        for (element, lines) in found {
+            guard let style = styles[element] else {
+                continue
+            }
+            let padding = style.padding.map { $0.resolve(0) }
+            var grown = lines
+            for index in grown.indices {
+                grown[index].y -= padding[0]
+                grown[index].height += padding[0] + padding[2]
+            }
+            if let first = grown.indices.first, let last = grown.indices.last {
+                grown[first].x -= padding[3]
+                grown[first].width += padding[3]
+                grown[last].width += padding[1]
+            }
+            found[element] = grown
         }
         return found.keys.sorted().flatMap { found[$0] ?? [] }
     }
@@ -414,7 +432,7 @@ struct Builder {
                     flow.lineBreak(style: style)
                     continue
                 case .inline:
-                    break
+                    flow.startInline(room: Self.inlineRoom(style, side: 3, containing: flow.containingWidth))
                 case .table where depth < Self.maximumNesting:
                     table(index, style: style, into: &flow, depth: depth + 1)
                     continue
@@ -433,9 +451,16 @@ struct Builder {
             case let .exit(index):
                 if styles[index]?.display.isBlock == true {
                     flow.exitBlock()
+                } else if let style = styles[index], style.display == .inline {
+                    flow.endInline(room: Self.inlineRoom(style, side: 1, containing: flow.containingWidth))
                 }
             }
         }
+    }
+
+    /// The room an inline element takes on one side, 1 for right or 3 for left: its margin, border, and padding.
+    static func inlineRoom(_ style: Style, side: Int, containing: Float) -> Float {
+        style.margin[side].resolve(containing) + style.borderWidth[side] + style.padding[side].resolve(containing)
     }
 
     // MARK: Floats
