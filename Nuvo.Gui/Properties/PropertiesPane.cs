@@ -18,7 +18,8 @@ namespace Nuvo.Gui.Properties;
 /// </summary>
 /// <remarks>
 /// The pane only asks; the window makes each change to the page's text, and shows the panel again once the page has
-/// been read. A control that doesn't apply where the caret is, such as Link outside a link, is turned off.
+/// been read. The controls are always there, as a toolbar's are; one that doesn't apply where the caret is, such as
+/// Link outside a link, or all but Strong and Emphasis when the caret is in no text, is turned off.
 /// </remarks>
 public sealed class PropertiesPane : Border
 {
@@ -38,7 +39,6 @@ public sealed class PropertiesPane : Border
     /// <summary>The targets Target offers besides none, as HTML names them.</summary>
     public static readonly IReadOnlyList<string> Targets = ["_blank", "_parent", "_self", "_top"];
 
-    private readonly TextBlock hint = Note(Words.Get(TextKeys.PropertiesHint));
     private readonly DockPanel fields;
     private readonly WrapPanel moreRow;
     private readonly Button moreButton;
@@ -109,7 +109,7 @@ public sealed class PropertiesPane : Border
 
         Child = new ScrollViewer
         {
-            Content = new StackPanel { Children = { hint, fields } },
+            Content = fields,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
         ShowMore();
@@ -172,11 +172,9 @@ public sealed class PropertiesPane : Border
 
     internal ToggleButton AlignButton(string alignment) => alignButtons[alignment];
 
-    internal bool ShowsFormat => fields.IsVisible && FormatBox.IsEnabled;
+    internal bool ShowsFormat => FormatBox.IsEnabled;
 
-    internal bool ShowsLink => fields.IsVisible && LinkBox.IsEnabled;
-
-    internal TextBlock Hint => hint;
+    internal bool ShowsLink => LinkBox.IsEnabled;
 
     /// <summary>Puts the keyboard in the Link box, with its text selected, when it's shown, as after Make Link.</summary>
     public void FocusLink()
@@ -189,7 +187,7 @@ public sealed class PropertiesPane : Border
 
     /// <summary>
     /// Shows what the selection is in, as <paramref name="shown"/> describes it in <paramref name="read"/>, for the
-    /// chosen <paramref name="element"/>; or a hint when nothing's chosen.
+    /// chosen <paramref name="element"/>. With nothing to describe, the controls that need it are turned off.
     /// </summary>
     public void Show(PageElement? element, PageStructure? read, TextProperties? shown)
     {
@@ -202,27 +200,24 @@ public sealed class PropertiesPane : Border
         showing = true;
         try
         {
-            hint.IsVisible = element is null || shown is null;
-            fields.IsVisible = !hint.IsVisible;
-            if (!fields.IsVisible || read is null || shown is null)
-                return;
-
-            var format = shown.Format is { } block && block < read.Elements.Count ? IndexOfFormat(read.Elements[block].Name) : -1;
+            var format = read is not null && shown?.Format is { } block && block < read.Elements.Count
+                ? IndexOfFormat(read.Elements[block].Name) : -1;
             FormatBox.IsEnabled = format >= 0;
             FormatBox.SelectedIndex = format;
 
-            StrongButton.IsChecked = shown.Strong;
-            EmphasisButton.IsChecked = shown.Emphasis;
+            // Strong and Emphasis work on the selection wherever it is, as the Format menu's do, which report a refusal.
+            StrongButton.IsChecked = shown?.Strong == true;
+            EmphasisButton.IsChecked = shown?.Emphasis == true;
             foreach (var (alignment, button) in alignButtons)
             {
-                button.IsEnabled = shown.CanAlign;
-                button.IsChecked = shown.Alignment == alignment;
+                button.IsEnabled = shown?.CanAlign == true;
+                button.IsChecked = shown?.Alignment == alignment;
             }
 
-            BulletedButton.IsEnabled = shown.CanList;
-            BulletedButton.IsChecked = shown.List == "ul";
-            NumberedButton.IsEnabled = shown.CanList;
-            NumberedButton.IsChecked = shown.List == "ol";
+            BulletedButton.IsEnabled = shown?.CanList == true;
+            BulletedButton.IsChecked = shown?.List == "ul";
+            NumberedButton.IsEnabled = shown?.CanList == true;
+            NumberedButton.IsChecked = shown?.List == "ol";
 
             LinkBox.IsEnabled = link is not null;
             var href = link?.Attribute("href") ?? "";
@@ -372,14 +367,5 @@ public sealed class PropertiesPane : Border
         HorizontalAlignment = HorizontalAlignment.Right,
         VerticalAlignment = VerticalAlignment.Center,
         Margin = new Thickness(0, 0, 6, 4),
-    };
-
-    private static TextBlock Note(string text) => new()
-    {
-        Classes = { "secondary" },
-        Text = text,
-        TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-        FontSize = 12,
-        Margin = new Thickness(10, 6, 10, 6),
     };
 }

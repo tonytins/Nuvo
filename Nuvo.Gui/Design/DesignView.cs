@@ -147,6 +147,9 @@ public sealed class DesignView : Grid
     /// <summary>The page couldn't be drawn, or pgmk stopped; the words say which, for the status bar.</summary>
     public event Action<string>? RenderFailed;
 
+    /// <summary>A drawing of the page was shown: <see cref="Drawn"/>, now.</summary>
+    public event Action<DrawnPage>? PageDrawn;
+
     /// <summary>The page drawn, with its map, or <see langword="null"/> when none is.</summary>
     public DrawnPage? Drawn { get; private set; }
 
@@ -323,7 +326,7 @@ public sealed class DesignView : Grid
         picture.Source = drawn;
         old?.Dispose();
         pictureTop = request.Top;
-        Drawn = new DrawnPage(drawnPage.Tree, map);
+        var shown = Drawn = new DrawnPage(drawnPage.Tree, map);
         message.IsVisible = false;
         page.IsVisible = true;
 
@@ -335,6 +338,7 @@ public sealed class DesignView : Grid
         Place();
         RevealCaret();
         GoToPendingLine();
+        PageDrawn?.Invoke(shown);
     }
 
     private void OnFailed(RenderRequest request, Exception exception)

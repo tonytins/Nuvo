@@ -13,7 +13,7 @@ public sealed class PropertiesTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
 
-    // A window showing text, read, with the element at outline row index chosen.
+    // A window showing text, read, with the element at index chosen, or none.
     private static MainWindow Choosing(string text, int? index)
     {
         MainWindow window = new();
@@ -53,13 +53,28 @@ public sealed class PropertiesTests
     }
 
     [Fact]
-    public void WithNothingChosenItSaysHowToChoose() => TestApp.Run(() =>
+    public void WithNothingChosenTheControlsAreStillThere() => TestApp.Run(() =>
     {
         var window = Choosing("<p>x</p>", null);
 
-        Assert.True(window.Properties.Hint.IsVisible);
+        Assert.True(window.Properties.FormatBox.IsEffectivelyVisible);
+        Assert.True(window.Properties.StrongButton.IsEffectivelyVisible);
+        Assert.True(window.Properties.StrongButton.IsEnabled);
+        Assert.True(window.Properties.LinkBox.IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public void InNoTextOnlyStrongAndEmphasisAreOn() => TestApp.Run(() =>
+    {
+        // Before the doctype, the caret is in no text.
+        var window = Caret("|<!DOCTYPE html>\n<p>x</p>");
+
+        Assert.True(window.Properties.StrongButton.IsEnabled);
+        Assert.True(window.Properties.EmphasisButton.IsEnabled);
         Assert.False(window.Properties.ShowsFormat);
         Assert.False(window.Properties.ShowsLink);
+        Assert.False(window.Properties.AlignButton("left").IsEnabled);
+        Assert.False(window.Properties.BulletedButton.IsEnabled);
     });
 
     [Theory]
@@ -72,7 +87,6 @@ public sealed class PropertiesTests
 
         Assert.True(window.Properties.ShowsFormat);
         Assert.False(window.Properties.ShowsLink);
-        Assert.False(window.Properties.Hint.IsVisible);
         Assert.Equal(Format(tag), window.Properties.FormatBox.SelectedIndex);
     });
 
@@ -91,7 +105,6 @@ public sealed class PropertiesTests
     {
         var window = Choosing("<table><tr><td>x</td></tr></table>", 2);
 
-        Assert.False(window.Properties.Hint.IsVisible);
         Assert.False(window.Properties.ShowsFormat);
         Assert.False(window.Properties.ShowsLink);
         Assert.True(window.Properties.AlignButton("center").IsEnabled);

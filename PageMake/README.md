@@ -115,7 +115,8 @@ Positions are in pixels from the page's top-left corner, not the picture's.
   "width": 800,
   "height": 51.2,
   "boxes": [{"node": 1, "x": 8, "y": 16, "width": 784, "height": 19.2}],
-  "pieces": [{"node": 2, "start": 0, "end": 5, "x": 8, "y": 16, "width": 40.1, "height": 19.2, "advances": [9.8, 8.6, 4.3, 4.3, 9.1]}]
+  "pieces": [{"node": 2, "start": 0, "end": 5, "x": 8, "y": 16, "width": 40.1, "height": 19.2, "advances": [9.8, 8.6, 4.3, 4.3, 9.1]}],
+  "looks": [{"node": 2, "color": "#000000", "backdrop": "#ffffff", "size": 16, "bold": false}]
 }
 ```
 
@@ -124,6 +125,7 @@ Positions are in pixels from the page's top-left corner, not the picture's.
 | `width`, `height` | How wide the page was laid out, and how tall the whole page is, drawn or not. |
 | `boxes` | Where each element is drawn: a block's border box, and an inline element's text on each line it's on. One with no text, and one that isn't drawn, has none. |
 | `pieces` | A run of text's characters from `start` to `end` drawn on one line, counted in UTF-16 as .NET counts them, with the line's top and height. `advances` says how far each character moves the pen; a character that isn't drawn, such as whitespace collapsed into the space before it, or the second half of a surrogate pair, moves it by nothing. Only pieces in the picture have advances, since only what shows can be clicked, and they're most of a long page's map. |
+| `looks` | How each run's text looks where it's drawn, for Nuvo's design warnings: `color`, the text's color as it's seen, mixed with what's behind it when it isn't opaque; `backdrop`, the solid color drawn under the middle of its line, from the boxes of its layer and those below, over the page's background, over white, or none when a background image it can draw is under it; its `size` in pixels; and whether it's `bold`. Colors are `#rrggbb`. A run drawn over different backgrounds has one for each; text that's only spaces has none. Nuvo reads a map without looks as one with nothing to warn about. |
 
 What pgmk says goes on standard error, through [swift-log](https://github.com/apple/swift-log), one line a message:
 `level: message`, with swift-log's level names, such as `error: Couldn't open a window to draw in.` Nuvo reads the

@@ -70,10 +70,22 @@ public sealed record MapBox(int Node, float X, float Y, float Width, float Heigh
 /// </param>
 public sealed record MapPiece(int Node, int Start, int End, float X, float Y, float Width, float Height, IReadOnlyList<float> Advances);
 
+/// <summary>How a run of text looks where it's drawn. A run drawn over different backgrounds has one for each.</summary>
+/// <param name="Node">The run, by its place in <see cref="RenderRequest.Nodes"/>.</param>
+/// <param name="Color">The text's color as it's seen, <c>#rrggbb</c>, mixed with what's behind it when it isn't opaque.</param>
+/// <param name="Backdrop">
+/// The solid color behind it, <c>#rrggbb</c>; <see langword="null"/> when a background image is behind it.
+/// </param>
+/// <param name="Size">The font's size, in pixels.</param>
+/// <param name="Bold">Whether it's bold.</param>
+public sealed record MapLook(int Node, string? Color, string? Backdrop, float Size, bool Bold);
+
 /// <summary>Where pgmk drew everything, in pixels from the page's top-left corner, as it reports it.</summary>
 /// <param name="Width">How wide the page is laid out.</param>
 /// <param name="Height">How tall the whole page is, drawn or not.</param>
-public sealed record PageMap(float Width, float Height, IReadOnlyList<MapBox> Boxes, IReadOnlyList<MapPiece> Pieces);
+/// <param name="Looks">How its text looks, for design warnings; <see langword="null"/> from a pgmk too old to say.</param>
+public sealed record PageMap(float Width, float Height, IReadOnlyList<MapBox> Boxes, IReadOnlyList<MapPiece> Pieces,
+    IReadOnlyList<MapLook>? Looks = null);
 
 /// <summary>pgmk's answer to a request: where everything went, or why it couldn't draw.</summary>
 public sealed record RenderReply(PageMap? Map, string? Error)

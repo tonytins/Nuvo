@@ -9,7 +9,7 @@ public sealed class InspectorTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
 
-    // A window showing text, read, with the element at outline row index chosen.
+    // A window showing text, read, with the element at index chosen, or none.
     private static MainWindow Choosing(string text, int? index)
     {
         MainWindow window = new();

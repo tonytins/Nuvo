@@ -32,7 +32,8 @@ Nuvo is early, but it can already:
   inspector
 - insert links, images, tables, rules, line breaks, divisions, and ready-made snippets
 - list the CSS rules that style the chosen element
-- count the page's warnings, and keep a log of them and of what went wrong, where a double-click goes to the line
+- warn about the page's markup, and, as it's drawn, about text that's hard to read: low in contrast, or small
+- count the warnings, and keep a log of them and of what went wrong, where a double-click goes to the line
 
 Joining blocks in the Design view isn't there yet; that goes through the code for now.
 

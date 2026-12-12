@@ -63,6 +63,21 @@ public struct Color: Sendable, Equatable, Hashable {
         self.alpha = alpha
     }
 
+    /// This color drawn over `under`, which is opaque, as an opaque color.
+    func over(_ under: Color) -> Color {
+        let share = Float(alpha) / 255
+        func mix(_ top: UInt8, _ bottom: UInt8) -> UInt8 {
+            UInt8((Float(top) * share + Float(bottom) * (1 - share)).rounded())
+        }
+        return Color(red: mix(red, under.red), green: mix(green, under.green), blue: mix(blue, under.blue))
+    }
+
+    /// `#rrggbb`, leaving out how opaque it is.
+    var hexCode: String {
+        let digits = Array("0123456789abcdef")
+        return "#" + [red, green, blue].map { "\(digits[Int($0 / 16)])\(digits[Int($0 % 16)])" }.joined()
+    }
+
     public static let black = Color(red: 0, green: 0, blue: 0)
     public static let white = Color(red: 255, green: 255, blue: 255)
     public static let transparent = Color(red: 0, green: 0, blue: 0, alpha: 0)

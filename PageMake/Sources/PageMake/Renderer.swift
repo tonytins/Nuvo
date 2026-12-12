@@ -103,7 +103,7 @@ public final class Renderer {
         }
         var layout = PageLayout(
             nodes: request.nodes, width: request.width, viewportHeight: request.height, linked: request.linked,
-            images: sizes, fonts: library
+            images: sizes, backgrounds: Set(backgrounds.keys), fonts: library
         )
         let laidOut = clock.now
 

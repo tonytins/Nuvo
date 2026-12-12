@@ -8,8 +8,9 @@ namespace Nuvo.Gui.Tests;
 /// A stand-in for pgmk that needs no display, after Depot's: every element that isn't in the head is a box
 /// of its own, one under the other, 20 pixels tall or as tall as a <c>height</c> in pixels in its <c>style</c> says,
 /// and every run of text that isn't only whitespace is a line of its own, 20 pixels tall, from 8 pixels in, each
-/// character 8 pixels wide. The picture is one white pixel. Answers come at once, so a test's change is drawn before
-/// its next line.
+/// character 8 pixels wide. Each run looks as its parent's <c>style</c> says, by <c>color: #rrggbb</c> and
+/// <c>font-size: Npx</c>, black and 16 pixels without, on white. The picture is one white pixel. Answers come at once,
+/// so a test's change is drawn before its next line.
 /// </summary>
 public sealed partial class FakeRenderer
 {
@@ -55,6 +56,7 @@ public sealed partial class FakeRenderer
         var hidden = new bool[request.Nodes.Count];
         List<MapBox> boxes = [];
         List<MapPiece> pieces = [];
+        List<MapLook> looks = [];
         float y = 0;
         for (var index = 0; index < request.Nodes.Count; index++)
         {
@@ -73,6 +75,9 @@ public sealed partial class FakeRenderer
                 var shows = y + LineHeight > request.Top && y < request.Top + request.Height;
                 pieces.Add(new MapPiece(index, 0, text.Length, 8, y, text.Length * CharacterWidth, LineHeight,
                     shows ? [.. Enumerable.Repeat(CharacterWidth, text.Length)] : []));
+                var parentNode = node.Parent is { } at ? request.Nodes[at] : null;
+                looks.Add(new MapLook(index, Match(ColorPattern(), parentNode) ?? "#000000", "#ffffff",
+                    Match(SizePattern(), parentNode) is { } size ? float.Parse(size, CultureInfo.InvariantCulture) : 16, false));
                 y += LineHeight;
                 continue;
             }
@@ -83,14 +88,24 @@ public sealed partial class FakeRenderer
         }
 
         File.WriteAllBytes(request.Output, Pixel);
-        return Task.FromResult(new RenderReply(new PageMap(request.Width, y, boxes, pieces), null));
+        return Task.FromResult(new RenderReply(new PageMap(request.Width, y, boxes, pieces, looks), null));
     }
 
     private static float? HeightOf(PageNode node) =>
-        node.Attributes?.GetValueOrDefault("style") is { } style && HeightPattern().Match(style) is { Success: true } found
-            ? float.Parse(found.Groups[1].Value, CultureInfo.InvariantCulture)
+        Match(HeightPattern(), node) is { } found ? float.Parse(found, CultureInfo.InvariantCulture) : null;
+
+    // What the pattern's group finds in the node's style, if anything.
+    private static string? Match(Regex pattern, PageNode? node) =>
+        node?.Attributes?.GetValueOrDefault("style") is { } style && pattern.Match(style) is { Success: true } found
+            ? found.Groups[1].Value
             : null;
 
     [GeneratedRegex(@"height:\s*(\d+)px")]
     private static partial Regex HeightPattern();
+
+    [GeneratedRegex(@"(?<!-)color:\s*(#[0-9a-f]{6})")]
+    private static partial Regex ColorPattern();
+
+    [GeneratedRegex(@"font-size:\s*(\d+(?:\.\d+)?)px")]
+    private static partial Regex SizePattern();
 }

@@ -169,6 +169,7 @@ public sealed partial class MainWindow : Window
             _ => TypingEdits.Split(read, anchor, caret, lineBreak: false),
         }));
         Design.RenderFailed += problem => ShowStatus(problem, isProblem: true);
+        Design.PageDrawn += CheckDesign;
         Inspector.SetAttribute = (attribute, value) =>
             EditChosen((text, element) => AttributeEdits.SetValue(text, element, attribute, value));
         Inspector.AddAttribute = (name, value) =>
@@ -469,9 +470,18 @@ public sealed partial class MainWindow : Window
             PageWarningKind.NotClosed => TextKeys.WarningNotClosed,
             PageWarningKind.EndTagNotNeeded => TextKeys.WarningEndTagNotNeeded,
             PageWarningKind.EndTagNotAllowed => TextKeys.WarningEndTagNotAllowed,
+            PageWarningKind.LowContrast => TextKeys.WarningLowContrast,
+            PageWarningKind.SmallText => TextKeys.WarningSmallText,
             _ => TextKeys.WarningOther,
         };
-        return Words.Get(key, line, warning.Source);
+        return warning.Kind switch
+        {
+            // Rounded down, so a ratio just short of the mark doesn't read as meeting it.
+            PageWarningKind.LowContrast => Words.Get(key, line, warning.Source,
+                (Math.Floor((warning.Amount ?? 0) * 10) / 10).ToString("0.0", CultureInfo.CurrentCulture)),
+            PageWarningKind.SmallText => Words.Get(key, line, warning.Source, (warning.Amount ?? 0).ToString("0.#", CultureInfo.CurrentCulture)),
+            _ => Words.Get(key, line, warning.Source),
+        };
     }
 
     /// <summary>Opens <paramref name="path"/> in the background, as the command line asks; a failure is reported.</summary>
@@ -1059,7 +1069,9 @@ public sealed partial class MainWindow : Window
     // the shown page is read, there's nothing to count.
     private void ShowWarningCount()
     {
-        var count = !tab.IsStart && StructureIsCurrent ? structure.Warnings.Count : 0;
+        // The design's warnings are of what's drawn, so they count while it's shown.
+        var count = tab.IsStart || !StructureIsCurrent ? 0
+            : structure.Warnings.Count + (view == PageView.Code ? 0 : tab.DesignWarnings.Warnings.Count);
         WarningCount.IsVisible = count > 0;
         if (count == 0)
             return;
@@ -1072,13 +1084,13 @@ public sealed partial class MainWindow : Window
     // Logs the page's warnings as they first appear in it, with their lines, so the log isn't filled again at every
     // reading. A warning is known by its kind and its markup, since its place moves as the page is edited; a page
     // with two alike has two logged.
-    private void LogNewWarnings(PageStructure read)
+    private void LogNewWarnings(IReadOnlyList<PageWarning> warnings)
     {
         if (tab.IsStart)
             return;
         var document = Editor.Document;
         Dictionary<(PageWarningKind, string), int> seen = [];
-        foreach (var warning in read.Warnings)
+        foreach (var warning in warnings)
         {
             var key = (warning.Kind, warning.Source);
             var count = seen[key] = seen.GetValueOrDefault(key) + 1;
@@ -1088,6 +1100,17 @@ public sealed partial class MainWindow : Window
             var line = document.GetLineByOffset(Math.Clamp(warning.Offset, 0, document.TextLength)).LineNumber;
             NuvoLog.PageWarning(Words.Get(TextKeys.LogPageWarning, NameOf(tab), Describe(warning, line)), tab, line);
         }
+    }
+
+    // A drawing of the page that's current is checked for design warnings, once for each structure drawn.
+    private void CheckDesign(DrawnPage drawn)
+    {
+        if (tab.IsStart || !StructureIsCurrent || drawn.Tree.Structure != structure || tab.DesignWarnings.Structure == structure)
+            return;
+        var found = DesignChecks.Find(drawn);
+        tab.DesignWarnings = (found, structure);
+        ShowWarningCount();
+        LogNewWarnings(found);
     }
 
     private void RequestStructure() => structures.Request(Editor.Text, edits);
@@ -1100,7 +1123,7 @@ public sealed partial class MainWindow : Window
         // The last structure's index means nothing in this one.
         chosen = null;
         ShowWarningCount();
-        LogNewWarnings(read);
+        LogNewWarnings(read.Warnings);
 
         // After an inspector edit, the element it changed stays chosen; it's at the same index in the new structure,
         // since an attribute edit adds and removes no elements.
@@ -1246,7 +1269,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // The design view placed the caret or made a selection: the editor's move with it, and the outline follows.
+    // The design view placed the caret or made a selection: the editor's move with it, and the choice follows.
     private void PlaceCaretFromDesign(int anchor, int caret)
     {
         // Places from an older drawing are that drawing's.
@@ -1483,7 +1506,7 @@ public sealed partial class MainWindow : Window
 
     // Makes a designer edit to an element's tag, as one change to the text that one Undo takes back, then reads the
     // page again at once. Refused, it's reported and the page is left as it was. The chosen element stays chosen;
-    // after a rename, it's chosen again by the selection the outline made, which the edit falls inside, rather than
+    // after a rename, it's chosen again by the selection choosing it made, which the edit falls inside, rather than
     // by its old name.
     private bool EditElement(PageElement element, Func<string, PageElement, TextEdit> makeEdit)
     {
@@ -1652,6 +1675,7 @@ public sealed partial class MainWindow : Window
             toggle.IsChecked = shown == view;
         RefreshMenus();
         ShowBottom();
+        ShowWarningCount();
         // The design isn't drawn while it's hidden, so it may be behind the page.
         DrawDesign();
     }

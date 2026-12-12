@@ -55,6 +55,20 @@ public struct PageLayout: Encodable, Sendable {
         }
     }
 
+    /// How a node's text looks where it's drawn, for Nuvo's design warnings: its color, the color behind it, its size,
+    /// and whether it's bold. A node drawn over different backgrounds has one for each.
+    public struct Look: Encodable, Sendable, Hashable {
+        public var node: Int
+        /// The text's color as it's seen, `#rrggbb`: mixed with what's behind it when it isn't opaque.
+        public var color: String
+        /// The solid color drawn behind the text, `#rrggbb`; none when a background image is behind it, since what
+        /// shows through can't be told.
+        public var backdrop: String?
+        /// The font's size, in pixels.
+        public var size: Float
+        public var bold: Bool
+    }
+
     /// A list item's marker, drawn beside its first line. It isn't in the map, since it isn't in the page's text.
     public struct Marker: Sendable, Equatable {
         public enum Kind: Sendable, Equatable {
@@ -106,20 +120,25 @@ public struct PageLayout: Encodable, Sendable {
 
     public var layers: [Layer]
 
+    /// How each node's text looks where it's drawn (``Look``), in the order the nodes are written.
+    public var looks: [Look] = []
+
     /// Each node's text in UTF-16, as pieces count it; empty for an element.
     public let texts: [[UInt16]]
 
     enum CodingKeys: String, CodingKey {
-        case width, height, boxes, pieces
+        case width, height, boxes, pieces, looks
     }
 
     /// Lays out `nodes`, which a ``RenderRequest`` has validated, `width` pixels wide. `linked` holds the text of the
     /// stylesheets the page links to, by their `link` element's node, and `images` the sizes of the images it could
     /// read, by their `img` element's node; an image without one is drawn as a placeholder.
     /// `viewportHeight` is how tall the part of the page that shows is, which a fixed box's `bottom` is measured from.
+    /// `backgrounds` holds the addresses of the background images that can be drawn, for ``looks``; `nil` takes every
+    /// one as drawn.
     public init(
         nodes: [RenderRequest.Node], width: Float, viewportHeight: Float = 0, linked: [Int: String] = [:],
-        images: [Int: ImageSize] = [:], fonts: any Fonts
+        images: [Int: ImageSize] = [:], backgrounds: Set<String>? = nil, fonts: any Fonts
     ) {
         var builder = Builder(nodes: nodes, linked: linked, images: images, fonts: fonts)
         builder.pageWidth = width
@@ -158,6 +177,81 @@ public struct PageLayout: Encodable, Sendable {
         let root = builder.roots.first { builder.names[$0] == "html" }
         let body = root.flatMap { root in builder.children[root].first { builder.names[$0] == "body" } }
         background = root.flatMap { builder.styles[$0]?.background } ?? body.flatMap { builder.styles[$0]?.background }
+        looks = Self.looks(
+            pieces: pieces, boxes: boxes, layers: layers, texts: texts, canvas: background, drawn: backgrounds, height: height
+        )
+    }
+
+    /// How each piece of text that has more than spaces in it looks, against what's drawn under its middle: the boxes
+    /// of its own layer and those below, the last drawn first, down to the first solid color, over the canvas, which
+    /// is over white. A background image under it leaves the backdrop unknown, when it's one of `drawn`, or `drawn`
+    /// is `nil`; one that can't be drawn, such as a missing file, is passed over, as it is when the page is drawn.
+    static func looks(
+        pieces: [Piece], boxes: [Box], layers: [Layer], texts: [[UInt16]], canvas: Color?, drawn: Set<String>?,
+        height: Float
+    ) -> [Look] {
+        func shows(_ image: String?) -> Bool {
+            guard let image else {
+                return false
+            }
+            return drawn?.contains(image) ?? true
+        }
+        // Only boxes that paint something can be behind text, and of those, only the ones across its band of the page,
+        // so a long page isn't searched whole for every piece. Each band lists its boxes in the order they're drawn.
+        let bandHeight: Float = 256
+        // Within the page, so a box with an absurd height doesn't make bands without end.
+        let lastBand = height.isFinite ? Int((max(0, min(height, 1e9)) / bandHeight).rounded(.down)) : 0
+        func band(_ y: Float) -> Int {
+            y.isFinite ? min(lastBand, Int((max(0, min(y, 1e9)) / bandHeight).rounded(.down))) : lastBand
+        }
+        var painted: [Box] = []
+        var bands: [Int: [Int]] = [:]
+        var seen: Set<Look> = []
+        var found: [Look] = []
+        let ground = canvas.map { $0.over(.white) } ?? .white
+        for layer in layers {
+            for box in boxes[layer.boxes] where box.style.background != nil || shows(box.style.backgroundImage) {
+                for at in band(box.y)...band(box.y + box.height) {
+                    bands[at, default: []].append(painted.count)
+                }
+                painted.append(box)
+            }
+            for piece in pieces[layer.pieces] where piece.width > 0 && hasInk(texts[piece.node], from: piece.start, to: piece.end) {
+                let x = piece.x + piece.width / 2
+                let y = piece.y + piece.height / 2
+                var under: [Color] = []
+                var image = false
+                for box in (bands[band(y)] ?? []).reversed().lazy.map({ painted[$0] }) where x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height {
+                    if shows(box.style.backgroundImage) {
+                        image = true
+                        break
+                    }
+                    if let color = box.style.background {
+                        under.append(color)
+                        if color.alpha == 255 {
+                            break
+                        }
+                    }
+                }
+                let backdrop = under.reversed().reduce(ground) { $1.over($0) }
+                let look = Look(
+                    node: piece.node, color: piece.style.color.over(backdrop).hexCode, backdrop: image ? nil : backdrop.hexCode,
+                    size: piece.style.size, bold: piece.style.face.bold
+                )
+                if seen.insert(look).inserted {
+                    found.append(look)
+                }
+            }
+        }
+        return found.sorted { $0.node < $1.node }
+    }
+
+    // Whether there's anything to read from start to end: more than spaces, tabs, line ends, and no-break spaces.
+    private static func hasInk(_ text: [UInt16], from start: Int, to end: Int) -> Bool {
+        guard start >= 0, start < end, end <= text.count else {
+            return false
+        }
+        return text[start..<end].contains { ![9, 10, 12, 13, 32, 0xA0].contains($0) }
     }
 
     /// Places the boxes laid out apart, each in the padding box of the element it's in, now that it has its size, or in

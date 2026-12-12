@@ -93,7 +93,6 @@ public static class TextKeys
 
     // The bottom panel, under the page in Design and Split views
     public const string PaneProperties = "pane properties";
-    public const string PropertiesHint = "properties hint";
     public const string PropertiesFormat = "properties format";
     public const string PropertiesLink = "properties link";
     public const string PropertiesLinkTip = "properties link tip";
@@ -117,6 +116,8 @@ public static class TextKeys
     public const string WarningEndTagNotNeeded = "warning end tag not needed";
     public const string WarningEndTagNotAllowed = "warning end tag not allowed";
     public const string WarningOther = "warning other";
+    public const string WarningLowContrast = "warning low contrast";
+    public const string WarningSmallText = "warning small text";
 
     // The status bar
     public const string StatusStart = "status start";

@@ -39,9 +39,11 @@ draw theirs beside the bar; on Linux, Nuvo draws minimize, maximize, and close a
 Panels are groups stacked one above another. Each minimizes to its title row, which can show a detail at its right,
 such as the element the inspector shows. Under the page, the bottom panel has two tabs: Properties, and the Log,
 which is plain text to read, select, and copy, the newest last. Code view has no Properties, so it shows the Log.
+Properties keeps its controls in place wherever the caret is, as a toolbar does, and turns off those that don't apply.
 
 The status bar ends in the page's warning count, shown only when there are any, which opens the Log, and the tag
-selector: the chosen element and those it's inside.
+selector: the chosen element and those it's inside. The count holds the markup's warnings, and, while the design
+shows, the design's: text low in contrast or small, as it's drawn.
 
 ## Color roles
 

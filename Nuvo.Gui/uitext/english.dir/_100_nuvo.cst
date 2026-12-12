@@ -91,7 +91,6 @@ inspector value tip ^Press Enter to set it, or Escape to put it back.^
 
 // The bottom panel, under the page in Design and Split views
 pane properties ^Properties^
-properties hint ^Choose an element to see its properties.^
 properties format ^Format^
 properties link ^Link^
 properties link tip ^Press Enter to set it, or Escape to put it back.^
@@ -115,6 +114,8 @@ warning not closed ^Line %s: %s is never closed.^
 warning end tag not needed ^Line %s: %s shouldn't be there.^
 warning end tag not allowed ^Line %s: %s isn't allowed here.^
 warning other ^Line %s: %s looks wrong.^
+warning low contrast ^Line %s: %s's text has low contrast, %s:1.^
+warning small text ^Line %s: %s's text is small, %spx.^
 
 // The status bar
 status start ^Ready^
