@@ -227,4 +227,8 @@ public static class TextKeys
     public const string SettingsNewer = "settings newer";
     public const string SettingsSkipped = "settings skipped";
     public const string SettingsUnsaved = "settings unsaved";
+
+    // The log
+    public const string LogStarted = "log started";
+    public const string LogCantKeep = "log cant keep";
 }

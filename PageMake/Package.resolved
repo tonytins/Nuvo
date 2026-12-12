@@ -1,5 +1,5 @@
 {
-  "originHash" : "926d46092a9af54f0e4d0590cf18c99171720bc80114c50baf3fff8385c6c1ee",
+  "originHash" : "a8aa9252655179dae75f6eab6d414772ff775febf733f4e2792c273923d94411",
   "pins" : [
     {
       "identity" : "raylib-swift",
@@ -8,6 +8,15 @@
       "state" : {
         "branch" : "main",
         "revision" : "fe6e26ed48a39fa8b8b58efa1e091ba2bb258c06"
+      }
+    },
+    {
+      "identity" : "swift-log",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-log",
+      "state" : {
+        "revision" : "a8e21d20ba39cdcbd148faf0ea78c7c28206449c",
+        "version" : "1.18.0"
       }
     }
   ],

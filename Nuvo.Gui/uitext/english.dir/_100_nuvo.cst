@@ -225,3 +225,7 @@ settings not nuvo ^%s isn't Nuvo's settings. It's left as it is.^
 settings newer ^%s is from a newer Nuvo. It's left as it is.^
 settings skipped ^%s: skipped %s entries that couldn't be used.^
 settings unsaved ^Couldn't save the settings: %s^
+
+// The log, kept a file a day. %s in log started is the version; in log cant keep, the folder and why.
+log started ^Nuvo %s started.^
+log cant keep ^Can't keep the log in %s: %s^

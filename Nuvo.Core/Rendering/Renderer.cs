@@ -26,7 +26,7 @@ public sealed class Renderer(string executable) : IDisposable
     /// pgmk said a line on standard error. It comes on the thread that reads it, not the window's, and may
     /// come while a picture is drawn.
     /// </summary>
-    public event Action<string>? Said;
+    public event Action<RendererMessage>? Said;
 
     /// <summary>The program Nuvo runs.</summary>
     public string Executable { get; } = executable ?? throw new ArgumentNullException(nameof(executable));
@@ -84,20 +84,21 @@ public sealed class Renderer(string executable) : IDisposable
             StandardOutputEncoding = new UTF8Encoding(false),
         };
         Process started = new() { StartInfo = start };
-        // What pgmk says on standard error explains a failure, so the last few lines are kept, and every
-        // line goes to whoever listens.
+        // What pgmk says on standard error explains a failure, so the last few lines are kept, without their
+        // levels, and every line goes to whoever listens.
         started.ErrorDataReceived += (_, e) =>
         {
             if (string.IsNullOrWhiteSpace(e.Data))
                 return;
+            var message = RendererMessage.Parse(e.Data);
             lock (errorLines)
             {
-                errorLines.Enqueue(e.Data);
+                errorLines.Enqueue(message.Text);
                 while (errorLines.Count > RememberedErrorLines)
                     errorLines.Dequeue();
             }
 
-            Said?.Invoke(e.Data);
+            Said?.Invoke(message);
         };
         try
         {

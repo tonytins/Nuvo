@@ -177,16 +177,70 @@ public sealed class RendererTests : IDisposable
         // Fails on its first start, saying why; answers once started again.
         using Renderer renderer = new(Script("flaky", $$"""
             echo started >> '{{count}}'
-            if [ "$(wc -l < '{{count}}')" -eq 1 ]; then echo 'no display' >&2; exit 1; fi
+            if [ "$(wc -l < '{{count}}')" -eq 1 ]; then echo 'error: no display' >&2; exit 1; fi
             while read line; do echo '{"error":"second start"}'; done
             """));
 
         var failure = await Assert.ThrowsAsync<RendererException>(() => renderer.RenderAsync(Request));
         Assert.Contains("no display", failure.Said);
+        Assert.DoesNotContain("error:", failure.Said, StringComparison.Ordinal);
 
         Assert.Equal("second start", (await renderer.RenderAsync(Request)).Error);
         Assert.Equal(2, File.ReadAllLines(count).Length);
     }
+
+    [Fact]
+    public async Task EveryLineItSaysIsPassedOnWithItsLevel()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The stand-in is a shell script.");
+        using Renderer renderer = new(Script("talks", """
+            while read line; do
+              echo 'warning: Image too large' >&2
+              echo 'an old line' >&2
+              echo '{"error":"seen"}'
+            done
+            """));
+        List<RendererMessage> said = [];
+        renderer.Said += message =>
+        {
+            lock (said)
+                said.Add(message);
+        };
+
+        await renderer.RenderAsync(Request);
+        // Standard error is read on a thread of its own, and may still be on its way.
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (DateTime.UtcNow < deadline)
+        {
+            lock (said)
+            {
+                if (said.Count == 2)
+                    break;
+            }
+
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        lock (said)
+        {
+            Assert.Equal(
+                [new RendererMessage(RendererLevel.Warning, "Image too large"), new RendererMessage(RendererLevel.Info, "an old line")],
+                said);
+        }
+    }
+
+    [Theory]
+    [InlineData("error: no display", RendererLevel.Error, "no display")]
+    [InlineData("critical: gone", RendererLevel.Error, "gone")]
+    [InlineData("warning: a: b", RendererLevel.Warning, "a: b")]
+    [InlineData("notice: hi", RendererLevel.Info, "hi")]
+    [InlineData("trace: x", RendererLevel.Debug, "x")]
+    [InlineData("timing: read 9 bytes", RendererLevel.Info, "timing: read 9 bytes")]
+    [InlineData("Error: capitalized isn't a level", RendererLevel.Info, "Error: capitalized isn't a level")]
+    [InlineData(": empty", RendererLevel.Info, ": empty")]
+    [InlineData("error:", RendererLevel.Info, "error:")]
+    public void ALineIsReadAsLevelThenMessage(string line, RendererLevel level, string text) =>
+        Assert.Equal(new RendererMessage(level, text), RendererMessage.Parse(line));
 
     [Fact]
     public async Task AProgramThatIsntThereCantStart()

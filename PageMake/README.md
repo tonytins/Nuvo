@@ -125,7 +125,10 @@ Positions are in pixels from the page's top-left corner, not the picture's.
 | `boxes` | Where each element is drawn: a block's border box, and an inline element's text on each line it's on. One with no text, and one that isn't drawn, has none. |
 | `pieces` | A run of text's characters from `start` to `end` drawn on one line, counted in UTF-16 as .NET counts them, with the line's top and height. `advances` says how far each character moves the pen; a character that isn't drawn, such as whitespace collapsed into the space before it, or the second half of a surrogate pair, moves it by nothing. Only pieces in the picture have advances, since only what shows can be clicked, and they're most of a long page's map. |
 
-Set `PGMK_TIMING=1` to have it say on standard error how long each part of each request took.
+What pgmk says goes on standard error, through [swift-log](https://github.com/apple/swift-log), one line a message:
+`level: message`, with swift-log's level names, such as `error: Couldn't open a window to draw in.` Nuvo reads the
+level off the front and logs the rest. raylib's own messages, which it would write on standard output where pgmk
+answers, go the same way. Set `PGMK_TIMING=1` to have it say how long each part of each request took, at `info`.
 
 ## Limits
 

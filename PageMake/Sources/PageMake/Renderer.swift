@@ -1,4 +1,5 @@
 import Foundation
+import Logging
 import Raylib
 
 /// Lays out pages and draws them into PNGs, in a hidden raylib window that stays open between pages, so fonts and
@@ -38,6 +39,12 @@ public final class Renderer {
     /// Reads the fonts and opens the hidden window, which needs a display even though nothing shows.
     public init() throws(RenderError) {
         library = try FontLibrary()
+        // raylib writes its messages on standard output, where pgmk answers, so they go through the log instead.
+        // Set before the window, as SetTraceLogCallback asks.
+        let raylibLog = Logger(label: "raylib")
+        SetTraceLogCallback { level, message in
+            raylibLog.log(level: Self.logLevel(level), "\(message)")
+        }
         SetTraceLogLevel(.error)
         SetConfigFlags([.windowHidden])
         InitWindow(1, 1, "pgmk")
@@ -45,6 +52,18 @@ public final class Renderer {
             throw .noDisplay
         }
         isOpen = true
+    }
+
+    /// The swift-log level for a raylib one; `.fatal`, after which raylib ends the program, is `.critical`.
+    nonisolated static func logLevel(_ level: TraceLogLevel) -> Logger.Level {
+        switch level {
+        case .trace, .all: .trace
+        case .debug: .debug
+        case .warning: .warning
+        case .error: .error
+        case .fatal: .critical
+        default: .info
+        }
     }
 
     /// Closes the window. The renderer draws nothing after.

@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Nuvo.Core.Rendering;
 using Nuvo.Core.Structure;
+using Nuvo.Gui.Logging;
 
 namespace Nuvo.Gui.Design;
 
@@ -354,8 +355,12 @@ public sealed class DesignView : Grid
         });
     }
 
+    // Says why the page isn't drawn, in its place. Every one is a problem, so it goes in the log too, once while it
+    // stands rather than at every redraw.
     private void ShowMessage(string text)
     {
+        if (!message.IsVisible || message.Text != text)
+            NuvoLog.Problem(text);
         Drawn = null;
         page.IsVisible = false;
         message.Text = text;

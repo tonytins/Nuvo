@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Nuvo.Gui.Design;
+using Nuvo.Gui.Logging;
 
 namespace Nuvo.Gui;
 
@@ -31,8 +32,8 @@ public sealed partial class App : Application
     }
 
     /// <summary>
-    /// The last resort the Never Crash rule allows: an exception nothing handled is written to standard error, shown in
-    /// the window's status bar, and kept from closing the window, so unsaved work survives it. Code handles its own
+    /// The last resort the Never Crash rule allows: an exception nothing handled is written to standard error and the
+    /// log, shown in the window's status bar, and kept from closing the window, so unsaved work survives it. Code handles its own
     /// failures where they happen; this only catches what slipped past.
     /// </summary>
     private void OnUnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e)
@@ -40,6 +41,8 @@ public sealed partial class App : Application
         Console.Error.WriteLine($"Nuvo: unhandled {e.Exception}");
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: MainWindow window })
             window.ShowUnexpected(e.Exception);
+        else
+            NuvoLog.Unexpected(e.Exception, Words.Get(TextKeys.StatusUnexpected, e.Exception.Message));
         e.Handled = true;
     }
 }

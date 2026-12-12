@@ -1,4 +1,5 @@
 using Nuvo.Core.Rendering;
+using Nuvo.Gui.Logging;
 
 namespace Nuvo.Gui.Design;
 
@@ -24,7 +25,10 @@ public static class DesignRenderer
             {
                 looked = true;
                 if (RendererLocation.Find() is { } path)
+                {
                     renderer = new Renderer(path);
+                    renderer.Said += NuvoLog.FromRenderer;
+                }
             }
 
             // Off the window's thread: a long page's request and map take a while to write and read.

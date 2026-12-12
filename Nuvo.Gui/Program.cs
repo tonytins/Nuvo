@@ -1,12 +1,28 @@
 using Avalonia;
+using Nuvo.Gui.Logging;
+using Nuvo.Gui.Tabs;
 
 namespace Nuvo.Gui;
 
 /// <summary>Starts Nuvo.</summary>
 public static class Program
 {
+    /// <summary>Starts the log, then Nuvo, and closes the log as Nuvo ends.</summary>
     [STAThread]
-    public static int Main(string[] args) => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    public static int Main(string[] args)
+    {
+        if (NuvoLog.Configure(NuvoLog.DefaultFolder) is { } problem)
+            Console.Error.WriteLine($"Nuvo: {problem}");
+        NuvoLog.Info(Words.Get(TextKeys.LogStarted, StartPage.Version));
+        try
+        {
+            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
+        finally
+        {
+            NuvoLog.Shutdown();
+        }
+    }
 
     /// <summary>Nuvo's Avalonia app, kept separate so off-screen tests can start it without a window.</summary>
     /// <remarks>

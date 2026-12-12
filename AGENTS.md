@@ -140,8 +140,9 @@ Trust the reader and what's in front of them. Say what happened, in as few words
 
 Approved: Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent2, Avalonia.Fonts.Inter, and
 AvaloniaUI.DiagnosticsSupport (debug builds only); Avalonia.AvaloniaEdit and AvaloniaEdit.TextMate; CSTNet; Html
-Agility Pack (HtmlAgilityPack); FluentIcons.Avalonia; GitInfo; and xunit.v3, Avalonia.Headless, and Avalonia.Skia
-for tests. For `PageMake`: raylib-swift, and the Liberation fonts (SIL OFL 1.1), whose license sits beside them.
+Agility Pack (HtmlAgilityPack); FluentIcons.Avalonia; GitInfo; NLog (in `Nuvo.Gui` only); and xunit.v3,
+Avalonia.Headless, and Avalonia.Skia for tests. For `PageMake`: raylib-swift, swift-log, and the Liberation fonts
+(SIL OFL 1.1), whose license sits beside them.
 The owner's own packages (published by `tonytins`) are approved too. Anything else needs the owner's approval.
 Bump versions in a change of their own.
 

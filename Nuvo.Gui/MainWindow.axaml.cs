@@ -20,6 +20,7 @@ using Nuvo.Core.Styles;
 using Nuvo.Gui.Design;
 using Nuvo.Gui.Files;
 using Nuvo.Gui.Insert;
+using Nuvo.Gui.Logging;
 using Nuvo.Gui.Inspector;
 using Nuvo.Gui.Menus;
 using Nuvo.Gui.Structure;
@@ -580,6 +581,7 @@ public sealed partial class MainWindow : Window
             return true;
         }
 
+        NuvoLog.Info(Words.Get(TextKeys.StatusOpened, opened.Path ?? NameOf(opened)));
         PageTab made = new(opened);
         if (tab.IsUntouched)
             tabs[tabs.IndexOf(tab)] = made;
@@ -782,7 +784,9 @@ public sealed partial class MainWindow : Window
     public void ShowUnexpected(Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
-        ShowStatus(Words.Get(TextKeys.StatusUnexpected, exception.Message), isProblem: true);
+        var message = Words.Get(TextKeys.StatusUnexpected, exception.Message);
+        NuvoLog.Unexpected(exception, message);
+        DisplayStatus(message, isProblem: true);
     }
 
     private async Task<bool> ChooseAndOpenAsync() => await AskWhatToOpen() is { } path && await OpenAsync(path);
@@ -1687,6 +1691,7 @@ public sealed partial class MainWindow : Window
         // Saved as, the page may be in another folder, or be a new file in this one.
         ListFiles();
         ShowStatus(Words.Get(TextKeys.StatusSaved, NameOf(tab)), isProblem: false);
+        NuvoLog.Info(Words.Get(TextKeys.StatusSaved, tab.Page.Path ?? NameOf(tab)));
     }
 
     // After an edit, the title and menus follow only when what's unsaved or undoable changed, so typing doesn't
@@ -1896,7 +1901,15 @@ public sealed partial class MainWindow : Window
             AppMenu.Fill(nativeMenu, Menus);
     }
 
+    // Says something in the status bar; a problem goes in the log too.
     private void ShowStatus(string message, bool isProblem)
+    {
+        if (isProblem)
+            NuvoLog.Problem(message);
+        DisplayStatus(message, isProblem);
+    }
+
+    private void DisplayStatus(string message, bool isProblem)
     {
         Status.Text = message;
         Status.Classes.Set("problem", isProblem);

@@ -1,4 +1,5 @@
 import Foundation
+import Logging
 import PageMake
 
 // pgmk reads one JSON request per line from standard input and answers each with one line,
@@ -11,8 +12,9 @@ let usage = """
     answers each with one line on standard output: {"map": {...}}, where it drew everything, or {"error": "..."}. It \
     runs until its input ends. --serve is accepted, and is what it always does.
 
-    It needs a display, such as an Xvfb one, even though its window stays hidden. Set PGMK_TIMING=1 to have \
-    it say on standard error how long each part of each request took.
+    It needs a display, such as an Xvfb one, even though its window stays hidden. What it says on standard error \
+    is one line a message, "level: message", with swift-log's level names. Set PGMK_TIMING=1 to have it say how \
+    long each part of each request took.
 
     """
 
@@ -26,6 +28,9 @@ guard arguments.allSatisfy({ $0 == "--serve" }) else {
     exit(64)
 }
 
+LoggingSystem.bootstrap { _ in LineLogHandler() }
+let log = Logger(label: "pgmk")
+
 /// One answer: the page map, or why there isn't one.
 struct Reply: Encodable {
     var map: PageLayout?
@@ -36,7 +41,7 @@ let renderer: Renderer
 do {
     renderer = try Renderer()
 } catch {
-    FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+    log.error("\(error.localizedDescription)")
     exit(1)
 }
 defer { renderer.close() }
@@ -70,9 +75,9 @@ while let line = readLine(strippingNewline: true) {
         func ms(_ from: ContinuousClock.Instant, _ to: ContinuousClock.Instant) -> String {
             String(format: "%.1f", (to - from) / .milliseconds(1))
         }
-        FileHandle.standardError.write(Data(
-            "timing: read \(line.utf8.count) bytes in \(ms(started, decoded)) ms, laid out and drew in \(ms(decoded, drawn)) ms (layout \(String(format: "%.1f", renderer.lastTimes.layout / .milliseconds(1))), drawing \(String(format: "%.1f", renderer.lastTimes.draw / .milliseconds(1))), PNG \(String(format: "%.1f", renderer.lastTimes.write / .milliseconds(1)))), wrote \(data.count) bytes in \(ms(drawn, encoded)) ms\n".utf8
-        ))
+        log.info(
+            "timing: read \(line.utf8.count) bytes in \(ms(started, decoded)) ms, laid out and drew in \(ms(decoded, drawn)) ms (layout \(String(format: "%.1f", renderer.lastTimes.layout / .milliseconds(1))), drawing \(String(format: "%.1f", renderer.lastTimes.draw / .milliseconds(1))), PNG \(String(format: "%.1f", renderer.lastTimes.write / .milliseconds(1)))), wrote \(data.count) bytes in \(ms(drawn, encoded)) ms"
+        )
     }
 }
 
