@@ -50,6 +50,7 @@ accepted, and is what it always does.
 | `top` | How far down the page the picture starts: how far it's scrolled. Defaults to 0. |
 | `height` | How tall the picture is, from 1 to 8192: the part of the page that shows. Required. |
 | `output` | Where to write the PNG. Required. |
+| `looks` | `true` to have the map say how the text looks (`looks` in the map). Nuvo asks once for each version of a page, not at every scroll, since they're work to find and add to every answer. Defaults to `false`. |
 
 Each node is an element, `{"name": "p", "attributes": {"class": "note"}}`, or a run of text, `{"text": "Café"}`, with
 character references already worked out in both. An element's attributes are named in lower case, the first of two
@@ -125,7 +126,7 @@ Positions are in pixels from the page's top-left corner, not the picture's.
 | `width`, `height` | How wide the page was laid out, and how tall the whole page is, drawn or not. |
 | `boxes` | Where each element is drawn: a block's border box, and an inline element's text on each line it's on. One with no text, and one that isn't drawn, has none. |
 | `pieces` | A run of text's characters from `start` to `end` drawn on one line, counted in UTF-16 as .NET counts them, with the line's top and height. `advances` says how far each character moves the pen; a character that isn't drawn, such as whitespace collapsed into the space before it, or the second half of a surrogate pair, moves it by nothing. Only pieces in the picture have advances, since only what shows can be clicked, and they're most of a long page's map. |
-| `looks` | How each run's text looks where it's drawn, for Nuvo's design warnings: `color`, the text's color as it's seen, mixed with what's behind it when it isn't opaque; `backdrop`, the solid color drawn under the middle of its line, from the boxes of its layer and those below, over the page's background, over white, or none when a background image it can draw is under it; its `size` in pixels; and whether it's `bold`. Colors are `#rrggbb`. A run drawn over different backgrounds has one for each; text that's only spaces has none. Nuvo reads a map without looks as one with nothing to warn about. |
+| `looks` | Only when the request asks. How each run's text looks where it's drawn, for Nuvo's design warnings: `color`, the text's color as it's seen, mixed with what's behind it when it isn't opaque; `backdrop`, the solid color drawn under the middle of its line, from the boxes of its layer and those below, over the page's background, over white, or none when a background image it can draw is under it; its `size` in pixels; and whether it's `bold`. Colors are `#rrggbb`. A run drawn over different backgrounds has one for each; text that's only spaces has none. Nuvo reads a map without looks, from a request that didn't ask or a pgmk too old to say, as one with nothing to check. |
 
 What pgmk says goes on standard error, through [swift-log](https://github.com/apple/swift-log), one line a message:
 `level: message`, with swift-log's level names, such as `error: Couldn't open a window to draw in.` Nuvo reads the

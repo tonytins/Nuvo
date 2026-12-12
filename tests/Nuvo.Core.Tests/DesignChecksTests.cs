@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Nuvo.Core.Rendering;
 using Nuvo.Core.Structure;
 
@@ -124,6 +125,18 @@ public sealed class DesignChecksTests
 
         Assert.Null(map.Looks);
         Assert.Empty(DesignChecks.Find(new DrawnPage(PageTree.Make(PageStructure.Read(Page)), map)));
+    }
+
+    [Fact]
+    public async Task ARequestAsksForLooksOnlyWhenTold()
+    {
+        var page = await DesignPage.PrepareAsync(PageStructure.Read(Page), null, TestContext.Current.CancellationToken);
+
+        var asking = JsonSerializer.Serialize(page.Request(800, 0, 600, "/tmp/x.png", 1, looks: true), RenderJson.Options);
+        var plain = JsonSerializer.Serialize(page.Request(800, 0, 600, "/tmp/x.png", 2), RenderJson.Options);
+
+        Assert.Contains("\"looks\":true", asking, StringComparison.Ordinal);
+        Assert.DoesNotContain("looks", plain, StringComparison.Ordinal);
     }
 
     [Fact]

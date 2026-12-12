@@ -120,8 +120,9 @@ public struct PageLayout: Encodable, Sendable {
 
     public var layers: [Layer]
 
-    /// How each node's text looks where it's drawn (``Look``), in the order the nodes are written.
-    public var looks: [Look] = []
+    /// How each node's text looks where it's drawn (``Look``), in the order the nodes are written; `nil`, and left
+    /// out of the map, when they weren't asked for.
+    public var looks: [Look]?
 
     /// Each node's text in UTF-16, as pieces count it; empty for an element.
     public let texts: [[UInt16]]
@@ -134,11 +135,11 @@ public struct PageLayout: Encodable, Sendable {
     /// stylesheets the page links to, by their `link` element's node, and `images` the sizes of the images it could
     /// read, by their `img` element's node; an image without one is drawn as a placeholder.
     /// `viewportHeight` is how tall the part of the page that shows is, which a fixed box's `bottom` is measured from.
-    /// `backgrounds` holds the addresses of the background images that can be drawn, for ``looks``; `nil` takes every
-    /// one as drawn.
+    /// `findsLooks` says whether to work out ``looks``, and `backgrounds` holds the addresses of the background images
+    /// that can be drawn, for them; `nil` takes every one as drawn.
     public init(
         nodes: [RenderRequest.Node], width: Float, viewportHeight: Float = 0, linked: [Int: String] = [:],
-        images: [Int: ImageSize] = [:], backgrounds: Set<String>? = nil, fonts: any Fonts
+        images: [Int: ImageSize] = [:], findsLooks: Bool = true, backgrounds: Set<String>? = nil, fonts: any Fonts
     ) {
         var builder = Builder(nodes: nodes, linked: linked, images: images, fonts: fonts)
         builder.pageWidth = width
@@ -177,9 +178,12 @@ public struct PageLayout: Encodable, Sendable {
         let root = builder.roots.first { builder.names[$0] == "html" }
         let body = root.flatMap { root in builder.children[root].first { builder.names[$0] == "body" } }
         background = root.flatMap { builder.styles[$0]?.background } ?? body.flatMap { builder.styles[$0]?.background }
-        looks = Self.looks(
-            pieces: pieces, boxes: boxes, layers: layers, texts: texts, canvas: background, drawn: backgrounds, height: height
-        )
+        if findsLooks {
+            looks = Self.looks(
+                pieces: pieces, boxes: boxes, layers: layers, texts: texts, canvas: background, drawn: backgrounds,
+                height: height
+            )
+        }
     }
 
     /// How each piece of text that has more than spaces in it looks, against what's drawn under its middle: the boxes

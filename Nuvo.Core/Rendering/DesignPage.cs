@@ -77,8 +77,11 @@ public sealed partial class DesignPage
         return new DesignPage(tree, stylesheets, images, backgrounds);
     }
 
-    /// <summary>A request for the part of the page <paramref name="top"/> pixels down, as big as the view.</summary>
-    public RenderRequest Request(float width, float top, float height, string output, int ticket) => new()
+    /// <summary>
+    /// A request for the part of the page <paramref name="top"/> pixels down, as big as the view; with
+    /// <paramref name="looks"/>, asking how its text looks too.
+    /// </summary>
+    public RenderRequest Request(float width, float top, float height, string output, int ticket, bool looks = false) => new()
     {
         Nodes = Tree.Nodes,
         Stylesheets = Stylesheets.Count > 0 ? Stylesheets : null,
@@ -89,6 +92,7 @@ public sealed partial class DesignPage
         Height = height,
         Output = output,
         Ticket = ticket,
+        Looks = looks ? true : null,
     };
 
     private static bool IsStylesheet(IReadOnlyDictionary<string, string> attributes) =>

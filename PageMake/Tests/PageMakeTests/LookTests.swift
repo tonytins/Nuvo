@@ -9,7 +9,7 @@ private func styled(body: String = "", _ inside: [Node]) -> [Node] {
 }
 
 private func looks(_ nodes: [Node]) -> [PageLayout.Look] {
-    layout(nodes).looks
+    layout(nodes).looks ?? []
 }
 
 @Suite("How text looks")
@@ -64,7 +64,7 @@ struct LookTests {
             Node(name: "p", parent: 0), Node(text: "White on white", parent: 1),
         ])
 
-        let found = PageLayout(nodes: nodes, width: 800, backgrounds: [], fonts: FixedFonts()).looks
+        let found = PageLayout(nodes: nodes, width: 800, backgrounds: [], fonts: FixedFonts()).looks ?? []
 
         #expect(found.first?.backdrop == "#ffffff")
         #expect(found.first?.color == "#ffffff")
@@ -119,9 +119,27 @@ struct LookTests {
     }
 
     @Test func oneLookForTextThatLooksTheSameOnEveryLine() {
-        let found = layout(page([Node(name: "p"), Node(text: String(repeating: "word ", count: 100), parent: 0)]), width: 200).looks
+        let found = layout(page([Node(name: "p"), Node(text: String(repeating: "word ", count: 100), parent: 0)]), width: 200).looks ?? []
 
         #expect(found.count == 1)
+    }
+
+    @Test func looksNotAskedForArentFoundOrSent() throws {
+        let laidOut = PageLayout(nodes: page([Node(name: "p"), Node(text: "Hi", parent: 0)]), width: 800, findsLooks: false, fonts: FixedFonts())
+        let map = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(laidOut)) as? [String: Any])
+
+        #expect(laidOut.looks == nil)
+        #expect(map["looks"] == nil)
+        #expect(map["pieces"] != nil)
+    }
+
+    @Test func aRequestAsksForLooksOnlyWhenItSaysSo() throws {
+        func read(_ json: String) throws -> RenderRequest {
+            try JSONDecoder().decode(RenderRequest.self, from: Data(json.utf8))
+        }
+
+        #expect(try read(#"{"nodes":[],"width":800,"height":600,"output":"/tmp/x.png","looks":true}"#).looks == true)
+        #expect(try read(#"{"nodes":[],"width":800,"height":600,"output":"/tmp/x.png"}"#).looks == nil)
     }
 
     @Test func theMapCarriesTheLooks() throws {

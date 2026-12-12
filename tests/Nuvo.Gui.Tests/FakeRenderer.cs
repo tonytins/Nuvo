@@ -9,7 +9,7 @@ namespace Nuvo.Gui.Tests;
 /// of its own, one under the other, 20 pixels tall or as tall as a <c>height</c> in pixels in its <c>style</c> says,
 /// and every run of text that isn't only whitespace is a line of its own, 20 pixels tall, from 8 pixels in, each
 /// character 8 pixels wide. Each run looks as its parent's <c>style</c> says, by <c>color: #rrggbb</c> and
-/// <c>font-size: Npx</c>, black and 16 pixels without, on white. The picture is one white pixel. Answers come at once,
+/// <c>font-size: Npx</c>, black and 16 pixels without, on white, when the request asks for looks. The picture is one white pixel. Answers come at once,
 /// so a test's change is drawn before its next line.
 /// </summary>
 public sealed partial class FakeRenderer
@@ -88,7 +88,7 @@ public sealed partial class FakeRenderer
         }
 
         File.WriteAllBytes(request.Output, Pixel);
-        return Task.FromResult(new RenderReply(new PageMap(request.Width, y, boxes, pieces, looks), null));
+        return Task.FromResult(new RenderReply(new PageMap(request.Width, y, boxes, pieces, request.Looks == true ? looks : null), null));
     }
 
     private static float? HeightOf(PageNode node) =>

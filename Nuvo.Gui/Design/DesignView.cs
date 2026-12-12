@@ -150,6 +150,9 @@ public sealed class DesignView : Grid
     /// <summary>A drawing of the page was shown: <see cref="Drawn"/>, now.</summary>
     public event Action<DrawnPage>? PageDrawn;
 
+    /// <summary>Whether a drawing of the structure given should come with how its text looks, for design warnings.</summary>
+    public Func<PageStructure, bool>? WantsLooks { get; set; }
+
     /// <summary>The page drawn, with its map, or <see langword="null"/> when none is.</summary>
     public DrawnPage? Drawn { get; private set; }
 
@@ -288,7 +291,7 @@ public sealed class DesignView : Grid
 
         var ticket = ++tickets;
         asked[ticket] = ready;
-        queue.Request(ready.Request(width, (float)scroll.Value, height, output, ticket));
+        queue.Request(ready.Request(width, (float)scroll.Value, height, output, ticket, WantsLooks?.Invoke(ready.Tree.Structure) == true));
     }
 
     private void OnAnswered(RenderRequest request, RenderReply reply)

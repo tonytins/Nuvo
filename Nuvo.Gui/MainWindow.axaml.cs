@@ -170,6 +170,7 @@ public sealed partial class MainWindow : Window
         }));
         Design.RenderFailed += problem => ShowStatus(problem, isProblem: true);
         Design.PageDrawn += CheckDesign;
+        Design.WantsLooks = drawing => tab.DesignWarnings.Structure != drawing;
         Inspector.SetAttribute = (attribute, value) =>
             EditChosen((text, element) => AttributeEdits.SetValue(text, element, attribute, value));
         Inspector.AddAttribute = (name, value) =>
@@ -1102,10 +1103,13 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // A drawing of the page that's current is checked for design warnings, once for each structure drawn.
+    // A drawing of the page that's current is checked for design warnings, once for each structure drawn. The design
+    // asks for looks until then; a drawing without them, as when scrolled, or from a pgmk too old to give them, has
+    // nothing to check.
     private void CheckDesign(DrawnPage drawn)
     {
-        if (tab.IsStart || !StructureIsCurrent || drawn.Tree.Structure != structure || tab.DesignWarnings.Structure == structure)
+        if (tab.IsStart || !StructureIsCurrent || drawn.Tree.Structure != structure || tab.DesignWarnings.Structure == structure
+            || drawn.Map.Looks is null)
             return;
         var found = DesignChecks.Find(drawn);
         tab.DesignWarnings = (found, structure);

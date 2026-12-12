@@ -47,6 +47,12 @@ public sealed record RenderRequest
     public required string Output { get; init; }
 
     /// <summary>
+    /// Whether to answer with how the text looks (<see cref="PageMap.Looks"/>), for design warnings: asked once for
+    /// each version of a page rather than at every scroll; <see langword="null"/>, and left out, when not.
+    /// </summary>
+    public bool? Looks { get; init; }
+
+    /// <summary>
     /// Which drawing the request is for, so a picture that arrives after the page has changed isn't shown over it.
     /// Nuvo's own; pgmk never sees it.
     /// </summary>
@@ -83,7 +89,10 @@ public sealed record MapLook(int Node, string? Color, string? Backdrop, float Si
 /// <summary>Where pgmk drew everything, in pixels from the page's top-left corner, as it reports it.</summary>
 /// <param name="Width">How wide the page is laid out.</param>
 /// <param name="Height">How tall the whole page is, drawn or not.</param>
-/// <param name="Looks">How its text looks, for design warnings; <see langword="null"/> from a pgmk too old to say.</param>
+/// <param name="Looks">
+/// How its text looks, for design warnings, when the request asked; <see langword="null"/> when it didn't, or from a
+/// pgmk too old to say.
+/// </param>
 public sealed record PageMap(float Width, float Height, IReadOnlyList<MapBox> Boxes, IReadOnlyList<MapPiece> Pieces,
     IReadOnlyList<MapLook>? Looks = null);
 

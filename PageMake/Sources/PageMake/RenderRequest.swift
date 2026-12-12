@@ -43,10 +43,14 @@ public struct RenderRequest: Codable, Sendable, Equatable {
     public var height: Float
     /// Where to write the PNG.
     public var output: String
+    /// Whether to answer with ``PageLayout/looks``, which Nuvo asks for once for each version of a page, not for
+    /// every scroll. Without it, the map has none.
+    public var looks: Bool?
 
     public init(
         nodes: [Node], stylesheets: [String: String]? = nil, images: [String: String]? = nil,
-        backgroundImages: [String: String]? = nil, width: Float, top: Float? = nil, height: Float, output: String
+        backgroundImages: [String: String]? = nil, width: Float, top: Float? = nil, height: Float, output: String,
+        looks: Bool? = nil
     ) {
         self.nodes = nodes
         self.stylesheets = stylesheets
@@ -56,6 +60,7 @@ public struct RenderRequest: Codable, Sendable, Equatable {
         self.top = top
         self.height = height
         self.output = output
+        self.looks = looks
     }
 
     /// The largest side of a picture, in pixels.

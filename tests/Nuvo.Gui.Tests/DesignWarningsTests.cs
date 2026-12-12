@@ -105,6 +105,29 @@ public sealed class DesignWarningsTests
     });
 
     [Fact]
+    public void LooksAreAskedForUntilTheStructureIsChecked() => TestApp.Run(() =>
+    {
+        FakeRenderer renderer = new();
+        MainWindow window = new(PageStructure.Read, renderer.RenderAsync) { Width = 1100, Height = 720 };
+        window.Show();
+        window.Editor.Text = "<p style=\"color: #999999\">Dim</p>";
+        WaitForDrawing(window);
+        TestApp.RunUntil(() => window.ActiveTab.DesignWarnings.Structure == window.Structure, Limit);
+        Assert.Contains(renderer.Requests, request => request.Looks == true);
+
+        // Drawn again at another size, the page is the same, so its looks aren't asked for again.
+        var asked = renderer.Requests.Count;
+        window.Width = 900;
+        TestApp.RunUntil(() => renderer.Requests.Count > asked, Limit);
+
+        Assert.True(renderer.Requests.Count > asked);
+        Assert.All(renderer.Requests.Skip(asked), request => Assert.Null(request.Looks));
+        Assert.Single(window.ActiveTab.DesignWarnings.Warnings);
+        Assert.True(window.WarningCount.IsVisible);
+        window.Close();
+    });
+
+    [Fact]
     public void ReadableTextHasNone() => TestApp.Run(() =>
     {
         var window = Drawing("<h1>Title</h1>\n<p style=\"color: #333333\">Body</p>");
