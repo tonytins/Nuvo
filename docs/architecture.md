@@ -117,3 +117,5 @@ A new test project goes under `tests/`, named after the project it covers.
 - `GitInfo.txt` holds the base version. [GitInfo](https://github.com/devlooped/GitInfo) counts the patch up with
   each commit since the file last changed. Patches go in feature bands (`1xx`, `2xx`, ...); a new band starts by
   changing the file to its first number, such as `0.1.200`.
+- `dotnet-tools.json` pins the local .NET tools: Stryker.NET, for mutation testing `Nuvo.Core`, set up by
+  `tests/Nuvo.Core.Tests/stryker-config.json`. See [Contributing](../CONTRIBUTING.md#mutation-testing).

@@ -553,3 +553,6 @@ FodyWeavers.xsd
 # Personal files: notes, references, and machine-specific guidance
 *.local
 *.local.md
+
+# Stryker.NET mutation reports
+StrykerOutput/

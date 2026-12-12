@@ -23,9 +23,9 @@ hand rather than all of them.
 - `PageMake`: `pgmk`, the Swift renderer the Design view draws with, in a process of its own.
 - `templates/`: Core 1 and Core 2, site templates under the Unlicense that double as pgmk's benchmarks.
 - `tests/`: one test project per project it covers, named after it.
-- `docs/`: the explanations. `GitInfo.txt`: the base version.
+- `docs/`: the explanations. `GitInfo.txt`: the base version. `dotnet-tools.json`: the local tools, Stryker.NET.
 
-Never commit build output (`bin/`, `obj/`, `TestResults/`, `artifacts/`).
+Never commit build output (`bin/`, `obj/`, `TestResults/`, `artifacts/`, `StrykerOutput/`).
 
 ## Build and Run
 
@@ -33,6 +33,7 @@ Never commit build output (`bin/`, `obj/`, `TestResults/`, `artifacts/`).
 dotnet build Nuvo.slnx                       # no warnings; they're errors
 dotnet test --project tests/Nuvo.Core.Tests  # all must pass
 dotnet test --project tests/Nuvo.Gui.Tests
+(cd tests/Nuvo.Core.Tests && dotnet tool run dotnet-stryker)  # mutation testing, after dotnet tool restore
 dotnet run --project Nuvo.Gui -- page.html   # the app, opening a page
 (cd PageMake && swift build && swift test)   # the renderer; it needs a display to draw
 ```
@@ -140,9 +141,10 @@ Trust the reader and what's in front of them. Say what happened, in as few words
 
 Approved: Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent2, Avalonia.Fonts.Inter, and
 AvaloniaUI.DiagnosticsSupport (debug builds only); Avalonia.AvaloniaEdit and AvaloniaEdit.TextMate; CSTNet; Html
-Agility Pack (HtmlAgilityPack); FluentIcons.Avalonia; GitInfo; NLog (in `Nuvo.Gui` only); and xunit.v3,
-Avalonia.Headless, and Avalonia.Skia for tests. For `PageMake`: raylib-swift, swift-log, and the Liberation fonts
-(SIL OFL 1.1), whose license sits beside them.
+Agility Pack (HtmlAgilityPack); FluentIcons.Avalonia; GitInfo; NLog (in `Nuvo.Gui` only); xunit.v3,
+Avalonia.Headless, and Avalonia.Skia for tests; and Stryker.NET (dotnet-stryker), a local tool for mutation
+testing. For `PageMake`: raylib-swift, swift-log, and the Liberation fonts (SIL OFL 1.1), whose license sits beside
+them.
 The owner's own packages (published by `tonytins`) are approved too. Anything else needs the owner's approval.
 Bump versions in a change of their own.
 

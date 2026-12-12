@@ -1,0 +1,8 @@
+{
+  "stryker-config": {
+    "project": "Nuvo.Core.csproj",
+    "test-runner": "mtp",
+    "reporters": ["html", "progress", "cleartext"],
+    "ignore-methods": ["*ThrowIf*", "*Exception.ctor"]
+  }
+}

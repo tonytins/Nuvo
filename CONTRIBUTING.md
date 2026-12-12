@@ -34,6 +34,33 @@ pull request, say what you checked and what you couldn't.
 
 For a change to pgmk, open the [templates](docs/templates.md) in the Design view and compare them with a browser.
 
+### Mutation testing
+
+Passing tests don't show that the tests would catch a mistake. [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/)
+checks that for `Nuvo.Core`: it makes small changes to the code, such as turning `<` into `<=`, runs the tests
+against each one, and reports the changes no test noticed.
+
+```sh
+dotnet tool restore
+cd tests/Nuvo.Core.Tests && dotnet tool run dotnet-stryker
+```
+
+A run takes about 15 minutes. The report goes in `tests/Nuvo.Core.Tests/StrykerOutput`, which Git ignores; open
+its `mutation-report.html` to see each surviving change in place. A change that survives isn't always a gap:
+some make no difference to what the code does. Changes to argument checks (`ThrowIf…`) and exception messages
+aren't made at all.
+
+Read the report knowing two limits:
+
+- **Static initializers.** A change to a static constructor or a static field's value is reported as surviving
+  even when a test catches it, because the tests read those values once per run. Break the code by hand to check.
+- **Compile errors.** When one change in a method doesn't compile, often because it leaves a pattern's variable
+  unassigned, Stryker leaves the whole method untested and counts its changes as compile errors. The log names
+  each method it gives up on.
+
+There's no target score. Use the report to find code whose tests would miss a mistake, and write a test that fails
+with the mistake made.
+
 ## What a change needs
 
 Read [Principles](docs/principles.md) first. Nuvo opens pages nobody controls, so a change mustn't crash it, lose
