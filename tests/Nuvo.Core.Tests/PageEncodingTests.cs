@@ -89,6 +89,40 @@ public sealed class PageEncodingTests
     }
 
     [Fact]
+    public void BothUtf8sAreUtf8AndNothingElseIs()
+    {
+        Assert.True(PageEncoding.Utf8.IsUtf8);
+        Assert.True(PageEncoding.Utf8WithByteOrderMark.IsUtf8);
+        Assert.False(PageEncoding.Utf16LittleEndian.IsUtf8);
+        Assert.False(PageEncoding.Windows1252.IsUtf8);
+    }
+
+    [Fact]
+    public void OnlyUtf8SaysItHasAMark()
+    {
+        // UTF-16 always has one, so saying so adds nothing.
+        Assert.Equal("UTF-8", PageEncoding.Utf8.ToString());
+        Assert.Equal("UTF-8 with a byte-order mark", PageEncoding.Utf8WithByteOrderMark.ToString());
+        Assert.Equal("UTF-16", PageEncoding.Utf16BigEndian.ToString());
+    }
+
+    public static TheoryData<string, byte[]> BrokenUtf16 => new()
+    {
+        // A first half of a surrogate pair with no second half, then "A": UTF-16 can't read it, and reading it as
+        // U+FFFD would write back different bytes.
+        { "low byte first", [0xFF, 0xFE, 0x00, 0xD8, 0x41, 0x00] },
+        { "high byte first", [0xFE, 0xFF, 0xD8, 0x00, 0x00, 0x41] },
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenUtf16))]
+    public void AUtf16MarkFollowedByWhatUtf16CantReadIsntText(string name, byte[] bytes)
+    {
+        Assert.Null(PageEncoding.Detect(bytes));
+        Assert.True(name.Length > 0);
+    }
+
+    [Fact]
     public void ACharacterTheEncodingCantWriteIsReportedNotReplaced()
     {
         var exception = Assert.Throws<UnencodableTextException>(() => PageEncoding.Windows1252.Encode("<p>日本</p>"));

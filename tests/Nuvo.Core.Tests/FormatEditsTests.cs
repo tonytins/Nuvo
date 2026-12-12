@@ -60,6 +60,31 @@ public sealed class FormatEditsTests
         Assert.Equal("<p>a[ <i><strong>b]</strong></i></p>", Strong("<p>a[ <i>b]</i></p>"));
 
     [Fact]
+    public void ASelectionMadeBackwardsIsMadeStrongTheSame()
+    {
+        var (text, start, end) = Marked("<p>a[bc]d</p>");
+
+        var made = FormatEdits.Toggle(PageStructure.Read(text), end, start, "strong", FormatEdits.Strong);
+
+        Assert.Equal("<p>a<strong>bc</strong>d</p>", made.Edit.ApplyTo(text));
+        Assert.Equal((start + "<strong>".Length, end + "<strong>".Length), (made.Start, made.End));
+    }
+
+    [Fact]
+    public void AnImageLeftOutOfTheSelectionStaysStrong()
+    {
+        Assert.Equal("<p><strong><img src=x.png></strong>[ab]</p>", Strong("<p><strong><img src=x.png>[ab]</strong></p>"));
+        Assert.Equal("<p><strong> <img src=x.png> </strong>[ab]</p>", Strong("<p><strong> <img src=x.png> [ab]</strong></p>"));
+    }
+
+    [Fact]
+    public void ATagTakenAwayAtAnEdgeOfTheSelectionLeavesItOnTheSameText()
+    {
+        Assert.Equal("<p>a<strong>[bc]</strong></p>", Strong("<p>a[<strong>b</strong>c]</p>"));
+        Assert.Equal("<p><strong>[ab]</strong>c</p>", Strong("<p>[a<strong>b</strong>]c</p>"));
+    }
+
+    [Fact]
     public void StrongAroundAllOfItIsTakenAway()
     {
         Assert.Equal("<p>[abc]</p>", Strong("<p><strong>[abc]</strong></p>"));
