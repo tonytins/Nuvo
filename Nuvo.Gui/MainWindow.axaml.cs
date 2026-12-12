@@ -14,6 +14,7 @@ using Nuvo.Core.Design;
 using Nuvo.Core.Editing;
 using Nuvo.Core.Pages;
 using Nuvo.Core.Rendering;
+using Nuvo.Core.Settings;
 using Nuvo.Core.Structure;
 using Nuvo.Core.Styles;
 using Nuvo.Gui.Design;
@@ -83,6 +84,12 @@ public sealed partial class MainWindow : Window
     private int latestListing;
     // The page's stylesheets, as last read for the Styles group; shown only while they're the structure's.
     private PageStyles styles = PageStyles.Empty;
+    // What Nuvo remembers between runs, where it's kept, its reading, and its saving: each save waits for the one
+    // before, so the newest is written last.
+    private NuvoSettings settings = new();
+    private readonly string settingsPath;
+    private readonly Task settingsRead;
+    private Task settingsSaving = Task.CompletedTask;
 
     public MainWindow() : this(PageStructure.Read) { }
 
@@ -94,7 +101,13 @@ public sealed partial class MainWindow : Window
     /// <paramref name="render"/>, such as a test's stand-in, or draws nothing without one.
     /// </summary>
     internal MainWindow(Func<string, PageStructure> readStructure, Func<RenderRequest, Task<RenderReply>>? render)
+        : this(readStructure, render, SettingsLocation) { }
+
+    /// <summary>A window like the one above that keeps its settings at <paramref name="settingsPath"/>.</summary>
+    internal MainWindow(Func<string, PageStructure> readStructure, Func<RenderRequest, Task<RenderReply>>? render, string settingsPath)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(settingsPath);
+        this.settingsPath = settingsPath;
         structures = new(readStructure);
         InitializeComponent();
         viewToggles = new()
@@ -271,6 +284,30 @@ public sealed partial class MainWindow : Window
         ShowWarningCount(0);
         tabs.Add(tab);
         ShowTab(tab, Words.Get(TextKeys.StatusStart));
+        settingsRead = ReadSettingsAsync();
+    }
+
+    /// <summary>
+    /// Where windows keep their settings: <see cref="NuvoSettings.DefaultPath"/>, unless something else, such as the
+    /// tests, gives another, so they never write the person's own.
+    /// </summary>
+    internal static string SettingsLocation { get; set; } = NuvoSettings.DefaultPath;
+
+    /// <summary>The pages opened or saved most recently, newest first, once the settings have been read.</summary>
+    internal IReadOnlyList<string> RecentPages => settings.RecentPages;
+
+    /// <summary>Finishes once the settings have been read, and saved as they were last changed.</summary>
+    internal async Task SettingsSettledAsync()
+    {
+        await settingsRead;
+        // A save can be queued while the last is awaited.
+        while (true)
+        {
+            var saving = settingsSaving;
+            await saving;
+            if (saving == settingsSaving)
+                return;
+        }
     }
 
     /// <summary>The menus, as the global menu bar and the ☰ button show them.</summary>
@@ -400,6 +437,22 @@ public sealed partial class MainWindow : Window
         };
     }
 
+    /// <summary>What to tell someone about a settings file that couldn't be used, or was only partly.</summary>
+    public static string Describe(SettingsProblem problem)
+    {
+        ArgumentNullException.ThrowIfNull(problem);
+        return problem.Kind switch
+        {
+            SettingsProblemKind.Unreadable => Words.Get(TextKeys.SettingsUnreadable, problem.Path, problem.Detail),
+            SettingsProblemKind.TooLarge => Words.Get(TextKeys.SettingsTooLarge, problem.Path,
+                string.Format(CultureInfo.CurrentCulture, "{0:N0} MB", NuvoSettings.MaximumSize / (1024 * 1024))),
+            SettingsProblemKind.NotXml => Words.Get(TextKeys.SettingsNotXml, problem.Path, problem.Detail),
+            SettingsProblemKind.NotNuvo => Words.Get(TextKeys.SettingsNotNuvo, problem.Path),
+            SettingsProblemKind.Newer => Words.Get(TextKeys.SettingsNewer, problem.Path),
+            _ => Words.Get(TextKeys.SettingsSkipped, problem.Path, problem.Detail),
+        };
+    }
+
     /// <summary>What to tell someone about an attribute edit that was refused.</summary>
     public static string Describe(AttributeEditException refusal)
     {
@@ -452,6 +505,7 @@ public sealed partial class MainWindow : Window
         if (TabHolding(path) is { } open)
         {
             ShowTab(open, null);
+            RememberPage(open.Page.Path);
             return true;
         }
 
@@ -474,6 +528,7 @@ public sealed partial class MainWindow : Window
         if (TabHolding(opened.Path) is { } already)
         {
             ShowTab(already, status);
+            RememberPage(opened.Path);
             return true;
         }
 
@@ -483,6 +538,7 @@ public sealed partial class MainWindow : Window
         else
             tabs.Add(made);
         ShowTab(made, status);
+        RememberPage(opened.Path);
         return true;
     }
 
@@ -629,6 +685,7 @@ public sealed partial class MainWindow : Window
             ShowSaved();
         else
             ShowTabs();
+        RememberPage(saving.Page.Path);
         return true;
     }
 
@@ -659,6 +716,7 @@ public sealed partial class MainWindow : Window
             ShowSaved();
         else
             ShowTabs();
+        RememberPage(saved.Path);
         return true;
     }
 
@@ -860,6 +918,53 @@ public sealed partial class MainWindow : Window
             else
                 ShowFilesNote(null, isProblem: false);
         });
+    }
+
+    // Reads the settings off the window's thread. What's wrong with them is said, and the defaults are used.
+    private async Task ReadSettingsAsync()
+    {
+        var (read, problem) = await Task.Run(() => NuvoSettings.Read(settingsPath));
+        settings = read;
+        if (problem is not null)
+            ShowStatus(Describe(problem), isProblem: true);
+    }
+
+    // Puts a page at the top of the recent pages, once the settings are read, so a page opened as Nuvo starts isn't
+    // lost when they arrive; then saves them.
+    private void RememberPage(string? path)
+    {
+        if (path is null)
+            return;
+        Fire(async () =>
+        {
+            await settingsRead;
+            if (settings.Remember(path))
+                SaveSettings();
+        });
+    }
+
+    // Saves the settings as they are now, after any save before; a failure is said, and the next save tries again.
+    // Settings from a file that couldn't be used aren't saved, so the file is left as it is.
+    private void SaveSettings()
+    {
+        if (!settings.CanSave)
+            return;
+        var bytes = settings.ToBytes();
+        var before = settingsSaving;
+        settingsSaving = SaveSettingsAsync(before, bytes);
+    }
+
+    private async Task SaveSettingsAsync(Task before, byte[] bytes)
+    {
+        await before;
+        try
+        {
+            await Task.Run(() => NuvoSettings.Save(settingsPath, bytes));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ShowStatus(Words.Get(TextKeys.SettingsUnsaved, exception.Message), isProblem: true);
+        }
     }
 
     private void ShowFilesNote(string? note, bool isProblem)

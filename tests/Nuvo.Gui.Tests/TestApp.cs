@@ -22,6 +22,9 @@ public static class TestApp
         // Not one of TestApp's own fields: this runs on the session's thread while TestApp is still being made, and
         // waiting for it would never end.
         Nuvo.Gui.Design.DesignRenderer.UseInstead(FakeRenderer.Shared.RenderAsync);
+        // Windows keep their settings in this run's own folder, never the person's; a test that looks at them gives
+        // its window a file of its own.
+        MainWindow.SettingsLocation = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"nuvo-gui-tests-{Environment.ProcessId}", "settings.xml");
         return AppBuilder.Configure<App>()
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });

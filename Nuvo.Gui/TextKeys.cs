@@ -202,4 +202,13 @@ public static class TextKeys
 
     // The tabs over the page
     public const string TabClose = "tab close";
+
+    // Nuvo's settings, which hold the recent pages
+    public const string SettingsUnreadable = "settings unreadable";
+    public const string SettingsTooLarge = "settings too large";
+    public const string SettingsNotXml = "settings not xml";
+    public const string SettingsNotNuvo = "settings not nuvo";
+    public const string SettingsNewer = "settings newer";
+    public const string SettingsSkipped = "settings skipped";
+    public const string SettingsUnsaved = "settings unsaved";
 }

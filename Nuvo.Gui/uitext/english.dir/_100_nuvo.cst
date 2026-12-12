@@ -199,3 +199,12 @@ styles declaration important ^%s: %s (important)^
 
 // The tabs over the page
 tab close ^Close^
+
+// Nuvo's settings, which hold the recent pages
+settings unreadable ^Couldn't read %s: %s^
+settings too large ^%s is larger than %s. It's left as it is.^
+settings not xml ^%s isn't XML at line %s. It's left as it is.^
+settings not nuvo ^%s isn't Nuvo's settings. It's left as it is.^
+settings newer ^%s is from a newer Nuvo. It's left as it is.^
+settings skipped ^%s: skipped %s entries that couldn't be used.^
+settings unsaved ^Couldn't save the settings: %s^
