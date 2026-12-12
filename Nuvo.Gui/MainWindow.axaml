@@ -11,6 +11,7 @@
         xmlns:files="using:Nuvo.Gui.Files"
         xmlns:insert="using:Nuvo.Gui.Insert"
         xmlns:styles="using:Nuvo.Gui.Styles"
+        xmlns:tabs="using:Nuvo.Gui.Tabs"
         x:Class="Nuvo.Gui.MainWindow"
         Title="{local:Words 'app name'}"
         Width="1100" Height="720"
@@ -111,38 +112,41 @@
         <ic:SymbolIcon x:Name="OutlineTabIcon" IconVariant="Filled"/>
       </Button>
       <!--
-        The page, with the bottom panel under it in Design and Split views, as Dreamweaver keeps Properties under the
-        document. MainWindow sets the rows.
+        The tabs over the page, after Dreamweaver's and FrontPage's; under them the page, with the bottom panel under
+        it in Design and Split views, as Dreamweaver keeps Properties under the document. MainWindow sets the rows.
       -->
-      <Grid x:Name="PageColumn" Grid.Column="2" RowDefinitions="*,8,120">
-        <!-- The design over its code; MainWindow sets the rows for the view in use. -->
-        <Grid x:Name="Panes" Grid.Row="0" RowDefinitions="*,4,*">
-          <Panel x:Name="CodePane" Grid.Row="2" Background="{DynamicResource inputBackground}">
-            <ae:TextEditor x:Name="Editor"
-                           FontFamily="Cascadia Code,Fira Code,JetBrains Mono,DejaVu Sans Mono,Menlo,Consolas,monospace"
-                           FontSize="13"
-                           ShowLineNumbers="True"
-                           WordWrap="False"
-                           Padding="4,4,0,0"/>
-          </Panel>
-          <GridSplitter x:Name="PaneSplitter" Grid.Row="1" ResizeDirection="Rows"/>
-          <Panel x:Name="DesignPane" Grid.Row="0" Background="{DynamicResource canvasBackground}">
-            <design:DesignView x:Name="Design"/>
-          </Panel>
+      <DockPanel Grid.Column="2">
+        <tabs:TabBar x:Name="PageTabs" DockPanel.Dock="Top"/>
+        <Grid x:Name="PageColumn" RowDefinitions="*,8,120">
+          <!-- The design over its code; MainWindow sets the rows for the view in use. -->
+          <Grid x:Name="Panes" Grid.Row="0" RowDefinitions="*,4,*">
+            <Panel x:Name="CodePane" Grid.Row="2" Background="{DynamicResource inputBackground}">
+              <ae:TextEditor x:Name="Editor"
+                             FontFamily="Cascadia Code,Fira Code,JetBrains Mono,DejaVu Sans Mono,Menlo,Consolas,monospace"
+                             FontSize="13"
+                             ShowLineNumbers="True"
+                             WordWrap="False"
+                             Padding="4,4,0,0"/>
+            </Panel>
+            <GridSplitter x:Name="PaneSplitter" Grid.Row="1" ResizeDirection="Rows"/>
+            <Panel x:Name="DesignPane" Grid.Row="0" Background="{DynamicResource canvasBackground}">
+              <design:DesignView x:Name="Design"/>
+            </Panel>
+          </Grid>
+          <Border x:Name="BottomEdge" Grid.Row="1" Classes="paneEdge"/>
+          <GridSplitter x:Name="BottomSplitter" Grid.Row="1" Classes="paneEdge" ResizeDirection="Rows"/>
+          <Button x:Name="PropertiesTab" Grid.Row="1" Classes="edgeTab across">
+            <ic:SymbolIcon x:Name="PropertiesTabIcon" IconVariant="Filled"/>
+          </Button>
+          <Border x:Name="BottomSide" Grid.Row="2" Classes="sidebar">
+            <panels:PanelStack>
+              <panels:PanelGroup x:Name="PropertiesGroup" Title="{local:Words 'pane properties'}">
+                <properties:PropertiesPane x:Name="Properties"/>
+              </panels:PanelGroup>
+            </panels:PanelStack>
+          </Border>
         </Grid>
-        <Border x:Name="BottomEdge" Grid.Row="1" Classes="paneEdge"/>
-        <GridSplitter x:Name="BottomSplitter" Grid.Row="1" Classes="paneEdge" ResizeDirection="Rows"/>
-        <Button x:Name="PropertiesTab" Grid.Row="1" Classes="edgeTab across">
-          <ic:SymbolIcon x:Name="PropertiesTabIcon" IconVariant="Filled"/>
-        </Button>
-        <Border x:Name="BottomSide" Grid.Row="2" Classes="sidebar">
-          <panels:PanelStack>
-            <panels:PanelGroup x:Name="PropertiesGroup" Title="{local:Words 'pane properties'}">
-              <properties:PropertiesPane x:Name="Properties"/>
-            </panels:PanelGroup>
-          </panels:PanelStack>
-        </Border>
-      </Grid>
+      </DockPanel>
       <Border Grid.Column="3" Classes="paneEdge"/>
       <GridSplitter x:Name="InspectorSplitter" Grid.Column="3" Classes="paneEdge" ResizeDirection="Columns"/>
       <Button x:Name="InspectorTab" Grid.Column="3" Classes="edgeTab">

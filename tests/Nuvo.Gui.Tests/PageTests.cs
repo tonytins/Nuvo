@@ -160,38 +160,36 @@ public sealed class PageTests
     });
 
     [Fact]
-    public void KeepingUnsavedChangesStopsANewPage() => TestApp.Run(async () =>
+    public void ANewPageIsATabOfItsOwnAndTheWorkStaysInItsTab() => TestApp.Run(async () =>
     {
-        var window = Window(UnsavedChoice.Cancel);
+        var asked = 0;
+        var window = Window();
+        window.AskAboutChanges = _ =>
+        {
+            asked++;
+            return Task.FromResult(UnsavedChoice.Cancel);
+        };
         Type(window, "<p>work</p>");
-        var before = window.Text;
-
-        Assert.False(await window.NewPageAsync());
-
-        Assert.Equal(before, window.Text);
-        Assert.True(window.HasUnsavedChanges);
-    });
-
-    [Fact]
-    public void LettingChangesGoStartsANewPage() => TestApp.Run(async () =>
-    {
-        var window = Window(UnsavedChoice.DontSave);
-        Type(window, "<p>work</p>");
+        var work = window.Text;
 
         Assert.True(await window.NewPageAsync());
 
+        Assert.Equal(0, asked);
+        Assert.Equal(2, window.Tabs.Count);
         Assert.Equal(PageDocument.BlankPage, window.Text);
         Assert.False(window.HasUnsavedChanges);
         Assert.False(window.Editor.CanUndo);
+        Assert.Equal(work, window.Tabs[0].Text.Text);
+        Assert.True(window.Tabs[0].HasUnsavedChanges);
     });
 
     [Fact]
-    public void SavingFirstWritesTheChangesThenGoesOn() => TestApp.Run(async () =>
+    public void OpeningAnotherPageKeepsTheChangesInTheirTab() => TestApp.Run(async () =>
     {
         using TemporaryFolder folder = new();
         var path = folder.File("index.html", "<p>old</p>");
         var next = folder.File("next.html", "<p>next</p>");
-        var window = Window(UnsavedChoice.Save, open: next);
+        var window = Window(open: next);
         await window.OpenAsync(path);
         window.Editor.Text = "<p>changed</p>";
 
@@ -200,8 +198,9 @@ public sealed class PageTests
         open.Run();
         TestApp.RunUntil(() => window.Page.FileName == "next.html", TimeSpan.FromSeconds(10));
 
-        Assert.Equal("<p>changed</p>", await File.ReadAllTextAsync(path));
         Assert.Equal("<p>next</p>", window.Text);
+        Assert.Equal("<p>old</p>", await File.ReadAllTextAsync(path));
+        Assert.Equal("<p>changed</p>", window.Tabs[0].Text.Text);
     });
 
     [Fact]
@@ -230,7 +229,7 @@ public sealed class PageTests
     });
 
     [Fact]
-    public void ALaterOpenWinsOverAnEarlierOne() => TestApp.Run(async () =>
+    public void TwoOpensAtOnceEachGetATab() => TestApp.Run(async () =>
     {
         using TemporaryFolder folder = new();
         var first = folder.File("first.html", "<p>first</p>");
@@ -241,12 +240,12 @@ public sealed class PageTests
         var later = window.OpenAsync(second);
         var shown = await Task.WhenAll(opening, later);
 
-        Assert.Equal([false, true], shown);
-        Assert.Equal("<p>second</p>", window.Text);
+        Assert.Equal([true, true], shown);
+        Assert.Equal(["first.html", "second.html"], window.Tabs.Select(open => open.Page.FileName).Order());
     });
 
     [Fact]
-    public void TypingWhileAPageIsReadKeepsTheTyping() => TestApp.Run(async () =>
+    public void TypingWhileAPageIsReadKeepsTheTypingAndOpensBesideIt() => TestApp.Run(async () =>
     {
         using TemporaryFolder folder = new();
         var path = folder.File("page.html", "<p>page</p>");
@@ -255,9 +254,10 @@ public sealed class PageTests
         var opening = window.OpenAsync(path);
         Type(window, "<p>typed</p>");
 
-        Assert.False(await opening);
-        Assert.EndsWith("<p>typed</p>", window.Text, StringComparison.Ordinal);
-        Assert.Equal(Words.Get(TextKeys.StatusOpenStopped, "page.html"), window.StatusText);
+        Assert.True(await opening);
+        Assert.Equal(2, window.Tabs.Count);
+        Assert.EndsWith("<p>typed</p>", window.Tabs[0].Text.Text, StringComparison.Ordinal);
+        Assert.Equal("<p>page</p>", window.Text);
     });
 
     [Theory]

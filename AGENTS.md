@@ -90,7 +90,8 @@ Nuvo opens pages nobody controls. A crash takes every unsaved change with it, so
 - What's drawn is never saved: nothing pgmk answers goes into the editor or a file.
 - HAP reads; it never writes. Take only places from it, checked against the text: `OuterLength` is wrong where an
   end tag is left out, and `EndNode` counts only when the text there is that end tag.
-- Ask about unsaved changes before closing or opening another document.
+- Ask about unsaved changes before a page's tab or the window closes. Opening a page never replaces work: it gets a
+  tab of its own.
 
 ## What You See Is What You Mean
 

@@ -11,6 +11,7 @@ public static class TextKeys
     public const string TitlePage = "title page";
     public const string TitlePageEdited = "title page edited";
     public const string PageUntitled = "page untitled";
+    public const string PageUntitledNumbered = "page untitled numbered";
 
     // The title bar
     public const string BarMenuTip = "bar menu tip";
@@ -36,6 +37,7 @@ public static class TextKeys
     public const string ItemOpen = "item open";
     public const string ItemSave = "item save";
     public const string ItemSaveAs = "item save as";
+    public const string ItemClosePage = "item close page";
     public const string ItemCloseWindow = "item close window";
     public const string ItemQuit = "item quit";
     public const string ItemUndo = "item undo";
@@ -57,8 +59,10 @@ public static class TextKeys
     // Unsaved changes
     public const string UnsavedTitle = "unsaved title";
     public const string UnsavedQuestion = "unsaved question";
+    public const string UnsavedQuestionMany = "unsaved question many";
     public const string UnsavedNote = "unsaved note";
     public const string UnsavedSave = "unsaved save";
+    public const string UnsavedSaveAll = "unsaved save all";
     public const string UnsavedDontSave = "unsaved dont save";
     public const string UnsavedCancel = "unsaved cancel";
 
@@ -130,7 +134,6 @@ public static class TextKeys
     public const string StatusOpening = "status opening";
     public const string StatusOpened = "status opened";
     public const string StatusOpenedEncoding = "status opened encoding";
-    public const string StatusOpenStopped = "status open stopped";
     public const string StatusSaved = "status saved";
     public const string StatusUnsavedFailed = "status unsaved failed";
     public const string StatusStructureFailed = "status structure failed";
@@ -157,6 +160,7 @@ public static class TextKeys
     public const string PageNotText = "page not text";
     public const string PageUnencodable = "page unencodable";
     public const string PageUnwritable = "page unwritable";
+    public const string PageAlreadyOpen = "page already open";
 
     // The Insert buttons in the title bar
     public const string CommonLink = "common link";
@@ -195,4 +199,7 @@ public static class TextKeys
     public const string StylesUnread = "styles unread";
     public const string StylesDeclaration = "styles declaration";
     public const string StylesDeclarationImportant = "styles declaration important";
+
+    // The tabs over the page
+    public const string TabClose = "tab close";
 }

@@ -87,7 +87,7 @@ public sealed class FilesTests
     });
 
     [Fact]
-    public void UnsavedChangesAreAskedAboutAndKeptOnCancel() => TestApp.Run(async () =>
+    public void APageFromTheListOpensBesideUnsavedChanges() => TestApp.Run(async () =>
     {
         using TemporaryFolder site = new();
         var index = site.File("index.html", "<p>Home</p>");
@@ -102,11 +102,11 @@ public sealed class FilesTests
         await window.OpenAsync(index);
         window.Editor.Document.Insert(0, "edited ");
 
-        Assert.False(await window.OpenFromFilesAsync(about));
+        Assert.True(await window.OpenFromFilesAsync(about));
 
-        Assert.Equal(1, asked);
-        Assert.Equal("edited <p>Home</p>", window.Text);
-        Assert.Equal("index.html", window.Page.FileName);
+        Assert.Equal(0, asked);
+        Assert.Equal("about.html", window.Page.FileName);
+        Assert.Equal("edited <p>Home</p>", window.Tabs[0].Text.Text);
     });
 
     [Fact]

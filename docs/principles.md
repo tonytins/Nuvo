@@ -51,7 +51,8 @@ anything is built on top of it.
 - **Html Agility Pack reads; it never writes.** Its output doesn't reproduce a page exactly, so Nuvo takes only
   places from it, and checks each against the text. Its `OuterLength` is wrong wherever an end tag is left out,
   and its `EndNode` counts only when the text there really is that end tag.
-- **Unsaved changes are asked about** before closing or opening another page.
+- **Unsaved changes are asked about** before a page's tab or the window closes. Opening a page gives it a tab of
+  its own, so it never replaces work.
 
 ## What you see is what you mean
 

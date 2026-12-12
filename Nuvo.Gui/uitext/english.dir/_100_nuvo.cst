@@ -8,6 +8,7 @@ app name ^Nuvo^
 title page ^%s^
 title page edited ^%s (edited)^
 page untitled ^Untitled^
+page untitled numbered ^Untitled %s^
 
 // The title bar
 bar menu tip ^Menu^
@@ -33,6 +34,7 @@ item new page ^New Page^
 item open ^Open…^
 item save ^Save^
 item save as ^Save As…^
+item close page ^Close Page^
 item close window ^Close Window^
 item quit ^Quit^
 item undo ^Undo^
@@ -54,8 +56,10 @@ files all ^All files^
 // Unsaved changes
 unsaved title ^Unsaved Changes^
 unsaved question ^Save the changes to %s?^
+unsaved question many ^Save the changes to %s pages?^
 unsaved note ^If you don't, they're lost.^
 unsaved save ^Save^
+unsaved save all ^Save All^
 unsaved dont save ^Don't Save^
 unsaved cancel ^Cancel^
 
@@ -127,7 +131,6 @@ status new page ^New page^
 status opening ^Opening %s…^
 status opened ^Opened %s.^
 status opened encoding ^%s was encoded with %s.^
-status open stopped ^%s wasn't opened.^
 status saved ^Saved %s.^
 status unsaved failed ^Couldn't ask about unsaved changes: %s^
 status structure failed ^Couldn't work out the page's outline: %s^
@@ -154,6 +157,7 @@ page too large ^%s is larger than %s.^
 page not text ^%s isn't a text file.^
 page unencodable ^Couldn't save %s: %s has no “%s”. Write it as %s.^
 page unwritable ^Couldn't save %s: %s^
+page already open ^Couldn't save as %s: it's open in another tab.^
 
 // The Insert buttons in the title bar, after Dreamweaver's Insert bar
 common link ^Link: makes the selection a link, or puts one in at the caret^
@@ -192,3 +196,6 @@ styles in page ^<style>^
 styles unread ^%s wasn't read.^
 styles declaration ^%s: %s^
 styles declaration important ^%s: %s (important)^
+
+// The tabs over the page
+tab close ^Close^

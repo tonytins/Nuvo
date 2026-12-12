@@ -36,10 +36,9 @@ public sealed partial class MainWindow : Window
     private readonly NativeMenu nativeMenu = new();
     private readonly Dictionary<PageView, ToggleButton> viewToggles;
     private PageView view;
-    // The page shown, in the editor and the design view.
+    // The pages open, in the order their tabs show, and the one shown in the editor and the design view.
+    private readonly List<PageTab> tabs = [];
     private PageTab tab = new(PageDocument.Untitled());
-    // Counts opens and new pages, so an open that finishes after a later one began isn't shown.
-    private int latestOpen;
     // Counts every change to the editor's text, showing another page's included, so a reading, or an open, that
     // started before the change is known to be out of date.
     private int edits;
@@ -215,6 +214,7 @@ public sealed partial class MainWindow : Window
         AskWhatToOpen = AskWhatToOpenAsync;
         AskWhereToSave = AskWhereToSaveAsync;
         AskAboutChanges = name => new UnsavedDialog(name).ShowDialog<UnsavedChoice>(this);
+        AskAboutAllChanges = names => new UnsavedDialog(names).ShowDialog<UnsavedChoice>(this);
         AskForImage = AskForImageAsync;
 
         Menus = BuildMenus();
@@ -225,7 +225,10 @@ public sealed partial class MainWindow : Window
                      (Key.O, KeyModifiers.Control, () => Fire(ChooseAndOpenAsync)),
                      (Key.S, KeyModifiers.Control, () => Fire(SaveAsync)),
                      (Key.S, KeyModifiers.Control | KeyModifiers.Shift, () => Fire(() => ChooseAndSaveAsAsync(tab))),
-                     (Key.W, KeyModifiers.Control, Close),
+                     (Key.W, KeyModifiers.Control, () => Fire(() => CloseTabAsync(tab))),
+                     (Key.W, KeyModifiers.Control | KeyModifiers.Shift, Close),
+                     (Key.Tab, KeyModifiers.Control, () => ShowNeighbour(1)),
+                     (Key.Tab, KeyModifiers.Control | KeyModifiers.Shift, () => ShowNeighbour(-1)),
                      // The editor's own when it has the keyboard; these are for the design view.
                      (Key.Z, KeyModifiers.Control, () => Editor.Undo()),
                      (Key.Z, KeyModifiers.Control | KeyModifiers.Shift, () => Editor.Redo()),
@@ -257,6 +260,8 @@ public sealed partial class MainWindow : Window
                 ShowBottom();
         };
 
+        PageTabs.Choose = ShowChosenTab;
+        PageTabs.CloseTab = closing => Fire(() => CloseTabAsync(closing));
         Closing += OnClosing;
 
         // Design, as FrontPage and Dreamweaver start.
@@ -264,14 +269,21 @@ public sealed partial class MainWindow : Window
         ShowView();
         ShowSides();
         ShowWarningCount(0);
-        ShowPage(tab, Words.Get(TextKeys.StatusStart));
+        tabs.Add(tab);
+        ShowTab(tab, Words.Get(TextKeys.StatusStart));
     }
 
     /// <summary>The menus, as the global menu bar and the ☰ button show them.</summary>
     public IReadOnlyList<AppMenuGroup> Menus { get; }
 
-    /// <summary>The page open.</summary>
+    /// <summary>The page shown.</summary>
     public PageDocument Page => tab.Page;
+
+    /// <summary>The pages open, in the order their tabs show.</summary>
+    internal IReadOnlyList<PageTab> Tabs => tabs;
+
+    /// <summary>The tab shown.</summary>
+    internal PageTab ActiveTab => tab;
 
     /// <summary>The page's text as it's being edited.</summary>
     public string Text => Editor.Text;
@@ -282,7 +294,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Whether <see cref="Structure"/> was read from the text as it is now.</summary>
     public bool StructureIsCurrent => structureEdit == edits;
 
-    /// <summary>Whether the text differs from what's saved.</summary>
+    /// <summary>Whether the page shown differs from what's saved.</summary>
     public bool HasUnsavedChanges => tab.HasUnsavedChanges;
 
     /// <summary>What the status bar says.</summary>
@@ -299,6 +311,12 @@ public sealed partial class MainWindow : Window
 
     /// <summary>Asks what to do with unsaved changes to the page of this name; tests answer it themselves.</summary>
     public Func<string, Task<UnsavedChoice>> AskAboutChanges { get; set; }
+
+    /// <summary>
+    /// Asks what to do with unsaved changes to the pages of these names, as the window closes; tests answer it
+    /// themselves.
+    /// </summary>
+    public Func<IReadOnlyList<string>, Task<UnsavedChoice>> AskAboutAllChanges { get; set; }
 
     /// <summary>Asks which image to put in, giving its path, or <see langword="null"/>; tests answer it themselves.</summary>
     public Func<Task<string?>> AskForImage { get; set; }
@@ -358,6 +376,11 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The name a page goes by in titles and messages.</summary>
     public static string NameOf(PageDocument page) => page.FileName ?? Words.Get(TextKeys.PageUntitled);
+
+    /// <summary>The name a tab's page goes by: its file's, or Untitled with its number after the first.</summary>
+    internal static string NameOf(PageTab of) =>
+        of.Page.FileName
+        ?? (of.UntitledNumber <= 1 ? Words.Get(TextKeys.PageUntitled) : Words.Get(TextKeys.PageUntitledNumbered, of.UntitledNumber));
 
     /// <summary>What to tell someone about a page that couldn't be opened or saved.</summary>
     public static string Describe(PageFileException failure)
@@ -419,19 +442,20 @@ public sealed partial class MainWindow : Window
     public void BeginOpen(string path) => Fire(() => OpenAsync(path));
 
     /// <summary>
-    /// Opens a page in place of the one open, without asking about unsaved changes, which the menu's Open does first.
-    /// The file is read off the window's thread; if another page is opened or the text is edited meanwhile, this one
-    /// isn't shown.
+    /// Opens a page in a tab of its own, read off the window's thread; a page that's open already is shown instead.
+    /// An Untitled page nobody has changed, if it's the one shown, gives its place to the page.
     /// </summary>
     /// <returns>Whether it was shown; when it wasn't, the status bar says why.</returns>
     public async Task<bool> OpenAsync(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var ticket = ++latestOpen;
-        var editsBefore = edits;
-        var name = Path.GetFileName(path);
-        ShowStatus(Words.Get(TextKeys.StatusOpening, name), isProblem: false);
+        if (TabHolding(path) is { } open)
+        {
+            ShowTab(open, null);
+            return true;
+        }
 
+        ShowStatus(Words.Get(TextKeys.StatusOpening, Path.GetFileName(path)), isProblem: false);
         PageDocument opened;
         try
         {
@@ -439,30 +463,34 @@ public sealed partial class MainWindow : Window
         }
         catch (PageFileException failure)
         {
-            if (ticket == latestOpen)
-                ShowStatus(Describe(failure), isProblem: true);
+            ShowStatus(Describe(failure), isProblem: true);
             return false;
         }
 
-        if (ticket != latestOpen)
-            return false;
-        if (edits != editsBefore)
-        {
-            ShowStatus(Words.Get(TextKeys.StatusOpenStopped, name), isProblem: true);
-            return false;
-        }
-
-        ShowPage(new PageTab(opened), opened.Encoding.IsUtf8
+        var status = opened.Encoding.IsUtf8
             ? Words.Get(TextKeys.StatusOpened, NameOf(opened))
-            : Words.Get(TextKeys.StatusOpenedEncoding, NameOf(opened), opened.Encoding));
+            : Words.Get(TextKeys.StatusOpenedEncoding, NameOf(opened), opened.Encoding);
+        // Opened twice at once, the page still gets one tab: the first read made it.
+        if (TabHolding(opened.Path) is { } already)
+        {
+            ShowTab(already, status);
+            return true;
+        }
+
+        PageTab made = new(opened);
+        if (tab.IsUntouched)
+            tabs[tabs.IndexOf(tab)] = made;
+        else
+            tabs.Add(made);
+        ShowTab(made, status);
         return true;
     }
 
     /// <summary>
-    /// Opens <paramref name="path"/> from the Files group, after asking about unsaved changes. A file that isn't a page
-    /// is refused, and the page open is left as it is.
+    /// Opens <paramref name="path"/> from the Files group. A file that isn't a page is refused, and the tabs are left
+    /// as they are.
     /// </summary>
-    /// <returns>Whether it was opened.</returns>
+    /// <returns>Whether it was opened or shown.</returns>
     public async Task<bool> OpenFromFilesAsync(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -472,20 +500,103 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        if (SiteFolder.SamePath(tab.Page.Path, Path.GetFullPath(path)))
-            return true;
-        return await LetGoOfChangesAsync(tab) && await OpenAsync(path);
+        return await OpenAsync(path);
     }
 
-    /// <summary>Starts a new, untitled page, after asking about unsaved changes.</summary>
-    /// <returns>Whether it did; not when the unsaved changes were kept.</returns>
-    public async Task<bool> NewPageAsync()
+    /// <summary>Starts a new, untitled page in a tab of its own.</summary>
+    /// <returns>Whether it did, which it always does; it's a task like the other commands.</returns>
+    public Task<bool> NewPageAsync()
     {
-        if (!await LetGoOfChangesAsync(tab))
+        var made = NewUntitled();
+        tabs.Add(made);
+        ShowTab(made, Words.Get(TextKeys.StatusNewPage));
+        return Task.FromResult(true);
+    }
+
+    /// <summary>
+    /// Closes a tab, after asking about its unsaved changes with it shown. Closing the last leaves a new, untitled
+    /// page, so there's always one to work in.
+    /// </summary>
+    /// <returns>Whether it closed; not when the unsaved changes were kept.</returns>
+    internal async Task<bool> CloseTabAsync(PageTab closing)
+    {
+        ArgumentNullException.ThrowIfNull(closing);
+        if (!tabs.Contains(closing))
             return false;
-        latestOpen++;
-        ShowPage(new PageTab(PageDocument.Untitled()), Words.Get(TextKeys.StatusNewPage));
+        if (closing.HasUnsavedChanges)
+        {
+            // The question is about the page in front of you.
+            ShowChosenTab(closing);
+            if (!await LetGoOfChangesAsync(closing))
+                return false;
+        }
+
+        var index = tabs.IndexOf(closing);
+        if (index < 0)
+            return true;
+        tabs.RemoveAt(index);
+        if (tabs.Count == 0)
+        {
+            var blank = NewUntitled();
+            tabs.Add(blank);
+            ShowTab(blank, null);
+        }
+        else if (closing == tab)
+        {
+            // The tab that slides into its place, or the one before it when it was the last.
+            ShowTab(tabs[Math.Min(index, tabs.Count - 1)], null);
+        }
+        else
+        {
+            ShowTabs();
+        }
+
         return true;
+    }
+
+    /// <summary>Shows a tab, as a click on it does.</summary>
+    internal void ShowChosenTab(PageTab shown)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        if (shown != tab && tabs.Contains(shown))
+            ShowTab(shown, null);
+    }
+
+    // The next tab along, or the one before, wrapping round at the ends.
+    private void ShowNeighbour(int step)
+    {
+        if (tabs.Count < 2)
+            return;
+        var index = tabs.IndexOf(tab);
+        ShowTab(tabs[((index + step) % tabs.Count + tabs.Count) % tabs.Count], null);
+    }
+
+    // A new Untitled page, numbered after the lowest number no open Untitled page has.
+    private PageTab NewUntitled()
+    {
+        var number = 1;
+        while (tabs.Any(open => open.Page.IsUntitled && open.UntitledNumber == number))
+            number++;
+        return new PageTab(PageDocument.Untitled()) { UntitledNumber = number };
+    }
+
+    // The tab holding the file at a path, if one does.
+    private PageTab? TabHolding(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return null;
+        string full;
+        try
+        {
+            full = Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            // A path that can't be made full can't be open; opening it says why.
+            return null;
+        }
+
+        return tabs.FirstOrDefault(open => SiteFolder.SamePath(open.Page.Path, full));
     }
 
     /// <summary>
@@ -516,12 +627,21 @@ public sealed partial class MainWindow : Window
 
         if (saving == tab)
             ShowSaved();
+        else
+            ShowTabs();
         return true;
     }
 
     private async Task<bool> SaveAsAsync(PageTab saving, string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        // Two tabs on one file would each save over the other's work.
+        if (TabHolding(path) is { } other && other != saving)
+        {
+            ShowStatus(Words.Get(TextKeys.PageAlreadyOpen, Path.GetFileName(path)), isProblem: true);
+            return false;
+        }
+
         PageDocument saved;
         try
         {
@@ -537,6 +657,8 @@ public sealed partial class MainWindow : Window
         saving.Page = saved;
         if (saving == tab)
             ShowSaved();
+        else
+            ShowTabs();
         return true;
     }
 
@@ -547,12 +669,7 @@ public sealed partial class MainWindow : Window
         ShowStatus(Words.Get(TextKeys.StatusUnexpected, exception.Message), isProblem: true);
     }
 
-    private async Task<bool> ChooseAndOpenAsync()
-    {
-        if (!await LetGoOfChangesAsync(tab))
-            return false;
-        return await AskWhatToOpen() is { } path && await OpenAsync(path);
-    }
+    private async Task<bool> ChooseAndOpenAsync() => await AskWhatToOpen() is { } path && await OpenAsync(path);
 
     /// <summary>Asks where a tab's page goes, and saves it there.</summary>
     /// <returns>Whether it was saved; not choosing a file is not saving.</returns>
@@ -610,7 +727,7 @@ public sealed partial class MainWindow : Window
     {
         if (!of.HasUnsavedChanges)
             return true;
-        return await AskAboutChanges(NameOf(of.Page)) switch
+        return await AskAboutChanges(NameOf(of)) switch
         {
             UnsavedChoice.Save => await SaveAsync(of),
             UnsavedChoice.DontSave => true,
@@ -618,14 +735,51 @@ public sealed partial class MainWindow : Window
         };
     }
 
+    // Whether every unsaved page has been saved or let go of: one page is asked about with it shown, several at once.
+    private async Task<bool> LetGoOfAllChangesAsync(IReadOnlyList<PageTab> unsaved)
+    {
+        if (unsaved is [var only])
+        {
+            ShowChosenTab(only);
+            return await LetGoOfChangesAsync(only);
+        }
+
+        switch (await AskAboutAllChanges([.. unsaved.Select(NameOf)]))
+        {
+            case UnsavedChoice.Save:
+                foreach (var saving in unsaved)
+                {
+                    if (!tabs.Contains(saving))
+                        continue;
+                    // Where an untitled page goes is asked with it shown; a page that can't be saved is left shown.
+                    if (saving.Page.IsUntitled)
+                        ShowChosenTab(saving);
+                    if (!await SaveAsync(saving))
+                    {
+                        ShowChosenTab(saving);
+                        return false;
+                    }
+                }
+
+                return true;
+            case UnsavedChoice.DontSave:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (closingConfirmed || !HasUnsavedChanges)
+        if (closingConfirmed)
+            return;
+        List<PageTab> unsaved = [.. tabs.Where(open => open.HasUnsavedChanges)];
+        if (unsaved.Count == 0)
             return;
         e.Cancel = true;
         try
         {
-            if (await LetGoOfChangesAsync(tab))
+            if (await LetGoOfAllChangesAsync(unsaved))
             {
                 closingConfirmed = true;
                 Close();
@@ -716,19 +870,45 @@ public sealed partial class MainWindow : Window
         FilesNote.Classes.Set("problem", isProblem);
     }
 
-    // Shows a tab in place of the one shown: its text, with its own undo history, goes in the editor.
-    private void ShowPage(PageTab shown, string status)
+    // Shows a tab in place of the one shown: its text, with its own undo history, goes in the editor, with the caret,
+    // selection, and scrolling it had. The one it replaces keeps its own for when it's shown again.
+    private void ShowTab(PageTab shown, string? status)
     {
+        if (shown != tab && tabs.Contains(tab))
+        {
+            var (anchor, caret) = EditorSelection();
+            (tab.Anchor, tab.Caret) = (anchor, caret);
+            (tab.VerticalOffset, tab.HorizontalOffset) = (Editor.VerticalOffset, Editor.HorizontalOffset);
+        }
+
+        // What was asked of the last page is that page's.
         typing.Clear();
+        focusLinkOnRead = false;
+        inspectedEdit = null;
         tab = shown;
         // Counted whether or not the editor reports the new text as a change, so a reading of the last page's text
         // can't be taken for this one's.
         edits++;
         Editor.Document = shown.Text;
-        Editor.ScrollToHome();
-        Editor.TextArea.Caret.Offset = Math.Clamp(shown.Caret, 0, shown.Text.TextLength);
+        var length = shown.Text.TextLength;
+        var area = Editor.TextArea;
+        area.Caret.Offset = Math.Clamp(shown.Caret, 0, length);
+        var from = Math.Clamp(shown.Anchor, 0, length);
+        if (from != area.Caret.Offset)
+            area.Selection = Selection.Create(area, from, area.Caret.Offset);
+        // The editor scrolls once it has laid the new text out.
+        var (vertical, horizontal) = (shown.VerticalOffset, shown.HorizontalOffset);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (tab != shown)
+                return;
+            Editor.ScrollToVerticalOffset(vertical);
+            Editor.ScrollToHorizontalOffset(horizontal);
+        }, DispatcherPriority.Loaded);
+        Design.RevealCaretOnceDrawn();
         ShowState();
-        ShowStatus(status, isProblem: false);
+        if (status is not null)
+            ShowStatus(status, isProblem: false);
         ListFiles();
         // A new page's outline is wanted now, not after a pause.
         structureTimer.Stop();
@@ -1249,7 +1429,7 @@ public sealed partial class MainWindow : Window
         ShowState();
         // Saved as, the page may be in another folder, or be a new file in this one.
         ListFiles();
-        ShowStatus(Words.Get(TextKeys.StatusSaved, NameOf(tab.Page)), isProblem: false);
+        ShowStatus(Words.Get(TextKeys.StatusSaved, NameOf(tab)), isProblem: false);
     }
 
     // After an edit, the title and menus follow only when what's unsaved or undoable changed, so typing doesn't
@@ -1266,11 +1446,16 @@ public sealed partial class MainWindow : Window
     {
         shownState = (HasUnsavedChanges, Editor.CanUndo, Editor.CanRedo);
         ShowTitle();
+        ShowTabs();
         RefreshMenus();
     }
 
+    // The tabs show each page's name and whether it has unsaved changes; called whenever either may have changed.
+    private void ShowTabs() =>
+        PageTabs.Show(tabs, tab, NameOf, open => open.Page.Path ?? NameOf(open));
+
     private void ShowTitle() =>
-        Title = Words.Get(HasUnsavedChanges ? TextKeys.TitlePageEdited : TextKeys.TitlePage, NameOf(tab.Page));
+        Title = Words.Get(HasUnsavedChanges ? TextKeys.TitlePageEdited : TextKeys.TitlePage, NameOf(tab));
 
     private void ShowView()
     {
@@ -1391,7 +1576,8 @@ public sealed partial class MainWindow : Window
                 new MenuCommand(Words.Get(TextKeys.ItemSave), () => Fire(SaveAsync), Ctrl(Key.S), () => HasUnsavedChanges || tab.Page.IsUntitled),
                 new MenuCommand(Words.Get(TextKeys.ItemSaveAs), () => Fire(() => ChooseAndSaveAsAsync(tab)), Ctrl(Key.S, KeyModifiers.Shift)),
                 new MenuSeparator(),
-                new MenuCommand(Words.Get(TextKeys.ItemCloseWindow), Close, Ctrl(Key.W)),
+                new MenuCommand(Words.Get(TextKeys.ItemClosePage), () => Fire(() => CloseTabAsync(tab)), Ctrl(Key.W)),
+                new MenuCommand(Words.Get(TextKeys.ItemCloseWindow), Close, Ctrl(Key.W, KeyModifiers.Shift)),
                 new MenuCommand(Words.Get(TextKeys.ItemQuit), Close, Ctrl(Key.Q)),
             ]),
             new(Words.Get(TextKeys.MenuEdit),

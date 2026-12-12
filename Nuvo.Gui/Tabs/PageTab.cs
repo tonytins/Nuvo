@@ -17,6 +17,7 @@ internal sealed class PageTab
         Text = new TextDocument(page.SavedText);
         // A new page's caret is in its paragraph, ready for typing or the Insert buttons.
         Caret = page.IsUntitled && page.SavedText == PageDocument.BlankPage ? PageDocument.BlankPageCaret : 0;
+        Anchor = Caret;
     }
 
     /// <summary>The page's file, or an untitled page; Save As gives the tab another.</summary>
@@ -28,6 +29,23 @@ internal sealed class PageTab
     /// <summary>Where the caret goes when the tab's text is shown.</summary>
     public int Caret { get; set; }
 
+    /// <summary>Where the selection began when the tab was last shown; the caret's place when nothing was selected.</summary>
+    public int Anchor { get; set; }
+
+    /// <summary>How far the code was scrolled when the tab was last shown.</summary>
+    public double VerticalOffset { get; set; }
+
+    /// <inheritdoc cref="VerticalOffset"/>
+    public double HorizontalOffset { get; set; }
+
+    /// <summary>
+    /// Which Untitled page this is, while it has no file: the first is "Untitled", the next "Untitled 2", and so on.
+    /// </summary>
+    public int UntitledNumber { get; init; } = 1;
+
     /// <summary>Whether the text differs from what's saved.</summary>
     public bool HasUnsavedChanges => Text.Text != Page.SavedText;
+
+    /// <summary>Whether it's an Untitled page nobody has changed, which a page being opened may take the place of.</summary>
+    public bool IsUntouched => Page.IsUntitled && !HasUnsavedChanges;
 }

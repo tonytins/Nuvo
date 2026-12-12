@@ -212,6 +212,8 @@ public sealed class SidesTests
     {
         MainWindow window = new();
         window.Show();
+        // The editor's text area is made, and styled, once the window has been through its first layout.
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         Assert.True(window.TryFindResource("codeSelection", window.ActualThemeVariant, out var role));
         Assert.Equal(((ISolidColorBrush)role!).Color, Assert.IsAssignableFrom<ISolidColorBrush>(window.Editor.TextArea.SelectionBrush).Color);

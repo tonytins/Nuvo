@@ -12,7 +12,13 @@ Nuvo's wins, and the decision is written down here.
 The title bar is in Roundhouse's unified blue, and it's the only toolbar. It keeps what's used constantly, or
 shows what's in use; every other command goes in the menus. From left to right: ☰, where the desktop has no menu
 bar of its own; the Insert buttons, after Dreamweaver's Insert bar; and Design, Code, and Split at the right end. It
-has no title: the window's title still names the page to the taskbar.
+has no title: the page's tab names it, and the window's title still names it to the taskbar.
+
+## Tabs over the page
+
+Each page open has a tab over the page, after Dreamweaver's and FrontPage's: its file's name, a dot while it has
+unsaved changes, and × to close it. A middle click closes one too. Ctrl+W closes the tab shown, and Ctrl+Tab and
+Ctrl+Shift+Tab go to the next and the one before. Too many to fit scroll sideways.
 
 Window buttons follow the platform: macOS's own on macOS, and Windows-style everywhere else. macOS and Windows
 draw theirs beside the bar; on Linux, Nuvo draws minimize, maximize, and close at the bar's right end.
