@@ -92,7 +92,8 @@ public sealed class StartPageTests
         Assert.False(IsEnabled(Item(window, TextKeys.ItemSave)));
         Assert.False(IsEnabled(Item(window, TextKeys.ItemSaveAs)));
         Assert.False(IsEnabled(Item(window, TextKeys.ItemStrong)));
-        Assert.Equal(Words.Get(TextKeys.NoPage), window.FilesNote.Text);
+        Assert.False(window.WarningCount.IsVisible);
+        Assert.False(window.BottomSide.IsVisible);
 
         // Keys for the page do nothing.
         window.KeyPress(Key.B, RawInputModifiers.Control, PhysicalKey.B, null);

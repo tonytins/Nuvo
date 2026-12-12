@@ -17,7 +17,7 @@ public sealed class StylesTests
 
     private static void Choose(MainWindow window, string name)
     {
-        window.Outline.SelectedIndex = window.Structure.Elements.Select((element, index) => (element, index)).First(pair => pair.element.Name == name).index;
+        window.Choose(window.Structure.Elements.Select((element, index) => (element, index)).First(pair => pair.element.Name == name).index);
     }
 
     [Fact]

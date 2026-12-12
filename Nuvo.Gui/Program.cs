@@ -12,7 +12,10 @@ public static class Program
     public static int Main(string[] args)
     {
         if (NuvoLog.Configure(NuvoLog.DefaultFolder) is { } problem)
+        {
             Console.Error.WriteLine($"Nuvo: {problem}");
+            NuvoLog.Problem(problem);
+        }
         NuvoLog.Info(Words.Get(TextKeys.LogStarted, StartPage.Version));
         try
         {

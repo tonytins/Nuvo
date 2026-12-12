@@ -18,7 +18,6 @@ using Nuvo.Core.Settings;
 using Nuvo.Core.Structure;
 using Nuvo.Core.Styles;
 using Nuvo.Gui.Design;
-using Nuvo.Gui.Files;
 using Nuvo.Gui.Insert;
 using Nuvo.Gui.Logging;
 using Nuvo.Gui.Inspector;
@@ -52,18 +51,19 @@ public sealed partial class MainWindow : Window
     private PageStructure structure = PageStructure.Empty;
     // The edit the structure was read at; it's current only while no edit has come since.
     private int structureEdit = -1;
-    // Set while the outline and the editor's selection follow each other, so neither answers the other's change.
+    // The chosen element, by its index in the structure: the caret's, or the one clicked in the design or the tag
+    // selector. The inspector, Styles, Properties, the design view, and the tag selector show it.
+    private int? chosen;
+    // Set while choosing an element selects its text, so the editor's selection doesn't choose again.
     private bool syncingSelection;
-    // Whether the outline and the inspector are shown, and how wide each was last, so hiding one and showing it again
-    // keeps the width it was dragged to.
-    private bool showsOutline = true;
+    // Whether the inspector is shown, and how wide it was last, so hiding it and showing it again keeps the width it
+    // was dragged to.
     private bool showsInspector = true;
-    private GridLength outlineWidth = new(220);
     private GridLength inspectorWidth = new(260);
-    // The same for the bottom panel's height.
-    private bool showsProperties = true;
-    private GridLength propertiesHeight = new(130);
-    // The outline row the inspector last changed, its tag's name, and the edit that made the change, so the same
+    // The same for the bottom panel's height, which the window's layout sets first.
+    private bool showsBottom = true;
+    private GridLength bottomHeight = new(120);
+    // The element the inspector last changed, its tag's name, and the edit that made the change, so the same
     // element is chosen again once the page has been read, rather than whichever the caret is in.
     private (int Index, string Name, int Edit)? inspectedEdit;
     // Set while a click in the design view chooses an element, which needn't be scrolled to: it's under the pointer.
@@ -81,8 +81,6 @@ public sealed partial class MainWindow : Window
     private bool focusLinkOnRead;
     // Set while a typed edit is made, so the change isn't taken for someone else's.
     private bool applyingTyping;
-    // Counts listings of the Files group, so one that finishes after a later one began isn't shown.
-    private int latestListing;
     // The page's stylesheets, as last read for the Styles group; shown only while they're the structure's.
     private PageStyles styles = PageStyles.Empty;
     // What Nuvo remembers between runs, where it's kept, its reading, and its saving: each save waits for the one
@@ -140,7 +138,7 @@ public sealed partial class MainWindow : Window
             structureTimer.Start();
         };
 
-        // The outline, the warnings, and the code follow one another.
+        // The page's structure is read again after a pause in typing.
         structureTimer.Tick += (_, _) =>
         {
             structureTimer.Stop();
@@ -157,13 +155,6 @@ public sealed partial class MainWindow : Window
             // Typing waiting for the reading can't be made without it.
             typing.Clear();
             ShowStatus(Words.Get(TextKeys.StatusStructureFailed, exception.Message), isProblem: true);
-        };
-        Outline.SelectionChanged += (_, _) =>
-        {
-            SelectOutlined();
-            // While the outline is being filled or follows the caret, the inspector is shown once that's done.
-            if (!syncingSelection)
-                ShowChosen();
         };
         Design.Attach(render);
         Design.ElementClicked += index => ChooseQuietly(index, Design.Drawn?.Tree.Structure);
@@ -206,26 +197,19 @@ public sealed partial class MainWindow : Window
         };
         Editor.TextArea.Caret.PositionChanged += (_, _) =>
         {
-            OutlineCaret();
+            ChooseCaretElement();
             ShowDesignCaret();
         };
         // A selection can change without the caret moving, as when the design view sets the caret before it.
         Editor.TextArea.SelectionChanged += (_, _) =>
         {
-            OutlineCaret();
+            ChooseCaretElement();
             ShowDesignCaret();
         };
-        WarningList.SelectionChanged += (_, _) => GoToWarning();
-        FileList.DoubleTapped += (_, _) => OpenChosenFile();
-        FileList.KeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Enter)
-                return;
-            e.Handled = true;
-            OpenChosenFile();
-        };
-        // Files may have come and gone while another app had the keyboard.
-        Activated += (_, _) => ListFiles();
+        Log.Attach(NuvoLog.Buffer);
+        Log.GoTo = GoToPlace;
+        Closed += (_, _) => Log.Detach();
+        WarningCount.Click += (_, _) => ShowBottomPage(LogPage);
 
         AskWhatToOpen = AskWhatToOpenAsync;
         AskWhereToSave = AskWhereToSaveAsync;
@@ -267,14 +251,10 @@ public sealed partial class MainWindow : Window
         };
         foreach (var (shown, toggle) in viewToggles)
             toggle.Click += (_, _) => View = shown;
-        OutlineTab.Click += (_, _) => ShowsOutline = !ShowsOutline;
         InspectorTab.Click += (_, _) => ShowsInspector = !ShowsInspector;
-        PropertiesTab.Click += (_, _) => ShowsProperties = !ShowsProperties;
-        PropertiesGroup.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == Panels.PanelGroup.IsOpenProperty)
-                ShowBottom();
-        };
+        BottomTab.Click += (_, _) => ShowsBottom = !ShowsBottom;
+        // The View menu's checks follow the tab shown.
+        BottomTabs.SelectionChanged += (_, _) => RefreshMenus();
 
         StartView.OpenRecent = path => Fire(() => OpenAsync(path));
         StartView.ForgetRecent = ForgetPage;
@@ -290,7 +270,7 @@ public sealed partial class MainWindow : Window
         view = PageView.Design;
         ShowView();
         ShowSides();
-        ShowWarningCount(0);
+        ShowWarningCount();
         tabs.Add(tab);
         ShowTab(tab, Words.Get(TextKeys.StatusStart));
         settingsRead = ReadSettingsAsync();
@@ -378,19 +358,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Whether the outline and warnings are shown at the left.</summary>
-    public bool ShowsOutline
-    {
-        get => showsOutline;
-        set
-        {
-            if (showsOutline == value)
-                return;
-            showsOutline = value;
-            ShowSides();
-        }
-    }
-
     /// <summary>Whether the inspector is shown at the right.</summary>
     public bool ShowsInspector
     {
@@ -405,20 +372,26 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Whether the bottom panel is shown under the page. It's shown only in Design and Split views, so this is what
-    /// it does there; Code view keeps it either way.
+    /// Whether the bottom panel, with Properties and the log, is shown under the page. It's never shown on the start
+    /// page, so this is what it does on a page.
     /// </summary>
-    public bool ShowsProperties
+    public bool ShowsBottom
     {
-        get => showsProperties;
+        get => showsBottom;
         set
         {
-            if (showsProperties == value)
+            if (showsBottom == value)
                 return;
-            showsProperties = value;
+            showsBottom = value;
             ShowBottom();
         }
     }
+
+    /// <summary>A reading of the page's structure is shown, for tests to see which are.</summary>
+    internal event Action<PageStructure>? StructureShown;
+
+    /// <summary>The element chosen, by its index in <see cref="Structure"/>, or <see langword="null"/>.</summary>
+    internal int? Chosen => chosen;
 
     /// <summary>The name a page goes by in titles and messages.</summary>
     public static string NameOf(PageDocument page) => page.FileName ?? Words.Get(TextKeys.PageUntitled);
@@ -590,23 +563,6 @@ public sealed partial class MainWindow : Window
         ShowTab(made, status);
         RememberPage(opened.Path);
         return true;
-    }
-
-    /// <summary>
-    /// Opens <paramref name="path"/> from the Files group. A file that isn't a page is refused, and the tabs are left
-    /// as they are.
-    /// </summary>
-    /// <returns>Whether it was opened or shown.</returns>
-    public async Task<bool> OpenFromFilesAsync(string path)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        if (!SiteFolder.IsPage(path))
-        {
-            ShowStatus(Words.Get(TextKeys.FilesNotPage, Path.GetFileName(path)), isProblem: true);
-            return false;
-        }
-
-        return await OpenAsync(path);
     }
 
     /// <summary>Starts a new, untitled page in a tab of its own.</summary>
@@ -928,67 +884,6 @@ public sealed partial class MainWindow : Window
 
     private void Fire(Func<Task<bool>> work) => Fire(async () => { await work(); });
 
-    // A folder's row has nothing to open: what's in it is listed under it.
-    private void OpenChosenFile()
-    {
-        if (FileList.SelectedItem is FileRow { Icon: not FluentIcons.Common.Symbol.Folder } row)
-            Fire(() => OpenFromFilesAsync(row.Path));
-    }
-
-    // Lists the files beside the page off the window's thread; a listing that a later one overtook isn't shown.
-    private void ListFiles()
-    {
-        var ticket = ++latestListing;
-        var listed = tab;
-        if (listed.IsStart)
-        {
-            FileList.ItemsSource = null;
-            ShowFilesNote(Words.Get(TextKeys.NoPage), isProblem: false);
-            return;
-        }
-
-        if (listed.Page.Path is not { } open || Path.GetDirectoryName(open) is not { } folder)
-        {
-            FileList.ItemsSource = null;
-            ShowFilesNote(Words.Get(TextKeys.FilesUntitled), isProblem: false);
-            return;
-        }
-
-        Fire(async () =>
-        {
-            SiteListing listing;
-            try
-            {
-                listing = await Task.Run(() => SiteFolder.List(folder));
-            }
-            catch (SiteFolderException failure)
-            {
-                if (ticket == latestListing && listed == tab)
-                {
-                    FileList.ItemsSource = null;
-                    ShowFilesNote(Words.Get(TextKeys.FilesUnreadable, failure.Folder, failure.InnerException?.Message ?? ""), isProblem: true);
-                }
-
-                return;
-            }
-
-            if (ticket != latestListing || listed != tab)
-                return;
-            var chosen = (FileList.SelectedItem as FileRow)?.Path;
-            List<FileRow> rows = [.. listing.Files.Select(file => FileRow.For(file, listed.Page.Path))];
-            FileList.ItemsSource = rows;
-            // The row chosen stays chosen when the list is made again, as when the window comes back to the front.
-            if (chosen is not null)
-                FileList.SelectedItem = rows.FirstOrDefault(row => row.Path == chosen);
-            if (listing.IsCut)
-                ShowFilesNote(Words.Get(TextKeys.FilesCut, SiteFolder.MaximumFiles.ToString("N0", CultureInfo.CurrentCulture)), isProblem: false);
-            else if (rows.Count <= 1)
-                ShowFilesNote(Words.Get(TextKeys.FilesEmpty), isProblem: false);
-            else
-                ShowFilesNote(null, isProblem: false);
-        });
-    }
-
     // Reads the settings off the window's thread. What's wrong with them is said, and the defaults are used.
     private async Task ReadSettingsAsync()
     {
@@ -1097,14 +992,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void ShowFilesNote(string? note, bool isProblem)
-    {
-        FilesNote.Text = note;
-        FilesNote.IsVisible = note is not null;
-        FilesNote.Classes.Set("secondary", !isProblem);
-        FilesNote.Classes.Set("problem", isProblem);
-    }
-
     // Shows a tab in place of the one shown: its text, with its own undo history, goes in the editor, with the caret,
     // selection, and scrolling it had. The one it replaces keeps its own for when it's shown again.
     private void ShowTab(PageTab shown, string? status)
@@ -1145,8 +1032,8 @@ public sealed partial class MainWindow : Window
         ShowState();
         if (status is not null)
             ShowStatus(status, isProblem: false);
-        ListFiles();
-        // A new page's outline is wanted now, not after a pause.
+        ShowWarningCount();
+        // A new page's structure is wanted now, not after a pause.
         structureTimer.Stop();
         RequestStructure();
     }
@@ -1163,17 +1050,44 @@ public sealed partial class MainWindow : Window
         Snippets.IsEnabled = !onStart;
         foreach (var toggle in viewToggles.Values)
             toggle.IsEnabled = !onStart;
-        OutlineEmpty.Text = Words.Get(onStart ? TextKeys.NoPage : TextKeys.OutlineEmpty);
         ShowBottom();
         if (onStart)
             ShowRecent();
     }
 
-    // The group stays when there are none, so the outline doesn't jump as warnings come and go.
-    private void ShowWarningCount(int count)
+    // The status bar says how many warnings the page has, as last read, when it has any; on the start page, or before
+    // the shown page is read, there's nothing to count.
+    private void ShowWarningCount()
     {
-        WarningsGroup.Detail = count.ToString(CultureInfo.CurrentCulture);
-        WarningsNone.IsVisible = count == 0;
+        var count = !tab.IsStart && StructureIsCurrent ? structure.Warnings.Count : 0;
+        WarningCount.IsVisible = count > 0;
+        if (count == 0)
+            return;
+        var words = count == 1 ? Words.Get(TextKeys.WarningCountOne) : Words.Get(TextKeys.WarningCount, count.ToString("N0", CultureInfo.CurrentCulture));
+        WarningCount.Content = words;
+        ToolTip.SetTip(WarningCount, Words.Get(TextKeys.WarningCountTip));
+        AutomationProperties.SetName(WarningCount, words);
+    }
+
+    // Logs the page's warnings as they first appear in it, with their lines, so the log isn't filled again at every
+    // reading. A warning is known by its kind and its markup, since its place moves as the page is edited; a page
+    // with two alike has two logged.
+    private void LogNewWarnings(PageStructure read)
+    {
+        if (tab.IsStart)
+            return;
+        var document = Editor.Document;
+        Dictionary<(PageWarningKind, string), int> seen = [];
+        foreach (var warning in read.Warnings)
+        {
+            var key = (warning.Kind, warning.Source);
+            var count = seen[key] = seen.GetValueOrDefault(key) + 1;
+            if (count <= tab.LoggedWarnings.GetValueOrDefault(key))
+                continue;
+            tab.LoggedWarnings[key] = count;
+            var line = document.GetLineByOffset(Math.Clamp(warning.Offset, 0, document.TextLength)).LineNumber;
+            NuvoLog.PageWarning(Words.Get(TextKeys.LogPageWarning, NameOf(tab), Describe(warning, line)), tab, line);
+        }
     }
 
     private void RequestStructure() => structures.Request(Editor.Text, edits);
@@ -1182,43 +1096,23 @@ public sealed partial class MainWindow : Window
     {
         structure = read;
         structureEdit = edit;
-        syncingSelection = true;
-        try
-        {
-            Outline.ItemsSource = read.Elements.Select(OutlineRow.For).ToList();
-            OutlineEmpty.IsVisible = read.Elements.Count == 0;
-            var document = Editor.Document;
-            WarningList.ItemsSource = read.Warnings
-                .Select(warning => new WarningRow(Describe(warning, document.GetLineByOffset(Math.Min(warning.Offset, document.TextLength)).LineNumber), warning.Offset))
-                .ToList();
-        }
-        finally
-        {
-            syncingSelection = false;
-        }
+        StructureShown?.Invoke(read);
+        // The last structure's index means nothing in this one.
+        chosen = null;
+        ShowWarningCount();
+        LogNewWarnings(read);
 
-        ShowWarningCount(read.Warnings.Count);
-
-        // After an inspector edit, the element it changed stays chosen; it's at the same place in the outline,
+        // After an inspector edit, the element it changed stays chosen; it's at the same index in the new structure,
         // since an attribute edit adds and removes no elements.
         if (inspectedEdit is { } changed && changed.Edit == edit && changed.Index < read.Elements.Count
             && read.Elements[changed.Index].Name == changed.Name)
         {
-            syncingSelection = true;
-            try
-            {
-                Outline.SelectedIndex = changed.Index;
-            }
-            finally
-            {
-                syncingSelection = false;
-            }
-
+            chosen = changed.Index;
             ShowChosen();
         }
         else
         {
-            OutlineCaret();
+            ChooseCaretElement();
         }
 
         inspectedEdit = null;
@@ -1237,11 +1131,11 @@ public sealed partial class MainWindow : Window
         DrawDesign();
     }
 
-    // The inspector and the design view show the outline's choice, as the outline was last filled. The design view
-    // shows it only when it's drawing the same structure, since its places are that structure's.
+    // The inspector and the design view show the chosen element. The design view shows it only when it's drawing the
+    // same structure, since its places are that structure's.
     private void ShowChosen()
     {
-        int? chosen = Outline.SelectedIndex is >= 0 and var index && index < structure.Elements.Count ? index : null;
+        var chosen = this.chosen is { } index && index < structure.Elements.Count ? this.chosen : null;
         var shown = chosen is { } element ? structure.Elements[element] : null;
         Inspector.Show(shown);
         // Until this structure's stylesheets are read, the last ones would name the wrong elements.
@@ -1344,8 +1238,7 @@ public sealed partial class MainWindow : Window
         choosingInDesign = true;
         try
         {
-            Outline.SelectedIndex = index;
-            Outline.ScrollIntoView(index);
+            Choose(index);
         }
         finally
         {
@@ -1623,20 +1516,30 @@ public sealed partial class MainWindow : Window
 
         if (edit.IsEmpty)
             return true;
-        var index = Outline.SelectedIndex;
-        var chosen = index >= 0 && index < structure.Elements.Count ? structure.Elements[index].Name : null;
+        var name = chosen is { } index && index < structure.Elements.Count ? structure.Elements[index].Name : null;
         Editor.Document.Replace(edit.Offset, edit.Length, edit.Text);
-        inspectedEdit = chosen is null ? null : (index, chosen, edits);
+        inspectedEdit = chosen is { } changed && name is not null ? (changed, name, edits) : null;
         structureTimer.Stop();
         RequestStructure();
         return true;
     }
 
-    // The outline's choice selects that element's text.
-    private void SelectOutlined()
+    /// <summary>
+    /// Chooses an element of the current structure, as a click on it in the design view or the tag selector does:
+    /// its text is selected, and the inspector and the rest show it. <see langword="null"/> chooses none.
+    /// </summary>
+    internal void Choose(int? choice)
     {
-        if (syncingSelection || !StructureIsCurrent || Outline.SelectedIndex is not (>= 0 and var index) || index >= structure.Elements.Count)
+        if (choice is null)
+        {
+            chosen = null;
+            ShowChosen();
             return;
+        }
+
+        if (!StructureIsCurrent || choice is not (>= 0 and var index) || index >= structure.Elements.Count)
+            return;
+        chosen = index;
         var element = structure.Elements[index];
         syncingSelection = true;
         try
@@ -1649,47 +1552,53 @@ public sealed partial class MainWindow : Window
         {
             syncingSelection = false;
         }
-    }
-
-    // The caret's element, or the selection's, is chosen in the outline.
-    private void OutlineCaret()
-    {
-        if (syncingSelection || !StructureIsCurrent)
-            return;
-        // A selection, such as one the outline made, chooses the element that holds it; the caret is at its end.
-        var index = Editor.SelectionLength > 0
-            ? structure.ElementAround(Editor.SelectionStart, Editor.SelectionStart + Editor.SelectionLength)
-            : structure.ElementAt(Editor.CaretOffset);
-        syncingSelection = true;
-        try
-        {
-            Outline.SelectedIndex = index ?? -1;
-            if (index is { } shown)
-                Outline.ScrollIntoView(shown);
-        }
-        finally
-        {
-            syncingSelection = false;
-        }
 
         ShowChosen();
     }
 
-    // A warning's choice puts the caret where it is.
-    private void GoToWarning()
+    // The caret's element, or the selection's, is chosen.
+    private void ChooseCaretElement()
     {
-        if (syncingSelection || !StructureIsCurrent || WarningList.SelectedItem is not WarningRow row)
+        if (syncingSelection || !StructureIsCurrent)
             return;
-        Editor.CaretOffset = Math.Clamp(row.Offset, 0, Editor.Document.TextLength);
-        Editor.TextArea.Caret.BringCaretToView();
-        Editor.Focus();
+        // A selection, such as one choosing an element made, chooses the element that holds it; the caret is at its end.
+        chosen = Editor.SelectionLength > 0
+            ? structure.ElementAround(Editor.SelectionStart, Editor.SelectionStart + Editor.SelectionLength)
+            : structure.ElementAt(Editor.CaretOffset);
+        ShowChosen();
+    }
+
+    /// <summary>
+    /// Goes to a warning from the log: the caret goes to the start of its line, in its page, which is shown if it
+    /// isn't. The line is where the warning was when it was logged; the page may have changed since.
+    /// </summary>
+    internal void GoToPlace(LogPlace place)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        if (!tabs.Contains(place.Page))
+        {
+            ShowStatus(Words.Get(TextKeys.LogPageClosed, NameOf(place.Page)), isProblem: false);
+            return;
+        }
+
+        if (place.Page != tab)
+            ShowTab(place.Page, null);
+        var document = Editor.Document;
+        var line = document.GetLineByNumber(Math.Clamp(place.Line, 1, document.LineCount));
+        Editor.TextArea.ClearSelection();
+        Editor.CaretOffset = line.Offset;
+        // After a tab shown puts its scrolling back, which waits for the editor's layout too.
+        Dispatcher.UIThread.Post(() => Editor.TextArea.Caret.BringCaretToView(), DispatcherPriority.Loaded);
+        Design.RevealCaretOnceDrawn();
+        if (CodePane.IsVisible)
+            Editor.TextArea.Focus();
+        else
+            Design.Focus();
     }
 
     private void ShowSaved()
     {
         ShowState();
-        // Saved as, the page may be in another folder, or be a new file in this one.
-        ListFiles();
         ShowStatus(Words.Get(TextKeys.StatusSaved, NameOf(tab)), isProblem: false);
         NuvoLog.Info(Words.Get(TextKeys.StatusSaved, tab.Page.Path ?? NameOf(tab)));
     }
@@ -1747,39 +1656,68 @@ public sealed partial class MainWindow : Window
         DrawDesign();
     }
 
-    // The bottom panel goes with the design: Design and Split show it, and Code hides it, edge and all. Hidden from its
-    // tab, it keeps its edge so the tab can bring it back; with its group minimized, it's only the title row, and
-    // there's no height to drag. Called from ShowView in the constructor, before the menus exist.
+    // The bottom panel, under the page in every view: Properties, which goes with the design, so Code view hides its
+    // tab and shows the log, and the log. Hidden from its edge's tab, it keeps the edge so the tab can bring it back.
+    // The start page has nothing to show there. Called from ShowView in the constructor, before the menus exist.
     private void ShowBottom()
     {
         var rows = PageColumn.RowDefinitions;
         // The splitter may have changed the height since it was set.
         if (rows[2].Height is { IsAbsolute: true, Value: > 0 } height)
-            propertiesHeight = height;
+            bottomHeight = height;
 
-        // The start page has nothing to show there.
-        var inView = view != PageView.Code && !tab.IsStart;
-        var shown = inView && showsProperties;
-        if (!shown && BottomSide.IsKeyboardFocusWithin)
+        var onPage = !tab.IsStart;
+        var shown = onPage && showsBottom;
+        var withProperties = view != PageView.Code;
+        // Typing mustn't go on into a part that can't be seen. A tab's content is drawn by the TabControl, not inside
+        // its TabItem, so it's the pane that's asked; and it's asked before the switch, which takes the keyboard away.
+        var loseFocus = !shown && BottomSide.IsKeyboardFocusWithin || !withProperties && Properties.IsKeyboardFocusWithin;
+        if (!withProperties && BottomTabs.SelectedItem == PropertiesPage)
+            BottomTabs.SelectedItem = LogPage;
+        PropertiesPage.IsVisible = withProperties;
+        if (loseFocus)
             FocusPage();
-        rows[1].Height = new GridLength(inView ? 8 : 0);
-        rows[2].Height = !shown ? new GridLength(0) : PropertiesGroup.IsOpen ? propertiesHeight : GridLength.Auto;
-        BottomEdge.IsVisible = inView;
-        PropertiesTab.IsVisible = inView;
-        BottomSplitter.IsVisible = shown && PropertiesGroup.IsOpen;
+        rows[1].Height = new GridLength(onPage ? 8 : 0);
+        rows[2].Height = shown ? bottomHeight : new GridLength(0);
+        BottomEdge.IsVisible = onPage;
+        BottomTab.IsVisible = onPage;
+        BottomSplitter.IsVisible = shown;
         BottomSide.IsVisible = shown;
-        ShowTab(PropertiesTab, PropertiesTabIcon, showsProperties ? Symbol.CaretDown : Symbol.CaretUp,
-            showsProperties ? TextKeys.EdgeHideProperties : TextKeys.EdgeShowProperties);
+        ShowTab(BottomTab, BottomTabIcon, showsBottom ? Symbol.CaretDown : Symbol.CaretUp,
+            showsBottom ? TextKeys.EdgeHideBottom : TextKeys.EdgeShowBottom);
         RefreshMenus();
+    }
+
+    /// <summary>
+    /// Shows the bottom panel on <paramref name="page"/>, Properties or the log, as the View menu and the warning count
+    /// ask. Properties can't be shown in Code view.
+    /// </summary>
+    internal void ShowBottomPage(TabItem page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        if (page == PropertiesPage && view == PageView.Code)
+            return;
+        BottomTabs.SelectedItem = page;
+        showsBottom = true;
+        ShowBottom();
+    }
+
+    // Whether the bottom panel shows this page now, which the View menu checks.
+    private bool ShowsBottomPage(TabItem page) => showsBottom && !tab.IsStart && BottomTabs.SelectedItem == page;
+
+    // A View menu item for a bottom panel page: shows the panel on it, or hides the panel when it's already showing it.
+    private void ToggleBottomPage(TabItem page)
+    {
+        if (ShowsBottomPage(page))
+            ShowsBottom = false;
+        else
+            ShowBottomPage(page);
     }
 
     private void ShowSides()
     {
-        ShowSide(SidebarPane, SidebarSplitter, 0, showsOutline, ref outlineWidth);
-        ShowSide(InspectorSide, InspectorSplitter, 4, showsInspector, ref inspectorWidth);
-        // Each tab's caret points the way its pane would go: toward the window's edge to hide it, back out to show it.
-        ShowTab(OutlineTab, OutlineTabIcon, showsOutline ? Symbol.CaretLeft : Symbol.CaretRight,
-            showsOutline ? TextKeys.EdgeHideOutline : TextKeys.EdgeShowOutline);
+        ShowSide(InspectorSide, InspectorSplitter, 2, showsInspector, ref inspectorWidth);
+        // The tab's caret points the way the pane would go: toward the window's edge to hide it, back out to show it.
         ShowTab(InspectorTab, InspectorTabIcon, showsInspector ? Symbol.CaretRight : Symbol.CaretLeft,
             showsInspector ? TextKeys.EdgeHideInspector : TextKeys.EdgeShowInspector);
         RefreshMenus();
@@ -1868,10 +1806,11 @@ public sealed partial class MainWindow : Window
                 new MenuSeparator(),
                 new MenuCommand(Words.Get(TextKeys.ItemStartPage), ShowStartPage),
                 new MenuSeparator(),
-                new MenuCommand(Words.Get(TextKeys.ItemOutline), () => ShowsOutline = !ShowsOutline, IsChecked: () => ShowsOutline),
                 new MenuCommand(Words.Get(TextKeys.ItemInspector), () => ShowsInspector = !ShowsInspector, IsChecked: () => ShowsInspector),
-                new MenuCommand(Words.Get(TextKeys.ItemProperties), () => ShowsProperties = !ShowsProperties,
-                    IsEnabled: () => OnPage() && View != PageView.Code, IsChecked: () => ShowsProperties),
+                new MenuCommand(Words.Get(TextKeys.ItemProperties), () => ToggleBottomPage(PropertiesPage),
+                    IsEnabled: () => OnPage() && View != PageView.Code, IsChecked: () => ShowsBottomPage(PropertiesPage)),
+                new MenuCommand(Words.Get(TextKeys.ItemLog), () => ToggleBottomPage(LogPage),
+                    IsEnabled: OnPage, IsChecked: () => ShowsBottomPage(LogPage)),
             ]),
         ];
     }

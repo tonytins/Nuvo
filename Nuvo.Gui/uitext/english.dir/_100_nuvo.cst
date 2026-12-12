@@ -43,9 +43,9 @@ item close window ^Close Window^
 item quit ^Quit^
 item undo ^Undo^
 item redo ^Redo^
-item outline ^Outline^
 item inspector ^Inspector^
 item properties ^Properties^
+item log ^Log^
 item strong ^Strong^
 item emphasis ^Emphasis^
 item make link ^Make Link^
@@ -71,28 +71,15 @@ unsaved cancel ^Cancel^
 design no renderer ^pgmk wasn't found. Build it in PageMake, or set %s to its path.^
 design cant start ^pgmk couldn't start: %s^
 design no folder ^There's nowhere to put the drawing of the page: %s^
-pane outline ^Outline^
-pane warnings ^Warnings^
-outline empty ^This page has no elements yet.^
-warnings none ^Nothing in the markup looks wrong.^
-pane files ^Files^
-files untitled ^Save the page to see the files beside it.^
-files empty ^There's nothing else in this folder.^
-files cut ^Only the first %s files and folders are listed.^
-files unreadable ^The folder %s can't be read: %s^
-files folder unreadable ^%s (can't be read)^
-files not page ^%s isn't a web page.^
-files tip ^Double-click a page to open it.^
-edge hide outline ^Hide the outline^
-edge show outline ^Show the outline^
+pane log ^Log^
 edge hide inspector ^Hide the inspector^
 edge show inspector ^Show the inspector^
-edge hide properties ^Hide the properties^
-edge show properties ^Show the properties^
+edge hide bottom ^Hide the bottom panel^
+edge show bottom ^Show the bottom panel^
 
 // The inspector: the chosen element's attributes. %s in inspector element is the tag's name.
 pane inspector ^Inspector^
-inspector hint ^Choose an element in the outline, or put the caret in one, to see its attributes.^
+inspector hint ^Put the caret in an element, or click one in the design, to see its attributes.^
 inspector element ^<%s>^
 inspector no attributes ^No attributes.^
 inspector add heading ^Add an attribute^
@@ -137,11 +124,11 @@ status opened ^Opened %s.^
 status opened encoding ^%s was encoded with %s.^
 status saved ^Saved %s.^
 status unsaved failed ^Couldn't ask about unsaved changes: %s^
-status structure failed ^Couldn't work out the page's outline: %s^
+status structure failed ^Couldn't read the page's structure: %s^
 attribute invalid name ^“%s” can't be an attribute's name.^
 attribute already there ^<%s> already has %s.^
 tag not changed ^<%s> wasn't changed.^
-attribute behind ^The outline is still catching up with the page.^
+attribute behind ^The page is still being read.^
 tag invalid name ^“%s” can't be a tag's name.^
 typing not in text ^Nothing was typed.^
 typing crosses block ^Only the Code view can join blocks.^
@@ -215,7 +202,6 @@ start open ^Open…^
 start create ^Create new^
 start blank ^Blank page^
 start dont show ^Don't show again^
-no page ^No page open.^
 
 // Nuvo's settings, which hold the recent pages
 settings unreadable ^Couldn't read %s: %s^
@@ -226,6 +212,14 @@ settings newer ^%s is from a newer Nuvo. It's left as it is.^
 settings skipped ^%s: skipped %s entries that couldn't be used.^
 settings unsaved ^Couldn't save the settings: %s^
 
-// The log, kept a file a day. %s in log started is the version; in log cant keep, the folder and why.
+// The log, kept a file a day. %s in log started is the version; in log cant keep, the folder and why; in log page
+// warning, the page's name and the warning; in log page closed, the page's name.
 log started ^Nuvo %s started.^
 log cant keep ^Can't keep the log in %s: %s^
+log page warning ^%s: %s^
+log page closed ^%s is closed.^
+
+// The page's warnings, counted in the status bar. %s in warning count is how many.
+warning count one ^1 warning^
+warning count ^%s warnings^
+warning count tip ^Show the log^

@@ -10,46 +10,28 @@ using Nuvo.Gui.Menus;
 
 namespace Nuvo.Gui.Tests;
 
-/// <summary>The outline and the inspector, either side of the page, which the View menu hides and shows.</summary>
+/// <summary>The inspector at the right of the page, which the View menu and its edge's tab hide and show.</summary>
 public sealed class SidesTests
 {
     [Fact]
-    public void BothSidesStartShownAndChecked() => TestApp.Run(() =>
+    public void TheInspectorStartsShownAndChecked() => TestApp.Run(() =>
     {
         MainWindow window = new();
 
-        Assert.True(window.ShowsOutline);
         Assert.True(window.ShowsInspector);
-        Assert.True(window.SidebarPane.IsVisible);
         Assert.True(window.InspectorSide.IsVisible);
-        Assert.True(Item(window, TextKeys.ItemOutline).IsChecked?.Invoke());
         Assert.True(Item(window, TextKeys.ItemInspector).IsChecked?.Invoke());
     });
 
     [Fact]
-    public void TheViewMenuHidesTheOutlineAndGivesItsRoomToThePage() => TestApp.Run(() =>
+    public void ThePageHasTheWindowsLeftSide() => TestApp.Run(() =>
     {
         MainWindow window = new();
-        var outline = Item(window, TextKeys.ItemOutline);
 
-        outline.Run();
-
-        Assert.False(window.ShowsOutline);
-        Assert.False(outline.IsChecked?.Invoke());
-        Assert.False(window.SidebarPane.IsVisible);
-        Assert.False(window.SidebarSplitter.IsVisible);
-        Assert.Equal(0, window.Columns.ColumnDefinitions[0].Width.Value);
-        // Its edge stays, with the tab to bring it back.
-        Assert.Equal(8, window.Columns.ColumnDefinitions[1].Width.Value);
-        Assert.True(window.OutlineTab.IsVisible);
-        // The other side stays.
-        Assert.True(window.InspectorSide.IsVisible);
-
-        outline.Run();
-
-        Assert.True(window.ShowsOutline);
-        Assert.True(window.SidebarPane.IsVisible);
-        Assert.Equal(220, window.Columns.ColumnDefinitions[0].Width.Value);
+        // The page's column, then the inspector's edge, then the inspector.
+        Assert.Equal(3, window.Columns.ColumnDefinitions.Count);
+        Assert.True(window.Columns.ColumnDefinitions[0].Width.IsStar);
+        Assert.Null(AppMenu.Find(window.Menus, Words.Get(TextKeys.MenuView), "Outline"));
     });
 
     [Fact]
@@ -64,36 +46,15 @@ public sealed class SidesTests
         Assert.False(inspector.IsChecked?.Invoke());
         Assert.False(window.InspectorSide.IsVisible);
         Assert.False(window.InspectorSplitter.IsVisible);
-        Assert.Equal(0, window.Columns.ColumnDefinitions[4].Width.Value);
-        Assert.Equal(8, window.Columns.ColumnDefinitions[3].Width.Value);
+        Assert.Equal(0, window.Columns.ColumnDefinitions[2].Width.Value);
+        // Its edge stays, with the tab to bring it back.
+        Assert.Equal(8, window.Columns.ColumnDefinitions[1].Width.Value);
         Assert.True(window.InspectorTab.IsVisible);
-        Assert.True(window.SidebarPane.IsVisible);
 
         inspector.Run();
 
         Assert.True(window.InspectorSide.IsVisible);
-        Assert.Equal(260, window.Columns.ColumnDefinitions[4].Width.Value);
-    });
-
-    [Fact]
-    public void TheOutlinesTabHidesItAndBringsItBack() => TestApp.Run(() =>
-    {
-        MainWindow window = new();
-        Assert.Equal(Symbol.CaretLeft, window.OutlineTabIcon.Symbol);
-        Assert.Equal(Words.Get(TextKeys.EdgeHideOutline), ToolTip.GetTip(window.OutlineTab));
-
-        Click(window.OutlineTab);
-
-        Assert.False(window.ShowsOutline);
-        Assert.False(window.SidebarPane.IsVisible);
-        Assert.Equal(Symbol.CaretRight, window.OutlineTabIcon.Symbol);
-        Assert.Equal(Words.Get(TextKeys.EdgeShowOutline), ToolTip.GetTip(window.OutlineTab));
-        Assert.False(Item(window, TextKeys.ItemOutline).IsChecked?.Invoke());
-
-        Click(window.OutlineTab);
-
-        Assert.True(window.SidebarPane.IsVisible);
-        Assert.Equal(Symbol.CaretLeft, window.OutlineTabIcon.Symbol);
+        Assert.Equal(260, window.Columns.ColumnDefinitions[2].Width.Value);
     });
 
     [Fact]
@@ -119,48 +80,44 @@ public sealed class SidesTests
     [Fact]
     public void AHiddenSidesEdgeCantBeDragged() => TestApp.Run(() =>
     {
-        MainWindow window = new() { ShowsOutline = false, ShowsInspector = false };
+        MainWindow window = new() { ShowsInspector = false };
 
-        Assert.False(window.SidebarSplitter.IsVisible);
         Assert.False(window.InspectorSplitter.IsVisible);
     });
 
-    [Theory]
-    [InlineData(true, 60)]
-    [InlineData(false, -60)]
-    public void DraggingAnEdgeResizesItsSide(bool outline, double by) => TestApp.Run(() =>
+    [Fact]
+    public void DraggingItsEdgeResizesTheInspector() => TestApp.Run(() =>
     {
         MainWindow window = new() { Width = 1100, Height = 720 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        var column = window.Columns.ColumnDefinitions[outline ? 0 : 4];
+        var column = window.Columns.ColumnDefinitions[2];
         var before = column.ActualWidth;
-        GridSplitter splitter = outline ? window.SidebarSplitter : window.InspectorSplitter;
         // Away from the tab in the middle.
-        var at = splitter.TranslatePoint(new Point(4, 100), window) ?? throw new InvalidOperationException("Not shown.");
+        var at = window.InspectorSplitter.TranslatePoint(new Point(4, 100), window) ?? throw new InvalidOperationException("Not shown.");
 
-        Drag(window, at, new Point(by, 0));
+        // The inspector grows as its edge moves left.
+        Drag(window, at, new Point(-60, 0));
 
-        // The outline grows as its edge moves right; the inspector as its edge moves left.
-        Assert.Equal(before + Math.Abs(by), column.ActualWidth, 1);
+        Assert.Equal(before + 60, column.ActualWidth, 1);
         window.Close();
     });
 
     [Fact]
-    public void ASideComesBackAtTheWidthItWasReallyDraggedTo() => TestApp.Run(() =>
+    public void TheInspectorComesBackAtTheWidthItWasReallyDraggedTo() => TestApp.Run(() =>
     {
         MainWindow window = new() { Width = 1100, Height = 720 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        var at = window.SidebarSplitter.TranslatePoint(new Point(4, 100), window) ?? throw new InvalidOperationException("Not shown.");
-        Drag(window, at, new Point(50, 0));
-        var dragged = window.Columns.ColumnDefinitions[0].ActualWidth;
+        var at = window.InspectorSplitter.TranslatePoint(new Point(4, 100), window) ?? throw new InvalidOperationException("Not shown.");
+        Drag(window, at, new Point(-50, 0));
+        var dragged = window.Columns.ColumnDefinitions[2].ActualWidth;
 
-        window.ShowsOutline = false;
-        window.ShowsOutline = true;
+        window.ShowsInspector = false;
+        window.ShowsInspector = true;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(dragged, window.Columns.ColumnDefinitions[0].ActualWidth, 1);
+        Assert.Equal(dragged, window.Columns.ColumnDefinitions[2].ActualWidth, 1);
         window.Close();
     });
 
@@ -178,12 +135,12 @@ public sealed class SidesTests
     {
         MainWindow window = new();
         // As the splitter leaves it.
-        window.Columns.ColumnDefinitions[4].Width = new GridLength(333);
+        window.Columns.ColumnDefinitions[2].Width = new GridLength(333);
 
         window.ShowsInspector = false;
         window.ShowsInspector = true;
 
-        Assert.Equal(333, window.Columns.ColumnDefinitions[4].Width.Value);
+        Assert.Equal(333, window.Columns.ColumnDefinitions[2].Width.Value);
     });
 
     [Fact]
@@ -194,7 +151,7 @@ public sealed class SidesTests
         window.Show();
         window.Editor.Text = text;
         TestApp.RunUntil(() => window.StructureIsCurrent, TimeSpan.FromSeconds(10));
-        window.Outline.SelectedIndex = 0;
+        window.Choose(0);
         Dispatcher.UIThread.RunJobs();
         Assert.True(window.Inspector.ValueBoxes[0].Focus());
 
@@ -241,13 +198,13 @@ public sealed class SidesTests
     public void MinimizedGroupsStayMinimizedWhileTheirSideIsHidden() => TestApp.Run(() =>
     {
         MainWindow window = new();
-        window.WarningsGroup.IsOpen = false;
+        window.StylesGroup.IsOpen = false;
 
-        window.ShowsOutline = false;
-        window.ShowsOutline = true;
+        window.ShowsInspector = false;
+        window.ShowsInspector = true;
 
-        Assert.False(window.WarningsGroup.IsOpen);
-        Assert.True(window.OutlineGroup.IsOpen);
+        Assert.False(window.StylesGroup.IsOpen);
+        Assert.True(window.InspectorGroup.IsOpen);
     });
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

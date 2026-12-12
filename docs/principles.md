@@ -64,8 +64,8 @@ page means, drawn close enough to work by.
   link, a list. Nuvo writes the element that means it, such as `<h2>`, `<strong>`, `<em>`, or `<a>`, never a
   `<font>` or an inline `style` that only imitates the look. Looks belong in the page's stylesheets.
 - **Show what's there, even when it can't be drawn exactly.** pgmk draws what it knows, and draws the rest as
-  plain content; its [README](../PageMake/README.md) lists what it leaves out. Every element is in the outline and
-  the code, and can be chosen, whatever it looks like.
+  plain content; its [README](../PageMake/README.md) lists what it leaves out. Every element is in the code, and
+  can be chosen from it, whatever it looks like.
 - **Near enough is the goal.** A page that looks a little different from a browser is pgmk's limit, not a bug.
   It's worth fixing when it misleads: when it hides content, puts a click on the wrong element, or shows a
   structure the page doesn't have. The [templates](templates.md) are how "near enough" gets measured.

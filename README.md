@@ -31,7 +31,8 @@ Nuvo is early, but it can already:
 - choose an element with a click, or from the tag selector in the status bar, and edit its attributes in the
   inspector
 - insert links, images, tables, rules, line breaks, divisions, and ready-made snippets
-- list the CSS rules that style the chosen element, the page's outline, its warnings, and the files beside it
+- list the CSS rules that style the chosen element
+- count the page's warnings, and keep a log of them and of what went wrong, where a double-click goes to the line
 
 Joining blocks in the Design view isn't there yet; that goes through the code for now.
 

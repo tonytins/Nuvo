@@ -250,21 +250,4 @@ public sealed class TabsTests
         Assert.Equal(Words.Get(TextKeys.TitlePage, Words.Get(TextKeys.PageUntitledNumbered, 2)), window.Title);
         Assert.Equal(["home.html", Words.Get(TextKeys.PageUntitledNumbered, 2)], Names(window));
     });
-
-    [Fact]
-    public void TheFilesGroupFollowsTheTabShown() => TestApp.Run(async () =>
-    {
-        using TemporaryFolder first = new(), second = new();
-        var index = first.File("index.html", "<p>Home</p>");
-        first.File("a.css", "p {}");
-        var other = second.File("other.html", "<p>Other</p>");
-        var window = Window();
-        await window.OpenAsync(index);
-        var home = window.ActiveTab;
-        await window.OpenAsync(other);
-
-        window.ShowChosenTab(home);
-
-        TestApp.RunUntil(() => window.FileList.ItemsSource is IReadOnlyList<Files.FileRow> { Count: 2 }, Limit);
-    });
 }

@@ -14,12 +14,12 @@ public sealed class PropertiesTests
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
 
     // A window showing text, read, with the element at outline row index chosen.
-    private static MainWindow Choosing(string text, int index)
+    private static MainWindow Choosing(string text, int? index)
     {
         MainWindow window = new();
         window.Editor.Text = text;
         WaitForRead(window);
-        window.Outline.SelectedIndex = index;
+        window.Choose(index);
         return window;
     }
 
@@ -55,7 +55,7 @@ public sealed class PropertiesTests
     [Fact]
     public void WithNothingChosenItSaysHowToChoose() => TestApp.Run(() =>
     {
-        var window = Choosing("<p>x</p>", -1);
+        var window = Choosing("<p>x</p>", null);
 
         Assert.True(window.Properties.Hint.IsVisible);
         Assert.False(window.Properties.ShowsFormat);
@@ -109,7 +109,7 @@ public sealed class PropertiesTests
 
         Assert.Equal("<body>\n<H2 class=x>one <b>two</b></H2>\n</body>", window.Text);
         // The element stays chosen under its new name.
-        Assert.Equal(1, window.Outline.SelectedIndex);
+        Assert.Equal(1, window.Chosen);
         Assert.Equal("h2", window.Properties.Element?.Name);
         Assert.Equal(Format("h2"), window.Properties.FormatBox.SelectedIndex);
 

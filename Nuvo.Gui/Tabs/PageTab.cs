@@ -1,5 +1,6 @@
 using AvaloniaEdit.Document;
 using Nuvo.Core.Pages;
+using Nuvo.Core.Structure;
 
 namespace Nuvo.Gui.Tabs;
 
@@ -48,6 +49,12 @@ internal sealed class PageTab
     /// Which Untitled page this is, while it has no file: the first is "Untitled", the next "Untitled 2", and so on.
     /// </summary>
     public int UntitledNumber { get; init; } = 1;
+
+    /// <summary>
+    /// The warnings logged for this page, by kind and markup, and how many of each, so each is logged once, as it
+    /// first appears, however often the page is read.
+    /// </summary>
+    public Dictionary<(PageWarningKind Kind, string Source), int> LoggedWarnings { get; } = [];
 
     /// <summary>Whether it's the Start tab, showing the start page rather than a page.</summary>
     public bool IsStart { get; private init; }

@@ -17,8 +17,8 @@ public sealed class LogTests : IDisposable
 
     public void Dispose()
     {
-        // Back to logging nowhere, with the file closed before its folder goes.
-        NLog.LogManager.Configuration = null;
+        // Back to the log in memory alone, with the file closed before its folder goes.
+        NuvoLog.Configure(null);
         folder.Dispose();
     }
 

@@ -1,10 +1,16 @@
-using Avalonia.Threading;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Nuvo.Core.Pages;
 using Nuvo.Core.Structure;
+using Nuvo.Gui.Logging;
 using Nuvo.Gui.Structure;
 
 namespace Nuvo.Gui.Tests;
 
-/// <summary>The outline and warnings, and how they and the code follow one another.</summary>
+/// <summary>
+/// The page's structure, read as it's edited: the element chosen with the caret, and the page's warnings, counted in
+/// the status bar and logged as they first appear.
+/// </summary>
 public sealed class StructureTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
@@ -18,58 +24,47 @@ public sealed class StructureTests
         return window;
     }
 
-    private static List<string> Labels(MainWindow window) =>
-        [.. (window.Outline.ItemsSource as IEnumerable<OutlineRow> ?? []).Select(row => row.Label)];
+    private static List<string> Names(MainWindow window) => [.. window.Structure.Elements.Select(element => element.Name)];
+
+    // What's been logged about the window's page, which other tests' windows can't have logged.
+    private static List<LogEntry> Warnings(MainWindow window) =>
+        [.. NuvoLog.Buffer.Entries.Where(entry => entry.Place?.Page == window.ActiveTab)];
+
+    private static void Press(Avalonia.Controls.Control control, Key key) =>
+        control.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
 
     [Fact]
-    public void TheOutlineListsTheElementsWithTheirIdsAndClasses() => TestApp.Run(() =>
-    {
-        var window = Showing("<body><div id=\"main\" class=\"wide  dark\"><p>Hi</p></div></body>");
-
-        Assert.Equal(["body", "div#main.wide.dark", "p"], Labels(window));
-        Assert.False(window.OutlineEmpty.IsVisible);
-    });
-
-    [Fact]
-    public void ANewWindowsOutlineIsThePagesOwn() => TestApp.Run(() =>
+    public void ANewWindowsStructureIsThePagesOwn() => TestApp.Run(() =>
     {
         MainWindow window = new();
         TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
 
-        Assert.Equal(["html", "head", "meta", "meta", "title", "body", "p"], Labels(window));
+        Assert.Equal(["html", "head", "meta", "meta", "title", "body", "p"], Names(window));
     });
 
     [Fact]
-    public void APageWithoutElementsSaysSo() => TestApp.Run(() =>
-    {
-        var window = Showing("just words");
-
-        Assert.Empty(Labels(window));
-        Assert.True(window.OutlineEmpty.IsVisible);
-    });
-
-    [Fact]
-    public void ChoosingInTheOutlineSelectsTheElementsText() => TestApp.Run(() =>
+    public void ChoosingAnElementSelectsItsText() => TestApp.Run(() =>
     {
         var window = Showing("<ul>\n<li>One\n<li>Two\n</ul>");
 
-        window.Outline.SelectedIndex = 2;
+        window.Choose(2);
 
         Assert.Equal("<li>Two", window.Editor.SelectedText);
+        Assert.Equal(2, window.Chosen);
     });
 
     [Fact]
-    public void MovingTheCaretChoosesItsElementInTheOutline() => TestApp.Run(() =>
+    public void MovingTheCaretChoosesItsElement() => TestApp.Run(() =>
     {
         var window = Showing("<p>a <b>bold</b> c</p>");
 
         window.Editor.CaretOffset = 8;
 
-        Assert.Equal(1, window.Outline.SelectedIndex);
+        Assert.Equal(1, window.Chosen);
 
         window.Editor.CaretOffset = 1;
 
-        Assert.Equal(0, window.Outline.SelectedIndex);
+        Assert.Equal(0, window.Chosen);
     });
 
     [Fact]
@@ -77,15 +72,15 @@ public sealed class StructureTests
     {
         var window = Showing("words <b>x</b>\n more words");
         window.Editor.CaretOffset = 8;
-        Assert.Equal(0, window.Outline.SelectedIndex);
+        Assert.Equal(0, window.Chosen);
 
         window.Editor.CaretOffset = window.Editor.Document.TextLength;
 
-        Assert.Equal(-1, window.Outline.SelectedIndex);
+        Assert.Null(window.Chosen);
     });
 
     [Fact]
-    public void TypingUpdatesTheOutlineAfterAPause() => TestApp.Run(() =>
+    public void TypingIsReadAfterAPause() => TestApp.Run(() =>
     {
         var window = Showing("<p>a</p>");
 
@@ -93,64 +88,146 @@ public sealed class StructureTests
 
         Assert.False(window.StructureIsCurrent);
         TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
-        Assert.Equal(["p", "h2"], Labels(window));
+        Assert.Equal(["p", "h2"], Names(window));
     });
 
     [Fact]
-    public void WarningsAreListedWithTheirLineAndGoThere() => TestApp.Run(() =>
-    {
-        var window = Showing("<p>one</p>\n<p>two</i></p>");
-
-        var row = Assert.Single(window.WarningList.ItemsSource as IEnumerable<WarningRow> ?? []);
-        Assert.Equal(MainWindow.Describe(new PageWarning(PageWarningKind.NoStartTag, 16, "</i>"), line: 2), row.Text);
-        Assert.True(window.WarningsGroup.IsOpen);
-        Assert.False(window.WarningsNone.IsVisible);
-        Assert.Equal(Words.Get(TextKeys.PaneWarnings), window.WarningsGroup.Title);
-        Assert.Equal("1", window.WarningsGroup.Detail);
-
-        window.WarningList.SelectedIndex = 0;
-
-        Assert.Equal(row.Offset, window.Editor.CaretOffset);
-    });
-
-    [Fact]
-    public void WithoutWarningsTheGroupStaysAndSaysSo() => TestApp.Run(() =>
+    public void TheStatusBarCountsTheWarnings() => TestApp.Run(() =>
     {
         var window = Showing("<p>fine</p>");
+        Assert.False(window.WarningCount.IsVisible);
 
-        Assert.Contains(window.WarningsGroup, window.Sidebar.Groups);
-        Assert.Equal(Words.Get(TextKeys.PaneWarnings), window.WarningsGroup.Title);
-        Assert.Equal("0", window.WarningsGroup.Detail);
-        Assert.True(window.WarningsNone.IsVisible);
-        Assert.Empty(window.WarningList.ItemsSource as IEnumerable<WarningRow> ?? []);
-    });
+        window.Editor.Text = "<p>two</i></p>";
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
 
-    [Fact]
-    public void WarningsThatGoAwayLeaveTheGroupSayingSo() => TestApp.Run(() =>
-    {
-        var window = Showing("<p>two</i></p>");
-        Assert.False(window.WarningsNone.IsVisible);
+        Assert.True(window.WarningCount.IsVisible);
+        Assert.Equal(Words.Get(TextKeys.WarningCountOne), window.WarningCount.Content);
+
+        window.Editor.Text = "<p>two</i></b></u></p>";
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
+
+        Assert.Equal(Words.Get(TextKeys.WarningCount, "3"), window.WarningCount.Content);
 
         window.Editor.Text = "<p>two</p>";
         TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
 
-        Assert.Equal(Words.Get(TextKeys.PaneWarnings), window.WarningsGroup.Title);
-        Assert.Equal("0", window.WarningsGroup.Detail);
-        Assert.True(window.WarningsNone.IsVisible);
+        Assert.False(window.WarningCount.IsVisible);
     });
 
     [Fact]
-    public void TheOutlineHasMostOfTheSide() => TestApp.Run(() =>
+    public void TheWarningCountShowsTheLog() => TestApp.Run(() =>
     {
-        MainWindow window = new();
+        var window = Showing("<p>two</i></p>");
+        window.ShowsBottom = false;
 
-        Assert.Equal([window.OutlineGroup, window.WarningsGroup, window.FilesGroup], window.Sidebar.Groups);
-        Assert.True(window.OutlineGroup.Weight > window.WarningsGroup.Weight);
-        Assert.True(window.OutlineGroup.Weight > window.FilesGroup.Weight);
-        Assert.Equal(Words.Get(TextKeys.PaneOutline), window.OutlineGroup.Title);
-        // Before the page is first read.
-        Assert.Equal(Words.Get(TextKeys.PaneWarnings), window.WarningsGroup.Title);
-        Assert.Equal("0", window.WarningsGroup.Detail);
+        window.WarningCount.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+
+        Assert.True(window.BottomSide.IsVisible);
+        Assert.Same(window.LogPage, window.BottomTabs.SelectedItem);
+    });
+
+    [Fact]
+    public void AWarningIsLoggedWithItsPageAndLine() => TestApp.Run(() =>
+    {
+        var window = Showing("<p>one</p>\n<p>two</i></p>");
+
+        var logged = Assert.Single(Warnings(window));
+        var described = MainWindow.Describe(new PageWarning(PageWarningKind.NoStartTag, 16, "</i>"), line: 2);
+        Assert.EndsWith(Words.Get(TextKeys.LogPageWarning, MainWindow.NameOf(window.ActiveTab), described), logged.Text, StringComparison.Ordinal);
+        Assert.Contains(" WARN ", logged.Text, StringComparison.Ordinal);
+        Assert.Equal(2, logged.Place?.Line);
+        // The Log tab shows it.
+        TestApp.RunUntil(() => window.Log.LineOf(logged) is not null, Limit);
+        Assert.Contains(logged.Text, window.Log.Text, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public void AWarningIsLoggedOnceHoweverOftenThePageIsRead() => TestApp.Run(() =>
+    {
+        var window = Showing("<p>two</i></p>");
+
+        // Edited, and read again, with the warning still there but moved.
+        window.Editor.Document.Insert(0, "<h1>Title</h1>\n");
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
+        window.Editor.Document.Insert(0, "\n");
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
+
+        Assert.Single(Warnings(window));
+
+        // A second one alike is a new warning.
+        window.Editor.Document.Insert(window.Editor.Document.TextLength, "\n<p>three</i></p>");
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
+
+        Assert.Equal([1, 4], Warnings(window).Select(entry => entry.Place?.Line));
+    });
+
+    [Fact]
+    public void AFixedWarningIsntLoggedAgain() => TestApp.Run(() =>
+    {
+        var window = Showing("<p>two</i></p>");
+
+        window.Editor.Text = "<p>two</p>";
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
+        window.Editor.Text = "<p>two</i></p>";
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
+
+        Assert.Single(Warnings(window));
+    });
+
+    [Theory]
+    [InlineData(Key.Enter)]
+    [InlineData(null)]
+    public void AWarningInTheLogGoesToItsLine(Key? key) => TestApp.Run(() =>
+    {
+        var window = Showing("<p>one</p>\n<p>two</i></p>\n<p>three</p>");
+        var logged = Assert.Single(Warnings(window));
+        TestApp.RunUntil(() => window.Log.LineOf(logged) is not null, Limit);
+        window.Editor.CaretOffset = 0;
+        // Another test's window may have logged the same words; this is this window's line.
+        window.Log.View.TextArea.Caret.Line = window.Log.LineOf(logged) ?? 0;
+
+        if (key is { } pressed)
+            Press(window.Log.View.TextArea, pressed);
+        else
+            window.Log.View.TextArea.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, null!));
+
+        Assert.Equal(window.Editor.Document.GetLineByNumber(2).Offset, window.Editor.CaretOffset);
+    });
+
+    [Fact]
+    public void AWarningInAnotherPageShowsThatPage() => TestApp.Run(async () =>
+    {
+        using TemporaryFolder folder = new();
+        var broken = folder.File("broken.html", "<p>one</p>\n<p>two</i></p>");
+        var fine = folder.File("fine.html", "<p>fine</p>");
+        MainWindow window = new() { AskAboutChanges = _ => Task.FromResult(UnsavedChoice.Cancel) };
+        await window.OpenAsync(broken);
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
+        var place = Assert.Single(Warnings(window)).Place ?? throw new InvalidOperationException("No place.");
+        await window.OpenAsync(fine);
+
+        window.GoToPlace(place);
+
+        Assert.Equal(broken, window.Page.Path);
+        Assert.Equal(window.Editor.Document.GetLineByNumber(2).Offset, window.Editor.CaretOffset);
+    });
+
+    [Fact]
+    public void AWarningInAClosedPageSaysSo() => TestApp.Run(async () =>
+    {
+        var window = Showing("<p>two</i></p>");
+        var tab = window.ActiveTab;
+        var place = Assert.Single(Warnings(window)).Place ?? throw new InvalidOperationException("No place.");
+        await window.NewPageAsync();
+        window.ShowChosenTab(tab);
+        window.AskAboutChanges = _ => Task.FromResult(UnsavedChoice.DontSave);
+        Assert.True(await window.CloseTabAsync(tab));
+        var shown = window.ActiveTab;
+
+        window.GoToPlace(place);
+
+        Assert.Equal(Words.Get(TextKeys.LogPageClosed, MainWindow.NameOf(tab)), window.StatusText);
+        Assert.Same(shown, window.ActiveTab);
     });
 
     [Theory]
@@ -166,21 +243,6 @@ public sealed class StructureTests
         Assert.DoesNotContain(said, typeof(TextKeys).GetFields().Select(field => field.GetRawConstantValue()).OfType<string>());
         Assert.Contains("</q>", said, StringComparison.Ordinal);
         Assert.Contains("7", said, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ARowShowsItsTagIdAndFirstClasses()
-    {
-        var element = new PageElement("div", 2, 0, 1, 1, false,
-        [
-            new PageAttribute("class", "a b c d", 0, 0, 0, AttributeQuote.Double),
-            new PageAttribute("ID", "top", 0, 0, 0, AttributeQuote.Double),
-        ]);
-
-        var row = OutlineRow.For(element);
-
-        Assert.Equal("div#top.a.b.c…", row.Label);
-        Assert.Equal(2 * OutlineRow.IndentPerLevel, row.Indent.Left);
     }
 
     [Fact]
@@ -249,11 +311,7 @@ public sealed class StructureTests
         TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
 
         List<List<string>> shown = [];
-        window.Outline.PropertyChanged += (_, change) =>
-        {
-            if (change.Property == Avalonia.Controls.ItemsControl.ItemsSourceProperty)
-                shown.Add(Labels(window));
-        };
+        window.StructureShown += read => shown.Add([.. read.Elements.Select(element => element.Name)]);
 
         window.Editor.Document.Insert(0, "<h1>x</h1>");
         TestApp.RunUntil(() => Volatile.Read(ref held) == 1, Limit);
@@ -262,9 +320,9 @@ public sealed class StructureTests
         release.Set();
         TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
 
-        Assert.Equal(["h2", "h1", "p"], Labels(window));
+        Assert.Equal(["h2", "h1", "p"], Names(window));
         Assert.Equal(2, Volatile.Read(ref held));
-        // The outline of the text in between, which was never there long enough to be read, wasn't shown.
+        // The structure of the text in between, which was never there long enough to be read, wasn't shown.
         Assert.Equal([["h2", "h1", "p"]], shown);
     });
 
@@ -273,13 +331,13 @@ public sealed class StructureTests
     {
         // Choosing b selects its text, which leaves the caret at its end, inside p.
         var window = Showing("<p>a <b>bold</b> c</p>\n");
-        window.Outline.SelectedIndex = 1;
+        window.Choose(1);
 
         // An edit elsewhere that leaves the selection, as an inspector edit or a change made by another tool does.
         window.Editor.Document.Insert(window.Editor.Document.TextLength, "<i>x</i>");
         TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
 
         Assert.Equal("<b>bold</b>", window.Editor.SelectedText);
-        Assert.Equal(1, window.Outline.SelectedIndex);
+        Assert.Equal(1, window.Chosen);
     });
 }

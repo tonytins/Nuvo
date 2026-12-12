@@ -158,13 +158,6 @@
     <Style Selector="TextBlock.secondary">
       <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
     </Style>
-    <!-- The page open, among the Files group's files. -->
-    <Style Selector="TextBlock.openPage">
-      <Setter Property="FontWeight" Value="SemiBold"/>
-    </Style>
-    <Style Selector="ic|SymbolIcon.fileIcon">
-      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
-    </Style>
     <Style Selector="TextBlock.problem">
       <Setter Property="Foreground" Value="{DynamicResource errorText}"/>
     </Style>
@@ -175,7 +168,7 @@
       <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
       <Setter Property="Margin" Value="10,8,10,4"/>
     </Style>
-    <!-- The outline's and the warnings' rows: compact, as an IDE's are, so more of the page fits. -->
+    <!-- The snippets' rows: compact, as an IDE's are, so more fits. -->
     <Style Selector="ListBox.compact ListBoxItem">
       <Setter Property="Padding" Value="8,3"/>
       <Setter Property="MinHeight" Value="0"/>
@@ -332,6 +325,25 @@
     </Style>
     <Style Selector="Border.sidebar">
       <Setter Property="Background" Value="{DynamicResource panel}"/>
+    </Style>
+    <!--
+      The bottom panel's tabs, Properties and Log: a strip in a group's title-row colors, so it reads as the panel's
+      title, with the tab shown in text and the others quieter.
+    -->
+    <Style Selector="TabControl.bottomTabs">
+      <Setter Property="Padding" Value="0"/>
+      <!-- The strip's color; each tab's content covers it with its own. -->
+      <Setter Property="Background" Value="{DynamicResource groupTitle}"/>
+    </Style>
+    <Style Selector="TabControl.bottomTabs TabItem">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="MinHeight" Value="26"/>
+      <Setter Property="Padding" Value="10,2"/>
+      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+    </Style>
+    <Style Selector="TabControl.bottomTabs TabItem:selected">
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
     </Style>
   </Application.Styles>
 </Application>

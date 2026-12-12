@@ -72,7 +72,7 @@ public sealed class DesignTests
 
         Click(window, Drawn(window, "b").Center);
 
-        Assert.Equal(IndexOf(window, "b"), window.Outline.SelectedIndex);
+        Assert.Equal(IndexOf(window, "b"), window.Chosen);
         Assert.Equal("<b>bold words</b>", window.Editor.SelectedText);
         Assert.Equal("b", window.Inspector.Element?.Name);
 
@@ -113,7 +113,7 @@ public sealed class DesignTests
     {
         var (window, _) = Drawing("<body><h1>Hi</h1><p>Some <b>bold</b> words</p></body>");
 
-        window.Outline.SelectedIndex = IndexOf(window, "h1");
+        window.Choose(IndexOf(window, "h1"));
         window.UpdateLayout();
 
         var box = window.Design.ChosenBox;
@@ -121,7 +121,7 @@ public sealed class DesignTests
         var outlined = new Rect(box.TranslatePoint(default, window) ?? default, box.Bounds.Size);
         Assert.True(outlined.Contains(Drawn(window, "h1")));
 
-        window.Outline.SelectedIndex = -1;
+        window.Choose(null);
 
         Assert.False(box.IsVisible);
     });
@@ -131,7 +131,7 @@ public sealed class DesignTests
     {
         var (window, _) = Drawing("<body><div style=\"height:3000px\">tall</div><p>Far <b>down</b></p></body>");
 
-        window.Outline.SelectedIndex = IndexOf(window, "b");
+        window.Choose(IndexOf(window, "b"));
         window.UpdateLayout();
 
         var drawn = Drawn(window, "b");

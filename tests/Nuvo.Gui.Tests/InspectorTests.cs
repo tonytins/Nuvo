@@ -10,12 +10,12 @@ public sealed class InspectorTests
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
 
     // A window showing text, read, with the element at outline row index chosen.
-    private static MainWindow Choosing(string text, int index)
+    private static MainWindow Choosing(string text, int? index)
     {
         MainWindow window = new();
         window.Editor.Text = text;
         TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
-        window.Outline.SelectedIndex = index;
+        window.Choose(index);
         return window;
     }
 
@@ -80,7 +80,7 @@ public sealed class InspectorTests
         SetFirstValue(window, "c");
         WaitForRead(window);
 
-        Assert.Equal(1, window.Outline.SelectedIndex);
+        Assert.Equal(1, window.Chosen);
         Assert.Equal("c", window.Inspector.Element?.Attributes[0].Value);
         // The same boxes, so the one being typed in keeps its focus.
         Assert.Equal(boxes, window.Inspector.ValueBoxes);

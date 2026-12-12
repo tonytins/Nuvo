@@ -97,7 +97,7 @@ Nuvo opens pages nobody controls. A crash takes every unsaved change with it, so
 
 - Edit meaning, not looks: write `<h2>`, `<strong>`, `<em>`, `<a>`, never `<font>` or an inline `style` that
   imitates a look.
-- Every element is in the outline and the code, and can be chosen, however pgmk draws it.
+- Every element is in the code, and can be chosen from it, however pgmk draws it.
 - Near enough to a browser is the goal. Fix a difference when it misleads: hidden content, a click on the wrong
   element, or a structure the page doesn't have.
 

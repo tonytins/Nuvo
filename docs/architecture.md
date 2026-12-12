@@ -47,11 +47,10 @@ there's one of each, whichever view moves them.
 
 | Folder or file | What it holds |
 | --- | --- |
-| `Structure/` | `StructureQueue`, which reads a page's structure off the window's thread, one read at a time with the newest text winning, and the rows of the Outline and Warnings groups. |
+| `Structure/` | `StructureQueue`, which reads a page's structure off the window's thread, one read at a time with the newest text winning. |
 | `Tabs/` | `PageTab`, a page open in the window, with its own text, undo history, caret, selection, and scrolling, which the window swaps into its one editor and design view; results that arrive after another page is shown are dropped. `TabBar`, the tabs over the page. `StartPage`, the start page the Start tab shows: the recent pages, each with a right-click menu to remove it or clear them all, Open…, Blank page, and Don't show again. |
-| `Files/` | The rows of the Files group, which lists the files beside the page; another page opens from it. |
 | `Design/` | `DesignView`, which shows the page as pgmk draws it, asking for the part that shows as it scrolls, and places the caret, draws the selection, chooses the element under a click, and outlines it. `DesignRenderer` is the one pgmk the app draws with, and passes what it says to the log. |
-| `Logging/` | `NuvoLog`, the log, through [NLog](https://nlog-project.org/): a file a day, `nuvo-YYYY-MM-DD.log`, in a `Nuvo/logs` folder among the user's local application data (`~/.local/share/Nuvo/logs` on Linux, `~/Library/Application Support/Nuvo/logs` on macOS, `%LOCALAPPDATA%\Nuvo\logs` on Windows), kept for a week. It holds pages opened and saved, every problem the status bar or the Design view reports, errors nothing handled, and what pgmk says. `Program` starts it; until then, as in the tests, logging goes nowhere. `Nuvo.Core` doesn't log. |
+| `Logging/` | `NuvoLog`, the log, through [NLog](https://nlog-project.org/): a file a day, `nuvo-YYYY-MM-DD.log`, in a `Nuvo/logs` folder among the user's local application data (`~/.local/share/Nuvo/logs` on Linux, `~/Library/Application Support/Nuvo/logs` on macOS, `%LOCALAPPDATA%\Nuvo\logs` on Windows), kept for a week. It holds pages opened and saved, each page's warnings as they first appear, every problem the status bar or the Design view reports, errors nothing handled, and what pgmk says. The newest 2,000 entries are also kept in memory for `LogPane`, the Log tab: the log as read-only text, where a double-click or Enter on a page's warning goes to its line in the code. `Program` starts the file; until then, as in the tests, the log is only kept in memory. `Nuvo.Core` doesn't log. |
 | `Panels/` | `PanelStack` and `PanelGroup`: groups stacked one above another. Each minimizes to its title row, and the edge between two open groups can be dragged. |
 | `Properties/` | `PropertiesPane`, the Properties panel: format, strong, emphasis, alignment, and link for the text the caret is in, then lists and target behind an arrow. |
 | `Inspector/` | `InspectorPane`, which shows the chosen element's attributes and asks the window to set, add, or remove them. |
@@ -63,15 +62,15 @@ there's one of each, whichever view moves them.
 | `App.axaml`, `App` | The color roles, and the last-resort handler for exceptions nothing else caught. |
 | `uitext/english.dir/_100_nuvo.cst`, `Words`, `TextKeys` | The words people read, looked up by key. See [Design language](design-language.md). |
 
-The panels sit as follows: Outline, Warnings, and Files at the left; Inspector, Styles, and Snippets at the right;
-Properties under the page in Design and Split views. The View menu, or the tab on a side's edge, hides any of the
-three sides.
+The panels sit as follows: Inspector, Styles, and Snippets at the right; under the page, the bottom panel's two tabs,
+Properties and Log. Properties goes with the design, so Code view shows only the Log. The View menu, or the tab on a
+side's edge, hides either side. The status bar counts the page's warnings, and a click on the count shows the Log.
 
 ## Nuvo.Core
 
 | Folder | What it holds |
 | --- | --- |
-| `Pages/` | `PageDocument` reads a file, refusing what's missing, too large, or not text, and saves through a temporary file. `PageEncoding` finds the encoding a file is in and writes it back the same way. `SiteFolder` lists the files beside a page, within limits. |
+| `Pages/` | `PageDocument` reads a file, refusing what's missing, too large, or not text, and saves through a temporary file. `PageEncoding` finds the encoding a file is in and writes it back the same way. `SiteFolder` tells whether two paths name the same file. |
 | `Settings/` | `NuvoSettings`, what Nuvo remembers between runs: the recent pages, and whether the start page shows. It's XML in `settings.xml`, in a `Nuvo` folder among the user's application data (`~/.config/Nuvo` on Linux, `~/Library/Application Support/Nuvo` on macOS, `%APPDATA%\Nuvo` on Windows). What a newer Nuvo adds is kept and written back, and a file it can't use is reported and never saved over. The window reads it off its thread, remembers a page as it's opened or saved, and builds File ▸ Open Recent again whenever the recent pages change. |
 | `Structure/` | `PageStructure` reads a page's elements, attributes, runs of text, and warnings. It takes places from [Html Agility Pack](https://html-agility-pack.net/) (HAP), and works out what HAP gets wrong, such as where an element whose end tag is left out ends. |
 | `Editing/` | Turns each designer edit into one `TextEdit`, keeping every tag it needn't change: `AttributeEdits` (attributes), `TagEdits` (renaming an element), `TypingEdits` (typing in the Design view), `FormatEdits` (`<strong>`, `<em>`, and links), `BlockEdits` (a block's format, alignment, and lists), and `InsertEdits` (new markup from `Pieces`, the Insert buttons' pieces and the snippets). `Markup` is what they know of HTML's elements. |

@@ -280,7 +280,7 @@ public sealed class CaretTests
         var window = Drawing("<body><p>Some</p></body>");
         Click(window, At(window, "Some", 1));
 
-        window.Outline.SelectedIndex = -1;
+        window.Choose(null);
 
         Assert.Empty(Tags(window));
     });

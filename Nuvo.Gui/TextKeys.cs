@@ -45,9 +45,9 @@ public static class TextKeys
     public const string ItemQuit = "item quit";
     public const string ItemUndo = "item undo";
     public const string ItemRedo = "item redo";
-    public const string ItemOutline = "item outline";
     public const string ItemInspector = "item inspector";
     public const string ItemProperties = "item properties";
+    public const string ItemLog = "item log";
     public const string ItemStrong = "item strong";
     public const string ItemEmphasis = "item emphasis";
     public const string ItemMakeLink = "item make link";
@@ -73,24 +73,11 @@ public static class TextKeys
     public const string DesignNoRenderer = "design no renderer";
     public const string DesignCantStart = "design cant start";
     public const string DesignNoFolder = "design no folder";
-    public const string PaneOutline = "pane outline";
-    public const string PaneWarnings = "pane warnings";
-    public const string OutlineEmpty = "outline empty";
-    public const string WarningsNone = "warnings none";
-    public const string PaneFiles = "pane files";
-    public const string FilesUntitled = "files untitled";
-    public const string FilesEmpty = "files empty";
-    public const string FilesCut = "files cut";
-    public const string FilesUnreadable = "files unreadable";
-    public const string FilesFolderUnreadable = "files folder unreadable";
-    public const string FilesNotPage = "files not page";
-    public const string FilesTip = "files tip";
-    public const string EdgeHideOutline = "edge hide outline";
-    public const string EdgeShowOutline = "edge show outline";
     public const string EdgeHideInspector = "edge hide inspector";
     public const string EdgeShowInspector = "edge show inspector";
-    public const string EdgeHideProperties = "edge hide properties";
-    public const string EdgeShowProperties = "edge show properties";
+    public const string EdgeHideBottom = "edge hide bottom";
+    public const string EdgeShowBottom = "edge show bottom";
+    public const string PaneLog = "pane log";
 
     // The inspector
     public const string PaneInspector = "pane inspector";
@@ -217,7 +204,6 @@ public static class TextKeys
     public const string StartCreate = "start create";
     public const string StartBlank = "start blank";
     public const string StartDontShow = "start dont show";
-    public const string NoPage = "no page";
 
     // Nuvo's settings, which hold the recent pages
     public const string SettingsUnreadable = "settings unreadable";
@@ -231,4 +217,11 @@ public static class TextKeys
     // The log
     public const string LogStarted = "log started";
     public const string LogCantKeep = "log cant keep";
+    public const string LogPageWarning = "log page warning";
+    public const string LogPageClosed = "log page closed";
+
+    // The page's warnings, counted in the status bar
+    public const string WarningCountOne = "warning count one";
+    public const string WarningCount = "warning count";
+    public const string WarningCountTip = "warning count tip";
 }
