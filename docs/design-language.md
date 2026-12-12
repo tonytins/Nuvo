@@ -20,6 +20,16 @@ Each page open has a tab over the page, after Dreamweaver's and FrontPage's: its
 unsaved changes, and × to close it. A middle click closes one too. Ctrl+W closes the tab shown, and Ctrl+Tab and
 Ctrl+Shift+Tab go to the next and the one before. Too many to fit scroll sideways.
 
+## The start page
+
+Nuvo starts on a start page, after Dreamweaver's, unless a page is named on the command line: a card on the
+canvas, headed in the bar's blue with Nuvo's mark and version, with two columns, *Open a recent page* and *Create
+new*, and *Don't show again* along the bottom. It's a tab like a page's, named Start, so it isn't a second way of
+showing things; View ▸ Start Page brings it back. A page opened or begun from it takes its place. While it's shown,
+what works on a page is turned off: the Insert buttons, the views, Save, and Format. Closing the last page shows it
+again, unless *Don't show again* is ticked, when a new page opens instead. A recent page that's gone is dimmed, and
+opening it says so and takes it off the list. The mark is an "N" until Nuvo has a logo.
+
 Window buttons follow the platform: macOS's own on macOS, and Windows-style everywhere else. macOS and Windows
 draw theirs beside the bar; on Linux, Nuvo draws minimize, maximize, and close at the bar's right end.
 

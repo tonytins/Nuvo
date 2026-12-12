@@ -35,7 +35,7 @@ Nothing pgmk answers is ever written into the page. [Principles](principles.md) 
 `MainWindow` is the glue. It holds:
 
 - the title bar, which is also the toolbar
-- the tabs over the page, one for each page open
+- the tabs over the page, one for each page open, and the Start tab, which shows the start page in the page's place
 - the Code view, an AvaloniaEdit editor with TextMate's HTML highlighting
 - the Design view, with `PageView` switching between Code, Design, and Split
 - the panels on either side and below
@@ -48,7 +48,7 @@ there's one of each, whichever view moves them.
 | Folder or file | What it holds |
 | --- | --- |
 | `Structure/` | `StructureQueue`, which reads a page's structure off the window's thread, one read at a time with the newest text winning, and the rows of the Outline and Warnings groups. |
-| `Tabs/` | `PageTab`, a page open in the window, with its own text, undo history, caret, selection, and scrolling, which the window swaps into its one editor and design view; results that arrive after another page is shown are dropped. `TabBar`, the tabs over the page, after Dreamweaver's and FrontPage's. |
+| `Tabs/` | `PageTab`, a page open in the window, with its own text, undo history, caret, selection, and scrolling, which the window swaps into its one editor and design view; results that arrive after another page is shown are dropped. `TabBar`, the tabs over the page, after Dreamweaver's and FrontPage's. `StartPage`, the start page the Start tab shows: the recent pages, Open…, Blank page, and Don't show again. |
 | `Files/` | The rows of the Files group, which lists the files beside the page; another page opens from it. |
 | `Design/` | `DesignView`, which shows the page as pgmk draws it, asking for the part that shows as it scrolls, and places the caret, draws the selection, chooses the element under a click, and outlines it. `DesignRenderer` is the one pgmk the app draws with. |
 | `Panels/` | `PanelStack` and `PanelGroup`: groups stacked one above another, after Dreamweaver's panel groups. Each minimizes to its title row, and the edge between two open groups can be dragged. |
@@ -58,7 +58,7 @@ there's one of each, whichever view moves them.
 | `Insert/` | `CommonBar`, the Insert buttons in the title bar, after Dreamweaver's Insert bar, and `SnippetsPane`, the Snippets group. |
 | `Menus/` | The menus, shown in the desktop's global menu bar or behind ☰. |
 | `WindowTitleBar`, `TitleBars`, `TitleBarStyles.axaml` | Roundhouse's blue title bar. `MacTitleBar` centres macOS's window buttons in it. |
-| `StartupArguments` | Reads the command line: `Nuvo [page.html]`. |
+| `StartupArguments` | Reads the command line: `Nuvo [page.html]`. With no page named, `App` starts on the start page. |
 | `App.axaml`, `App` | The color roles, and the last-resort handler for exceptions nothing else caught. |
 | `uitext/english.dir/_100_nuvo.cst`, `Words`, `TextKeys` | The words people read, looked up by key. See [Design language](design-language.md). |
 

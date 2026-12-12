@@ -90,6 +90,8 @@ public sealed partial class MainWindow : Window
     private readonly string settingsPath;
     private readonly Task settingsRead;
     private Task settingsSaving = Task.CompletedTask;
+    // Counts showings of the recent pages, so a check for which are gone that a later showing overtook isn't shown.
+    private int latestRecent;
 
     public MainWindow() : this(PageStructure.Read) { }
 
@@ -273,6 +275,10 @@ public sealed partial class MainWindow : Window
                 ShowBottom();
         };
 
+        StartView.OpenRecent = path => Fire(() => OpenAsync(path));
+        StartView.OpenOther = () => Fire(ChooseAndOpenAsync);
+        StartView.NewBlank = () => Fire(NewPageAsync);
+        StartView.ShowAtStartupChanged = ShowStartPageAtStartup;
         PageTabs.Choose = ShowChosenTab;
         PageTabs.CloseTab = closing => Fire(() => CloseTabAsync(closing));
         Closing += OnClosing;
@@ -416,7 +422,8 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The name a tab's page goes by: its file's, or Untitled with its number after the first.</summary>
     internal static string NameOf(PageTab of) =>
-        of.Page.FileName
+        of.IsStart ? Words.Get(TextKeys.TabStart)
+        : of.Page.FileName
         ?? (of.UntitledNumber <= 1 ? Words.Get(TextKeys.PageUntitled) : Words.Get(TextKeys.PageUntitledNumbered, of.UntitledNumber));
 
     /// <summary>What to tell someone about a page that couldn't be opened or saved.</summary>
@@ -495,6 +502,42 @@ public sealed partial class MainWindow : Window
     public void BeginOpen(string path) => Fire(() => OpenAsync(path));
 
     /// <summary>
+    /// Starts on the start page, as Nuvo does with no page named, in place of the new page the window starts with.
+    /// Once the settings are read, if they say not to show it and it's still all there is, a new page takes its
+    /// place again.
+    /// </summary>
+    public void BeginOnStartPage()
+    {
+        if (tabs is not [var only] || only != tab || only.IsStart || !only.IsUntouched)
+            return;
+        var start = PageTab.Start();
+        tabs[0] = start;
+        ShowTab(start, null);
+        Fire(async () =>
+        {
+            await settingsRead;
+            if (!settings.ShowStartPage && tabs is [var still] && still == start && tab == start)
+            {
+                var blank = NewUntitled();
+                tabs[0] = blank;
+                ShowTab(blank, null);
+            }
+        });
+    }
+
+    /// <summary>Shows the Start tab, adding it after the others when it isn't open, as View ▸ Start Page does.</summary>
+    public void ShowStartPage()
+    {
+        if (tabs.FirstOrDefault(open => open.IsStart) is not { } start)
+        {
+            start = PageTab.Start();
+            tabs.Add(start);
+        }
+
+        ShowTab(start, null);
+    }
+
+    /// <summary>
     /// Opens a page in a tab of its own, read off the window's thread; a page that's open already is shown instead.
     /// An Untitled page nobody has changed, if it's the one shown, gives its place to the page.
     /// </summary>
@@ -518,6 +561,9 @@ public sealed partial class MainWindow : Window
         catch (PageFileException failure)
         {
             ShowStatus(Describe(failure), isProblem: true);
+            // A page that's gone has no place among the recent ones.
+            if (failure.Problem == PageFileProblem.Missing)
+                ForgetPage(path);
             return false;
         }
 
@@ -564,14 +610,19 @@ public sealed partial class MainWindow : Window
     public Task<bool> NewPageAsync()
     {
         var made = NewUntitled();
-        tabs.Add(made);
+        // Begun from the start page, the page takes its place, as an opened one does.
+        if (tab.IsStart)
+            tabs[tabs.IndexOf(tab)] = made;
+        else
+            tabs.Add(made);
         ShowTab(made, Words.Get(TextKeys.StatusNewPage));
         return Task.FromResult(true);
     }
 
     /// <summary>
-    /// Closes a tab, after asking about its unsaved changes with it shown. Closing the last leaves a new, untitled
-    /// page, so there's always one to work in.
+    /// Closes a tab, after asking about its unsaved changes with it shown. Closing the last page leaves the start
+    /// page, or a new, untitled page when the start page isn't to be shown or was the one closed, so the window is
+    /// never empty.
     /// </summary>
     /// <returns>Whether it closed; not when the unsaved changes were kept.</returns>
     internal async Task<bool> CloseTabAsync(PageTab closing)
@@ -593,9 +644,9 @@ public sealed partial class MainWindow : Window
         tabs.RemoveAt(index);
         if (tabs.Count == 0)
         {
-            var blank = NewUntitled();
-            tabs.Add(blank);
-            ShowTab(blank, null);
+            var next = closing.IsStart || !settings.ShowStartPage ? NewUntitled() : PageTab.Start();
+            tabs.Add(next);
+            ShowTab(next, null);
         }
         else if (closing == tab)
         {
@@ -631,7 +682,7 @@ public sealed partial class MainWindow : Window
     private PageTab NewUntitled()
     {
         var number = 1;
-        while (tabs.Any(open => open.Page.IsUntitled && open.UntitledNumber == number))
+        while (tabs.Any(open => !open.IsStart && open.Page.IsUntitled && open.UntitledNumber == number))
             number++;
         return new PageTab(PageDocument.Untitled()) { UntitledNumber = number };
     }
@@ -668,6 +719,9 @@ public sealed partial class MainWindow : Window
     // Saves a tab's page, which needn't be the one shown by the time it's written.
     private async Task<bool> SaveAsync(PageTab saving)
     {
+        // The start page has nothing to save.
+        if (saving.IsStart)
+            return false;
         if (saving.Page.IsUntitled)
             return await ChooseAndSaveAsAsync(saving);
 
@@ -692,6 +746,8 @@ public sealed partial class MainWindow : Window
     private async Task<bool> SaveAsAsync(PageTab saving, string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (saving.IsStart)
+            return false;
         // Two tabs on one file would each save over the other's work.
         if (TabHolding(path) is { } other && other != saving)
         {
@@ -732,7 +788,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Asks where a tab's page goes, and saves it there.</summary>
     /// <returns>Whether it was saved; not choosing a file is not saving.</returns>
     private async Task<bool> ChooseAndSaveAsAsync(PageTab saving) =>
-        await AskWhereToSave() is { } path && await SaveAsAsync(saving, PageDocument.WithHtmlExtension(path));
+        !saving.IsStart && await AskWhereToSave() is { } path && await SaveAsAsync(saving, PageDocument.WithHtmlExtension(path));
 
     private async Task<string?> AskWhatToOpenAsync()
     {
@@ -878,6 +934,13 @@ public sealed partial class MainWindow : Window
     {
         var ticket = ++latestListing;
         var listed = tab;
+        if (listed.IsStart)
+        {
+            FileList.ItemsSource = null;
+            ShowFilesNote(Words.Get(TextKeys.NoPage), isProblem: false);
+            return;
+        }
+
         if (listed.Page.Path is not { } open || Path.GetDirectoryName(open) is not { } folder)
         {
             FileList.ItemsSource = null;
@@ -927,6 +990,7 @@ public sealed partial class MainWindow : Window
         settings = read;
         if (problem is not null)
             ShowStatus(Describe(problem), isProblem: true);
+        ShowRecent();
     }
 
     // Puts a page at the top of the recent pages, once the settings are read, so a page opened as Nuvo starts isn't
@@ -938,8 +1002,49 @@ public sealed partial class MainWindow : Window
         Fire(async () =>
         {
             await settingsRead;
-            if (settings.Remember(path))
-                SaveSettings();
+            if (!settings.Remember(path))
+                return;
+            SaveSettings();
+            ShowRecent();
+        });
+    }
+
+    // Takes a page off the recent pages, once the settings are read, and saves them.
+    private void ForgetPage(string path) => Fire(async () =>
+    {
+        await settingsRead;
+        if (!settings.RecentPages.Any(page => SiteFolder.SamePath(page, path)))
+            return;
+        settings.Forget(path);
+        SaveSettings();
+        ShowRecent();
+    });
+
+    // "Don't show again" was ticked or cleared: saved once the settings are read, so the reading doesn't undo it.
+    private void ShowStartPageAtStartup(bool show) => Fire(async () =>
+    {
+        await settingsRead;
+        if (settings.ShowStartPage == show)
+            return;
+        settings.ShowStartPage = show;
+        SaveSettings();
+        ShowRecent();
+    });
+
+    // Shows the recent pages on the start page while it's open: at once, then, once it's known off the window's
+    // thread which of them are gone, again with those dimmed.
+    private void ShowRecent()
+    {
+        if (!tabs.Any(open => open.IsStart))
+            return;
+        List<string> recent = [.. settings.RecentPages];
+        StartView.Show(recent, new HashSet<string>(), settings.ShowStartPage);
+        var ticket = ++latestRecent;
+        Fire(async () =>
+        {
+            var missing = await Task.Run(() => recent.Where(page => !File.Exists(page)).ToHashSet());
+            if (ticket == latestRecent && missing.Count > 0)
+                StartView.Show(recent, missing, settings.ShowStartPage);
         });
     }
 
@@ -1011,6 +1116,7 @@ public sealed partial class MainWindow : Window
             Editor.ScrollToHorizontalOffset(horizontal);
         }, DispatcherPriority.Loaded);
         Design.RevealCaretOnceDrawn();
+        ShowStartState();
         ShowState();
         if (status is not null)
             ShowStatus(status, isProblem: false);
@@ -1018,6 +1124,24 @@ public sealed partial class MainWindow : Window
         // A new page's outline is wanted now, not after a pause.
         structureTimer.Stop();
         RequestStructure();
+    }
+
+    // The start page takes the page's place: what works on a page is turned off, the panes say there's no page, and
+    // the editor, out of sight, takes no typing.
+    private void ShowStartState()
+    {
+        var onStart = tab.IsStart;
+        Editor.IsReadOnly = onStart;
+        Panes.IsVisible = !onStart;
+        StartView.IsVisible = onStart;
+        Common.IsEnabled = !onStart;
+        Snippets.IsEnabled = !onStart;
+        foreach (var toggle in viewToggles.Values)
+            toggle.IsEnabled = !onStart;
+        OutlineEmpty.Text = Words.Get(onStart ? TextKeys.NoPage : TextKeys.OutlineEmpty);
+        ShowBottom();
+        if (onStart)
+            ShowRecent();
     }
 
     // The group stays when there are none, so the outline doesn't jump as warnings come and go.
@@ -1173,7 +1297,7 @@ public sealed partial class MainWindow : Window
     // Draws the page in the design view when it's shown and isn't drawing this structure already.
     private void DrawDesign()
     {
-        if (!DesignPane.IsVisible || Design.Shown == structure)
+        if (tab.IsStart || !DesignPane.IsVisible || Design.Shown == structure)
             return;
         var drawing = structure;
         var drawn = tab;
@@ -1234,6 +1358,9 @@ public sealed partial class MainWindow : Window
     // An edit waits its turn behind what was asked for before it.
     private void Enqueue(Func<PageStructure, int, int, PendingEdit?> make)
     {
+        // The start page has no page to change.
+        if (tab.IsStart)
+            return;
         typing.Enqueue(make);
         if (typing.Count == 1)
             MakePending();
@@ -1315,6 +1442,8 @@ public sealed partial class MainWindow : Window
     private async Task InsertImageAsync()
     {
         var asked = tab;
+        if (asked.IsStart)
+            return;
         // Asked for one page, the image doesn't go in another.
         if (await AskForImage() is not { } path || asked != tab)
             return;
@@ -1440,6 +1569,8 @@ public sealed partial class MainWindow : Window
     // by its old name.
     private bool EditElement(PageElement element, Func<string, PageElement, TextEdit> makeEdit)
     {
+        if (tab.IsStart)
+            return false;
         // The element's places are only right for the text they were read from.
         if (!StructureIsCurrent)
         {
@@ -1560,7 +1691,8 @@ public sealed partial class MainWindow : Window
         PageTabs.Show(tabs, tab, NameOf, open => open.Page.Path ?? NameOf(open));
 
     private void ShowTitle() =>
-        Title = Words.Get(HasUnsavedChanges ? TextKeys.TitlePageEdited : TextKeys.TitlePage, NameOf(tab));
+        Title = tab.IsStart ? Words.Get(TextKeys.AppName)
+            : Words.Get(HasUnsavedChanges ? TextKeys.TitlePageEdited : TextKeys.TitlePage, NameOf(tab));
 
     private void ShowView()
     {
@@ -1599,7 +1731,8 @@ public sealed partial class MainWindow : Window
         if (rows[2].Height is { IsAbsolute: true, Value: > 0 } height)
             propertiesHeight = height;
 
-        var inView = view != PageView.Code;
+        // The start page has nothing to show there.
+        var inView = view != PageView.Code && !tab.IsStart;
         var shown = inView && showsProperties;
         if (!shown && BottomSide.IsKeyboardFocusWithin)
             FocusPage();
@@ -1669,7 +1802,9 @@ public sealed partial class MainWindow : Window
     private List<AppMenuGroup> BuildMenus()
     {
         KeyGesture Ctrl(Key key, KeyModifiers more = KeyModifiers.None) => new(key, KeyModifiers.Control | more);
-        MenuCommand ViewItem(PageView shown, string key) => new(Words.Get(key), () => View = shown, IsChecked: () => View == shown);
+        bool OnPage() => !tab.IsStart;
+        MenuCommand ViewItem(PageView shown, string key) =>
+            new(Words.Get(key), () => View = shown, IsEnabled: OnPage, IsChecked: () => View == shown);
 
         return
         [
@@ -1678,8 +1813,8 @@ public sealed partial class MainWindow : Window
                 new MenuCommand(Words.Get(TextKeys.ItemNewPage), () => Fire(NewPageAsync), Ctrl(Key.N)),
                 new MenuCommand(Words.Get(TextKeys.ItemOpen), () => Fire(ChooseAndOpenAsync), Ctrl(Key.O)),
                 new MenuSeparator(),
-                new MenuCommand(Words.Get(TextKeys.ItemSave), () => Fire(SaveAsync), Ctrl(Key.S), () => HasUnsavedChanges || tab.Page.IsUntitled),
-                new MenuCommand(Words.Get(TextKeys.ItemSaveAs), () => Fire(() => ChooseAndSaveAsAsync(tab)), Ctrl(Key.S, KeyModifiers.Shift)),
+                new MenuCommand(Words.Get(TextKeys.ItemSave), () => Fire(SaveAsync), Ctrl(Key.S), () => OnPage() && (HasUnsavedChanges || tab.Page.IsUntitled)),
+                new MenuCommand(Words.Get(TextKeys.ItemSaveAs), () => Fire(() => ChooseAndSaveAsAsync(tab)), Ctrl(Key.S, KeyModifiers.Shift), OnPage),
                 new MenuSeparator(),
                 new MenuCommand(Words.Get(TextKeys.ItemClosePage), () => Fire(() => CloseTabAsync(tab)), Ctrl(Key.W)),
                 new MenuCommand(Words.Get(TextKeys.ItemCloseWindow), Close, Ctrl(Key.W, KeyModifiers.Shift)),
@@ -1692,11 +1827,11 @@ public sealed partial class MainWindow : Window
             ]),
             new(Words.Get(TextKeys.MenuFormat),
             [
-                new MenuCommand(Words.Get(TextKeys.ItemStrong), MakeStrong, Ctrl(Key.B)),
-                new MenuCommand(Words.Get(TextKeys.ItemEmphasis), MakeEmphasis, Ctrl(Key.I)),
+                new MenuCommand(Words.Get(TextKeys.ItemStrong), MakeStrong, Ctrl(Key.B), OnPage),
+                new MenuCommand(Words.Get(TextKeys.ItemEmphasis), MakeEmphasis, Ctrl(Key.I), OnPage),
                 new MenuSeparator(),
-                new MenuCommand(Words.Get(TextKeys.ItemMakeLink), MakeLink, Ctrl(Key.L)),
-                new MenuCommand(Words.Get(TextKeys.ItemRemoveLink), RemoveLink),
+                new MenuCommand(Words.Get(TextKeys.ItemMakeLink), MakeLink, Ctrl(Key.L), OnPage),
+                new MenuCommand(Words.Get(TextKeys.ItemRemoveLink), RemoveLink, IsEnabled: OnPage),
             ]),
             new(Words.Get(TextKeys.MenuView),
             [
@@ -1704,10 +1839,12 @@ public sealed partial class MainWindow : Window
                 ViewItem(PageView.Code, TextKeys.ViewCode),
                 ViewItem(PageView.Split, TextKeys.ViewSplit),
                 new MenuSeparator(),
+                new MenuCommand(Words.Get(TextKeys.ItemStartPage), ShowStartPage),
+                new MenuSeparator(),
                 new MenuCommand(Words.Get(TextKeys.ItemOutline), () => ShowsOutline = !ShowsOutline, IsChecked: () => ShowsOutline),
                 new MenuCommand(Words.Get(TextKeys.ItemInspector), () => ShowsInspector = !ShowsInspector, IsChecked: () => ShowsInspector),
                 new MenuCommand(Words.Get(TextKeys.ItemProperties), () => ShowsProperties = !ShowsProperties,
-                    IsEnabled: () => View != PageView.Code, IsChecked: () => ShowsProperties),
+                    IsEnabled: () => OnPage() && View != PageView.Code, IsChecked: () => ShowsProperties),
             ]),
         ];
     }

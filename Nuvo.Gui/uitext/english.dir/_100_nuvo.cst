@@ -200,6 +200,18 @@ styles declaration important ^%s: %s (important)^
 // The tabs over the page
 tab close ^Close^
 
+// The start page, shown as the Start tab. %s in start version is the version.
+tab start ^Start^
+item start page ^Start Page^
+start version ^Version %s^
+start recent ^Open a recent page^
+start none ^No recent pages.^
+start open ^Open…^
+start create ^Create new^
+start blank ^Blank page^
+start dont show ^Don't show again^
+no page ^No page open.^
+
 // Nuvo's settings, which hold the recent pages
 settings unreadable ^Couldn't read %s: %s^
 settings too large ^%s is larger than %s. It's left as it is.^

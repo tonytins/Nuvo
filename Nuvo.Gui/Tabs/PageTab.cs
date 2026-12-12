@@ -10,6 +10,12 @@ namespace Nuvo.Gui.Tabs;
 /// <remarks>Make and use it on Avalonia's thread: its text belongs to the thread that made it.</remarks>
 internal sealed class PageTab
 {
+    /// <summary>
+    /// The Start tab: the start page in place of a page. It holds an empty, untitled page that's never saved or
+    /// changed, so it has nothing unsaved, and a page being opened takes its place.
+    /// </summary>
+    public static PageTab Start() => new(PageDocument.Untitled("")) { IsStart = true };
+
     public PageTab(PageDocument page)
     {
         ArgumentNullException.ThrowIfNull(page);
@@ -43,9 +49,15 @@ internal sealed class PageTab
     /// </summary>
     public int UntitledNumber { get; init; } = 1;
 
+    /// <summary>Whether it's the Start tab, showing the start page rather than a page.</summary>
+    public bool IsStart { get; private init; }
+
     /// <summary>Whether the text differs from what's saved.</summary>
     public bool HasUnsavedChanges => Text.Text != Page.SavedText;
 
-    /// <summary>Whether it's an Untitled page nobody has changed, which a page being opened may take the place of.</summary>
+    /// <summary>
+    /// Whether it's an Untitled page nobody has changed, or the Start tab, which a page being opened may take the
+    /// place of.
+    /// </summary>
     public bool IsUntouched => Page.IsUntitled && !HasUnsavedChanges;
 }

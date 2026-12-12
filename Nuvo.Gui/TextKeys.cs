@@ -203,6 +203,18 @@ public static class TextKeys
     // The tabs over the page
     public const string TabClose = "tab close";
 
+    // The start page, shown as the Start tab
+    public const string TabStart = "tab start";
+    public const string ItemStartPage = "item start page";
+    public const string StartVersion = "start version";
+    public const string StartRecent = "start recent";
+    public const string StartNone = "start none";
+    public const string StartOpen = "start open";
+    public const string StartCreate = "start create";
+    public const string StartBlank = "start blank";
+    public const string StartDontShow = "start dont show";
+    public const string NoPage = "no page";
+
     // Nuvo's settings, which hold the recent pages
     public const string SettingsUnreadable = "settings unreadable";
     public const string SettingsTooLarge = "settings too large";

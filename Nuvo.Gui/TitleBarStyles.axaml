@@ -4,7 +4,8 @@
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="using:Nuvo.Gui">
+        xmlns:local="using:Nuvo.Gui"
+        xmlns:insert="using:Nuvo.Gui.Insert">
   <Styles.Resources>
     <!--
       Where the bar is the title bar on Linux, Avalonia draws the window's frame so the window manager doesn't add its
@@ -84,6 +85,14 @@
   <Style Selector="local|WindowTitleBar :is(Button).bar:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Foreground" Value="#80FFFFFF"/>
+  </Style>
+
+  <!--
+    The Insert buttons are turned off together, as on the start page; their bar is what's disabled, not each button,
+    so it's the bar that's dimmed, to match a disabled worded button's half-white.
+  -->
+  <Style Selector="insert|CommonBar:disabled">
+    <Setter Property="Opacity" Value="0.5"/>
   </Style>
 
   <!-- Icon buttons, as the Insert buttons, are narrower than worded ones. -->

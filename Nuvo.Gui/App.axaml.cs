@@ -19,9 +19,12 @@ public sealed partial class App : Application
             MainWindow window = new();
             desktop.MainWindow = window;
             desktop.Exit += (_, _) => DesignRenderer.Close();
-            // Nuvo [page.html]: starts on a new page, then opens the one named; one that can't be opened says why.
+            // Nuvo [page.html]: opens the page named, and one that can't be opened says why; with none, starts on the
+            // start page, unless it's not to be shown.
             if (StartupArguments.PagePath(desktop.Args ?? []) is { } path)
                 window.BeginOpen(path);
+            else
+                window.BeginOnStartPage();
         }
 
         base.OnFrameworkInitializationCompleted();

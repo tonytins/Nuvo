@@ -133,6 +133,8 @@
               <design:DesignView x:Name="Design"/>
             </Panel>
           </Grid>
+          <!-- The start page, in the page's place while the Start tab is shown. -->
+          <tabs:StartPage x:Name="StartView" Grid.Row="0" IsVisible="False"/>
           <Border x:Name="BottomEdge" Grid.Row="1" Classes="paneEdge"/>
           <GridSplitter x:Name="BottomSplitter" Grid.Row="1" Classes="paneEdge" ResizeDirection="Rows"/>
           <Button x:Name="PropertiesTab" Grid.Row="1" Classes="edgeTab across">

@@ -2,7 +2,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Nuvo.Core.Pages;
 
 namespace Nuvo.Gui.Tests;
 
@@ -105,7 +104,7 @@ public sealed class TabsTests
     });
 
     [Fact]
-    public void ClosingTheLastTabLeavesANewUntitledPage() => TestApp.Run(async () =>
+    public void ClosingTheLastTabLeavesTheStartPage() => TestApp.Run(async () =>
     {
         using TemporaryFolder folder = new();
         var index = folder.File("index.html", "<p>Home</p>");
@@ -114,8 +113,8 @@ public sealed class TabsTests
 
         Assert.True(await window.CloseTabAsync(window.ActiveTab));
 
-        Assert.Equal([Words.Get(TextKeys.PageUntitled)], Names(window));
-        Assert.Equal(PageDocument.BlankPage, window.Text);
+        Assert.Equal([Words.Get(TextKeys.TabStart)], Names(window));
+        Assert.True(window.ActiveTab.IsStart);
     });
 
     [Fact]
