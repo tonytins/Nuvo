@@ -47,7 +47,7 @@ public sealed partial class MainWindow : Window
     private (bool Unsaved, bool CanUndo, bool CanRedo) shownState;
     private readonly StructureQueue structures;
     // Waits for a pause in typing before the page's structure is read again.
-    private readonly DispatcherTimer structureTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private readonly DispatcherTimer structureTimer = new() { Interval = StructureDelay };
     private PageStructure structure = PageStructure.Empty;
     // The edit the structure was read at; it's current only while no edit has come since.
     private int structureEdit = -1;
@@ -125,6 +125,8 @@ public sealed partial class MainWindow : Window
         var highlighting = Editor.InstallTextMate(highlightOptions);
         highlighting.SetGrammar(highlightOptions.GetScopeByLanguageId(highlightOptions.GetLanguageByExtension(".html").Id));
         ActualThemeVariantChanged += (_, _) => highlighting.SetTheme(highlightOptions.LoadTheme(HighlightTheme()));
+        // Highlighting tokenizes on a thread pool thread of its own, which it holds until it's disposed.
+        Closed += (_, _) => highlighting.Dispose();
         Editor.TextChanged += (_, _) =>
         {
             edits++;
@@ -311,6 +313,12 @@ public sealed partial class MainWindow : Window
     internal IReadOnlyList<PageTab> Tabs => tabs;
 
     /// <summary>The tab shown.</summary>
+    /// <summary>
+    /// How long typing pauses before the page is read again, for windows made from now on. Tests shorten it, since
+    /// waiting it out was most of their time.
+    /// </summary>
+    internal static TimeSpan StructureDelay { get; set; } = TimeSpan.FromMilliseconds(300);
+
     internal PageTab ActiveTab => tab;
 
     /// <summary>The page's text as it's being edited.</summary>

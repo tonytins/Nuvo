@@ -203,7 +203,7 @@ public sealed class CaretTests
     [Fact]
     public void AClickOnAnOlderDrawingPlacesNothing() => TestApp.Run(() =>
     {
-        var window = Drawing("<body><p>Some <b>bold</b> words</p></body>");
+        var window = TestApp.WithTypingPause(() => Drawing("<body><p>Some <b>bold</b> words</p></body>"));
         var point = At(window, "bold", 2);
 
         // Typed, and not read again yet: the drawing's places are the old text's.

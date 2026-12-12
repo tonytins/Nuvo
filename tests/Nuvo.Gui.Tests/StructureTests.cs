@@ -92,6 +92,20 @@ public sealed class StructureTests
     });
 
     [Fact]
+    public void TypingWaitsForThePauseBeforeItsRead() => TestApp.Run(() =>
+    {
+        var window = TestApp.WithTypingPause(() => Showing("<p>a</p>"));
+
+        window.Editor.Document.Insert(window.Editor.Document.TextLength, "<h2>b</h2>");
+        var until = DateTime.UtcNow.AddMilliseconds(150);
+        TestApp.RunUntil(() => DateTime.UtcNow > until, Limit);
+
+        Assert.False(window.StructureIsCurrent);
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
+        Assert.Equal(["p", "h2"], Names(window));
+    });
+
+    [Fact]
     public void TheStatusBarCountsTheWarnings() => TestApp.Run(() =>
     {
         var window = Showing("<p>fine</p>");

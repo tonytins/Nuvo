@@ -1,7 +1,13 @@
 using System.Diagnostics;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
+
+// Every Gui test runs on Avalonia's one thread, so running them side by side saves no time: one test only runs
+// while another waits, and a window it shows can take the keyboard from the other's. One at a time, a test's
+// checks see only what it did.
+[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)]
 
 namespace Nuvo.Gui.Tests;
 
@@ -25,13 +31,34 @@ public static class TestApp
         // Windows keep their settings in this run's own folder, never the person's; a test that looks at them gives
         // its window a file of its own.
         MainWindow.SettingsLocation = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"nuvo-gui-tests-{Environment.ProcessId}", "settings.xml");
+        // The page is read again almost at once after an edit, rather than after the pause typing waits for; a test
+        // of the pause makes its window with the real one.
+        MainWindow.StructureDelay = TimeSpan.FromMilliseconds(1);
         return AppBuilder.Configure<App>()
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     }
 
-    /// <summary>Runs work on Avalonia's thread and waits for it.</summary>
-    public static void Run(Action work) => Session.Dispatch(work, CancellationToken.None).GetAwaiter().GetResult();
+    // The windows open now, so each test's are closed when it ends; on Avalonia's thread only.
+    private static readonly List<Window> Open = [];
+    private static bool watching;
+
+    /// <summary>
+    /// Runs work on Avalonia's thread and waits for it, then closes the windows it left open, without asking about
+    /// changes, so they don't hold on to what they started, as highlighting holds a thread pool thread.
+    /// </summary>
+    public static void Run(Action work) => Session.Dispatch(() =>
+    {
+        Watch();
+        try
+        {
+            work();
+        }
+        finally
+        {
+            CloseOpen();
+        }
+    }, CancellationToken.None).GetAwaiter().GetResult();
 
     /// <summary>
     /// Runs asynchronous work on Avalonia's thread, letting the thread run while it waits, as the window does while
@@ -43,6 +70,47 @@ public static class TestApp
         RunUntil(() => task.IsCompleted, TimeSpan.FromSeconds(10));
         task.GetAwaiter().GetResult();
     });
+
+    /// <summary>
+    /// Makes windows with the real pause before typing is read again, rather than the short one tests use, for a test
+    /// that needs the text to stay unread a while.
+    /// </summary>
+    public static T WithTypingPause<T>(Func<T> make)
+    {
+        ArgumentNullException.ThrowIfNull(make);
+        var shortened = MainWindow.StructureDelay;
+        MainWindow.StructureDelay = TimeSpan.FromMilliseconds(300);
+        try
+        {
+            return make();
+        }
+        finally
+        {
+            MainWindow.StructureDelay = shortened;
+        }
+    }
+
+    // Notes every window as it opens and closes, from the first test on.
+    private static void Watch()
+    {
+        if (watching)
+            return;
+        watching = true;
+        Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) => Open.Add(window));
+        Window.WindowClosedEvent.AddClassHandler<Window>((window, _) => Open.Remove(window));
+    }
+
+    private static void CloseOpen()
+    {
+        foreach (var window in Open.ToList())
+        {
+            if (window is MainWindow main)
+                main.AskAboutChanges = _ => Task.FromResult(UnsavedChoice.DontSave);
+            window.Close();
+        }
+
+        Open.Clear();
+    }
 
     /// <summary>Lets the window's thread run, timers and all, until <paramref name="done"/> holds.</summary>
     public static void RunUntil(Func<bool> done, TimeSpan limit)

@@ -102,7 +102,9 @@ Nuvo finds pgmk through the `PGMK` environment variable when it's set, then besi
 
 - `tests/Nuvo.Core.Tests` covers `Nuvo.Core`.
 - `tests/Nuvo.Gui.Tests` covers the app, driving its window off-screen with `Avalonia.Headless`, with
-  `FakeRenderer` standing in for pgmk.
+  `FakeRenderer` standing in for pgmk. They share Avalonia's one thread, so they run one at a time; `TestApp.Run`
+  closes the windows each test leaves open, and the page is read again 1 ms after an edit rather than 300, unless a
+  test makes its window with `TestApp.WithTypingPause`.
 - `PageMake/Tests` covers pgmk's layout and drawing.
 
 A new test project goes under `tests/`, named after the project it covers.
