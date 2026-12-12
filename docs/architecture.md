@@ -46,6 +46,7 @@ caret and selection are the editor's own, so there's one of each, whichever view
 | Folder or file | What it holds |
 | --- | --- |
 | `Structure/` | `StructureQueue`, which reads a page's structure off the window's thread, one read at a time with the newest text winning, and the rows of the Outline and Warnings groups. |
+| `Tabs/` | `PageTab`: a page open in the window, with its own text and undo history, which the window swaps into its one editor and design view. Results that arrive after another page is shown are dropped. |
 | `Files/` | The rows of the Files group, which lists the files beside the page; another page opens from it. |
 | `Design/` | `DesignView`, which shows the page as pgmk draws it, asking for the part that shows as it scrolls, and places the caret, draws the selection, chooses the element under a click, and outlines it. `DesignRenderer` is the one pgmk the app draws with. |
 | `Panels/` | `PanelStack` and `PanelGroup`: groups stacked one above another, after Dreamweaver's panel groups. Each minimizes to its title row, and the edge between two open groups can be dragged. |

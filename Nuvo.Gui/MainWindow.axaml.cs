@@ -22,6 +22,7 @@ using Nuvo.Gui.Insert;
 using Nuvo.Gui.Inspector;
 using Nuvo.Gui.Menus;
 using Nuvo.Gui.Structure;
+using Nuvo.Gui.Tabs;
 using TextMateSharp.Grammars;
 
 namespace Nuvo.Gui;
@@ -35,10 +36,12 @@ public sealed partial class MainWindow : Window
     private readonly NativeMenu nativeMenu = new();
     private readonly Dictionary<PageView, ToggleButton> viewToggles;
     private PageView view;
-    private PageDocument page = PageDocument.Untitled();
+    // The page shown, in the editor and the design view.
+    private PageTab tab = new(PageDocument.Untitled());
     // Counts opens and new pages, so an open that finishes after a later one began isn't shown.
     private int latestOpen;
-    // Counts edits, so an open that finishes after the page was typed in doesn't throw the typing away.
+    // Counts every change to the editor's text, showing another page's included, so a reading, or an open, that
+    // started before the change is known to be out of date.
     private int edits;
     private bool closingConfirmed;
     private (bool Unsaved, bool CanUndo, bool CanRedo) shownState;
@@ -221,7 +224,7 @@ public sealed partial class MainWindow : Window
                      (Key.N, KeyModifiers.Control, () => Fire(NewPageAsync)),
                      (Key.O, KeyModifiers.Control, () => Fire(ChooseAndOpenAsync)),
                      (Key.S, KeyModifiers.Control, () => Fire(SaveAsync)),
-                     (Key.S, KeyModifiers.Control | KeyModifiers.Shift, () => Fire(ChooseAndSaveAsAsync)),
+                     (Key.S, KeyModifiers.Control | KeyModifiers.Shift, () => Fire(() => ChooseAndSaveAsAsync(tab))),
                      (Key.W, KeyModifiers.Control, Close),
                      // The editor's own when it has the keyboard; these are for the design view.
                      (Key.Z, KeyModifiers.Control, () => Editor.Undo()),
@@ -261,14 +264,14 @@ public sealed partial class MainWindow : Window
         ShowView();
         ShowSides();
         ShowWarningCount(0);
-        ShowPage(page, Words.Get(TextKeys.StatusStart));
+        ShowPage(tab, Words.Get(TextKeys.StatusStart));
     }
 
     /// <summary>The menus, as the global menu bar and the ☰ button show them.</summary>
     public IReadOnlyList<AppMenuGroup> Menus { get; }
 
     /// <summary>The page open.</summary>
-    public PageDocument Page => page;
+    public PageDocument Page => tab.Page;
 
     /// <summary>The page's text as it's being edited.</summary>
     public string Text => Editor.Text;
@@ -280,7 +283,7 @@ public sealed partial class MainWindow : Window
     public bool StructureIsCurrent => structureEdit == edits;
 
     /// <summary>Whether the text differs from what's saved.</summary>
-    public bool HasUnsavedChanges => Editor.Text != page.SavedText;
+    public bool HasUnsavedChanges => tab.HasUnsavedChanges;
 
     /// <summary>What the status bar says.</summary>
     public string? StatusText => Status.Text;
@@ -449,7 +452,7 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        ShowPage(opened, opened.Encoding.IsUtf8
+        ShowPage(new PageTab(opened), opened.Encoding.IsUtf8
             ? Words.Get(TextKeys.StatusOpened, NameOf(opened))
             : Words.Get(TextKeys.StatusOpenedEncoding, NameOf(opened), opened.Encoding));
         return true;
@@ -469,19 +472,19 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        if (SiteFolder.SamePath(page.Path, Path.GetFullPath(path)))
+        if (SiteFolder.SamePath(tab.Page.Path, Path.GetFullPath(path)))
             return true;
-        return await LetGoOfChangesAsync() && await OpenAsync(path);
+        return await LetGoOfChangesAsync(tab) && await OpenAsync(path);
     }
 
     /// <summary>Starts a new, untitled page, after asking about unsaved changes.</summary>
     /// <returns>Whether it did; not when the unsaved changes were kept.</returns>
     public async Task<bool> NewPageAsync()
     {
-        if (!await LetGoOfChangesAsync())
+        if (!await LetGoOfChangesAsync(tab))
             return false;
         latestOpen++;
-        ShowPage(PageDocument.Untitled(), Words.Get(TextKeys.StatusNewPage));
+        ShowPage(new PageTab(PageDocument.Untitled()), Words.Get(TextKeys.StatusNewPage));
         return true;
     }
 
@@ -489,15 +492,21 @@ public sealed partial class MainWindow : Window
     /// Saves the text exactly as it is, in the page's encoding; an untitled page asks where it goes.
     /// </summary>
     /// <returns>Whether it saved; when it didn't, the status bar says why.</returns>
-    public async Task<bool> SaveAsync()
-    {
-        if (page.IsUntitled)
-            return await ChooseAndSaveAsAsync();
+    public Task<bool> SaveAsync() => SaveAsync(tab);
 
-        var saving = page;
+    /// <summary>Saves the text to <paramref name="path"/>, which becomes the page's file.</summary>
+    /// <returns>Whether it saved; when it didn't, the status bar says why.</returns>
+    public Task<bool> SaveAsAsync(string path) => SaveAsAsync(tab, path);
+
+    // Saves a tab's page, which needn't be the one shown by the time it's written.
+    private async Task<bool> SaveAsync(PageTab saving)
+    {
+        if (saving.Page.IsUntitled)
+            return await ChooseAndSaveAsAsync(saving);
+
         try
         {
-            await saving.SaveAsync(Editor.Text);
+            await saving.Page.SaveAsync(saving.Text.Text);
         }
         catch (PageFileException failure)
         {
@@ -505,21 +514,18 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        if (saving == page)
+        if (saving == tab)
             ShowSaved();
         return true;
     }
 
-    /// <summary>Saves the text to <paramref name="path"/>, which becomes the page's file.</summary>
-    /// <returns>Whether it saved; when it didn't, the status bar says why.</returns>
-    public async Task<bool> SaveAsAsync(string path)
+    private async Task<bool> SaveAsAsync(PageTab saving, string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var from = page;
         PageDocument saved;
         try
         {
-            saved = await from.SaveAsAsync(path, Editor.Text);
+            saved = await saving.Page.SaveAsAsync(path, saving.Text.Text);
         }
         catch (PageFileException failure)
         {
@@ -527,13 +533,10 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        // Another page may have been opened while it saved; the file was still written.
-        if (from == page)
-        {
-            page = saved;
+        // The tab's page is the new file even if another is shown by now.
+        saving.Page = saved;
+        if (saving == tab)
             ShowSaved();
-        }
-
         return true;
     }
 
@@ -546,15 +549,15 @@ public sealed partial class MainWindow : Window
 
     private async Task<bool> ChooseAndOpenAsync()
     {
-        if (!await LetGoOfChangesAsync())
+        if (!await LetGoOfChangesAsync(tab))
             return false;
         return await AskWhatToOpen() is { } path && await OpenAsync(path);
     }
 
-    /// <summary>Asks where the page goes, and saves it there.</summary>
+    /// <summary>Asks where a tab's page goes, and saves it there.</summary>
     /// <returns>Whether it was saved; not choosing a file is not saving.</returns>
-    private async Task<bool> ChooseAndSaveAsAsync() =>
-        await AskWhereToSave() is { } path && await SaveAsAsync(PageDocument.WithHtmlExtension(path));
+    private async Task<bool> ChooseAndSaveAsAsync(PageTab saving) =>
+        await AskWhereToSave() is { } path && await SaveAsAsync(saving, PageDocument.WithHtmlExtension(path));
 
     private async Task<string?> AskWhatToOpenAsync()
     {
@@ -577,7 +580,7 @@ public sealed partial class MainWindow : Window
         {
             Title = Words.Get(TextKeys.ChooseImage),
             AllowMultiple = false,
-            SuggestedStartLocation = page.Path is { } open && Path.GetDirectoryName(open) is { } folder
+            SuggestedStartLocation = tab.Page.Path is { } open && Path.GetDirectoryName(open) is { } folder
                 ? await StorageProvider.TryGetFolderFromPathAsync(folder)
                 : null,
             FileTypeFilter =
@@ -594,7 +597,7 @@ public sealed partial class MainWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = Words.Get(TextKeys.ChooseSaveAs),
-            SuggestedFileName = page.FileName ?? "index.html",
+            SuggestedFileName = tab.Page.FileName ?? "index.html",
             DefaultExtension = "html",
             ShowOverwritePrompt = true,
             FileTypeChoices = [new FilePickerFileType(Words.Get(TextKeys.FilesPages)) { Patterns = ["*.html", "*.htm"] }],
@@ -602,14 +605,14 @@ public sealed partial class MainWindow : Window
         return file?.TryGetLocalPath();
     }
 
-    // Whether whatever's unsaved has been saved or let go of, asking if there's any.
-    private async Task<bool> LetGoOfChangesAsync()
+    // Whether whatever's unsaved in a tab has been saved or let go of, asking if there's any.
+    private async Task<bool> LetGoOfChangesAsync(PageTab of)
     {
-        if (!HasUnsavedChanges)
+        if (!of.HasUnsavedChanges)
             return true;
-        return await AskAboutChanges(NameOf(page)) switch
+        return await AskAboutChanges(NameOf(of.Page)) switch
         {
-            UnsavedChoice.Save => await SaveAsync(),
+            UnsavedChoice.Save => await SaveAsync(of),
             UnsavedChoice.DontSave => true,
             _ => false,
         };
@@ -622,7 +625,7 @@ public sealed partial class MainWindow : Window
         e.Cancel = true;
         try
         {
-            if (await LetGoOfChangesAsync())
+            if (await LetGoOfChangesAsync(tab))
             {
                 closingConfirmed = true;
                 Close();
@@ -662,7 +665,8 @@ public sealed partial class MainWindow : Window
     private void ListFiles()
     {
         var ticket = ++latestListing;
-        if (page.Path is not { } open || Path.GetDirectoryName(open) is not { } folder)
+        var listed = tab;
+        if (listed.Page.Path is not { } open || Path.GetDirectoryName(open) is not { } folder)
         {
             FileList.ItemsSource = null;
             ShowFilesNote(Words.Get(TextKeys.FilesUntitled), isProblem: false);
@@ -678,7 +682,7 @@ public sealed partial class MainWindow : Window
             }
             catch (SiteFolderException failure)
             {
-                if (ticket == latestListing)
+                if (ticket == latestListing && listed == tab)
                 {
                     FileList.ItemsSource = null;
                     ShowFilesNote(Words.Get(TextKeys.FilesUnreadable, failure.Folder, failure.InnerException?.Message ?? ""), isProblem: true);
@@ -687,10 +691,10 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            if (ticket != latestListing)
+            if (ticket != latestListing || listed != tab)
                 return;
             var chosen = (FileList.SelectedItem as FileRow)?.Path;
-            List<FileRow> rows = [.. listing.Files.Select(file => FileRow.For(file, page.Path))];
+            List<FileRow> rows = [.. listing.Files.Select(file => FileRow.For(file, listed.Page.Path))];
             FileList.ItemsSource = rows;
             // The row chosen stays chosen when the list is made again, as when the window comes back to the front.
             if (chosen is not null)
@@ -712,16 +716,17 @@ public sealed partial class MainWindow : Window
         FilesNote.Classes.Set("problem", isProblem);
     }
 
-    // Shows a page in place of the one open, with nothing to undo.
-    private void ShowPage(PageDocument shown, string status)
+    // Shows a tab in place of the one shown: its text, with its own undo history, goes in the editor.
+    private void ShowPage(PageTab shown, string status)
     {
         typing.Clear();
-        page = shown;
-        Editor.Text = shown.SavedText;
-        Editor.Document.UndoStack.ClearAll();
+        tab = shown;
+        // Counted whether or not the editor reports the new text as a change, so a reading of the last page's text
+        // can't be taken for this one's.
+        edits++;
+        Editor.Document = shown.Text;
         Editor.ScrollToHome();
-        // A new page's caret is in its paragraph, ready for typing or the Insert buttons.
-        Editor.TextArea.Caret.Offset = shown.IsUntitled && shown.SavedText == PageDocument.BlankPage ? PageDocument.BlankPageCaret : 0;
+        Editor.TextArea.Caret.Offset = Math.Clamp(shown.Caret, 0, shown.Text.TextLength);
         ShowState();
         ShowStatus(status, isProblem: false);
         ListFiles();
@@ -818,11 +823,12 @@ public sealed partial class MainWindow : Window
     // was read again meanwhile. A failure is reported and leaves the group as it was.
     private void ReadStyles(PageStructure read)
     {
-        var folder = page.Path is { } path ? Path.GetDirectoryName(path) : null;
+        var reading = tab;
+        var folder = reading.Page.Path is { } path ? Path.GetDirectoryName(path) : null;
         Fire(async () =>
         {
             var found = await Task.Run(() => PageStyles.ReadAsync(read, folder));
-            if (read != structure)
+            if (read != structure || reading != tab)
                 return;
             styles = found;
             ShowChosen();
@@ -885,11 +891,12 @@ public sealed partial class MainWindow : Window
         if (!DesignPane.IsVisible || Design.Shown == structure)
             return;
         var drawing = structure;
-        var folder = page.Path is { } path ? Path.GetDirectoryName(path) : null;
+        var drawn = tab;
+        var folder = drawn.Page.Path is { } path ? Path.GetDirectoryName(path) : null;
         Fire(async () =>
         {
             await Design.ShowAsync(drawing, folder);
-            if (drawing == structure)
+            if (drawing == structure && drawn == tab)
                 ShowChosen();
         });
     }
@@ -1022,9 +1029,11 @@ public sealed partial class MainWindow : Window
     // Asks for an image and puts it in at the caret, named as the page names files beside it.
     private async Task InsertImageAsync()
     {
-        if (await AskForImage() is not { } path)
+        var asked = tab;
+        // Asked for one page, the image doesn't go in another.
+        if (await AskForImage() is not { } path || asked != tab)
             return;
-        var folder = page.Path is { } open ? Path.GetDirectoryName(open) : null;
+        var folder = asked.Page.Path is { } open ? Path.GetDirectoryName(open) : null;
         InsertPiece(Pieces.Image(PageResources.Reference(folder, path)), block: false);
     }
 
@@ -1240,7 +1249,7 @@ public sealed partial class MainWindow : Window
         ShowState();
         // Saved as, the page may be in another folder, or be a new file in this one.
         ListFiles();
-        ShowStatus(Words.Get(TextKeys.StatusSaved, NameOf(page)), isProblem: false);
+        ShowStatus(Words.Get(TextKeys.StatusSaved, NameOf(tab.Page)), isProblem: false);
     }
 
     // After an edit, the title and menus follow only when what's unsaved or undoable changed, so typing doesn't
@@ -1261,7 +1270,7 @@ public sealed partial class MainWindow : Window
     }
 
     private void ShowTitle() =>
-        Title = Words.Get(HasUnsavedChanges ? TextKeys.TitlePageEdited : TextKeys.TitlePage, NameOf(page));
+        Title = Words.Get(HasUnsavedChanges ? TextKeys.TitlePageEdited : TextKeys.TitlePage, NameOf(tab.Page));
 
     private void ShowView()
     {
@@ -1379,8 +1388,8 @@ public sealed partial class MainWindow : Window
                 new MenuCommand(Words.Get(TextKeys.ItemNewPage), () => Fire(NewPageAsync), Ctrl(Key.N)),
                 new MenuCommand(Words.Get(TextKeys.ItemOpen), () => Fire(ChooseAndOpenAsync), Ctrl(Key.O)),
                 new MenuSeparator(),
-                new MenuCommand(Words.Get(TextKeys.ItemSave), () => Fire(SaveAsync), Ctrl(Key.S), () => HasUnsavedChanges || page.IsUntitled),
-                new MenuCommand(Words.Get(TextKeys.ItemSaveAs), () => Fire(ChooseAndSaveAsAsync), Ctrl(Key.S, KeyModifiers.Shift)),
+                new MenuCommand(Words.Get(TextKeys.ItemSave), () => Fire(SaveAsync), Ctrl(Key.S), () => HasUnsavedChanges || tab.Page.IsUntitled),
+                new MenuCommand(Words.Get(TextKeys.ItemSaveAs), () => Fire(() => ChooseAndSaveAsAsync(tab)), Ctrl(Key.S, KeyModifiers.Shift)),
                 new MenuSeparator(),
                 new MenuCommand(Words.Get(TextKeys.ItemCloseWindow), Close, Ctrl(Key.W)),
                 new MenuCommand(Words.Get(TextKeys.ItemQuit), Close, Ctrl(Key.Q)),
