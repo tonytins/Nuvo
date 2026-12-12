@@ -57,6 +57,22 @@ public sealed class InsertTests
     });
 
     [Fact]
+    public void ANewPageTakesATableWithoutAClickFirst() => TestApp.Run(() =>
+    {
+        MainWindow window = new(PageStructure.Read, new FakeRenderer().RenderAsync) { Width = 1100, Height = 720 };
+        window.Show();
+        TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
+        var text = window.Text;
+
+        Click(window.Common.ButtonFor(CommonPiece.Table));
+        TestApp.RunUntil(() => window.Text != text && window.StructureIsCurrent, Limit);
+
+        Assert.Contains("<p>&nbsp;</p>\n  <table>", window.Text, StringComparison.Ordinal);
+        Assert.Equal("&nbsp;", Selected(window));
+        Assert.Equal("td", window.Inspector.Element?.Name);
+    });
+
+    [Fact]
     public void ALineBreakGoesAtTheCaretAndOneUndoTakesItBack() => TestApp.Run(() =>
     {
         var window = Drawing("<p>one two</p>");

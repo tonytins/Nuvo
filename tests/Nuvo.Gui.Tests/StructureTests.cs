@@ -36,7 +36,7 @@ public sealed class StructureTests
         MainWindow window = new();
         TestApp.RunUntil(() => window.StructureIsCurrent, Limit);
 
-        Assert.Equal(["html", "head", "meta", "meta", "title", "body"], Labels(window));
+        Assert.Equal(["html", "head", "meta", "meta", "title", "body", "p"], Labels(window));
     });
 
     [Fact]

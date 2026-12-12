@@ -10,6 +10,9 @@
     <RootNamespace>Nuvo.Gui</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- The version comes from GitInfo.txt alone, never from a tag or a branch's name. -->
+    <GitIgnoreTagVersion>true</GitIgnoreTagVersion>
+    <GitIgnoreBranchVersion>true</GitIgnoreBranchVersion>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,4 +1,6 @@
+using Nuvo.Core.Editing;
 using Nuvo.Core.Pages;
+using Nuvo.Core.Structure;
 
 namespace Nuvo.Core.Tests;
 
@@ -163,6 +165,18 @@ public sealed class PageDocumentTests
     {
         Assert.StartsWith("<!DOCTYPE html>\n", PageDocument.BlankPage, StringComparison.Ordinal);
         Assert.EndsWith("</html>\n", PageDocument.BlankPage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheBlankPageHasAParagraphToTypeIn()
+    {
+        var structure = PageStructure.Read(PageDocument.BlankPage);
+
+        Assert.Empty(structure.Warnings);
+        Assert.Contains(structure.Elements, element => element.Name == "p");
+        Assert.StartsWith("&nbsp;</p>", PageDocument.BlankPage[PageDocument.BlankPageCaret..], StringComparison.Ordinal);
+        var typed = TypingEdits.Type(structure, PageDocument.BlankPageCaret, PageDocument.BlankPageCaret, "Hi");
+        Assert.Contains("<p>Hi</p>", typed.Edit.ApplyTo(PageDocument.BlankPage), StringComparison.Ordinal);
     }
 
     [Fact]

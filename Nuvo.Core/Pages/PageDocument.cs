@@ -11,7 +11,10 @@ public sealed class PageDocument
     /// <summary>The largest file Nuvo opens: far past any hand-made page, and small enough to edit smoothly.</summary>
     public const long MaximumSize = 8 * 1024 * 1024;
 
-    /// <summary>What a new page starts as.</summary>
+    /// <summary>
+    /// What a new page starts as: an empty paragraph, as FrontPage's, so there's a line to type on and a block to put
+    /// things after. Its <c>&amp;nbsp;</c> is the placeholder typing and inserting replace.
+    /// </summary>
     public const string BlankPage = """
         <!DOCTYPE html>
         <html lang="en">
@@ -21,11 +24,14 @@ public sealed class PageDocument
           <title>Untitled</title>
         </head>
         <body>
-
+          <p>&nbsp;</p>
         </body>
         </html>
 
         """;
+
+    /// <summary>Where the caret starts on a new page: in its paragraph, before the placeholder.</summary>
+    public static int BlankPageCaret { get; } = BlankPage.IndexOf("<p>&nbsp;", StringComparison.Ordinal) + "<p>".Length;
 
     private readonly SemaphoreSlim writing = new(1, 1);
 

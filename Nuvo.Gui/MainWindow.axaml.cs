@@ -720,7 +720,8 @@ public sealed partial class MainWindow : Window
         Editor.Text = shown.SavedText;
         Editor.Document.UndoStack.ClearAll();
         Editor.ScrollToHome();
-        Editor.TextArea.Caret.Offset = 0;
+        // A new page's caret is in its paragraph, ready for typing or the Common bar.
+        Editor.TextArea.Caret.Offset = shown.IsUntitled && shown.SavedText == PageDocument.BlankPage ? PageDocument.BlankPageCaret : 0;
         ShowState();
         ShowStatus(status, isProblem: false);
         ListFiles();
