@@ -86,11 +86,17 @@
     <Setter Property="Foreground" Value="#80FFFFFF"/>
   </Style>
 
-  <!-- The bar's title: white, and in the font's own line height, so no glyph is cut. -->
-  <Style Selector="local|WindowTitleBar TextBlock.barTitle">
-    <Setter Property="Foreground" Value="White"/>
-    <Setter Property="FontWeight" Value="SemiBold"/>
-    <Setter Property="FontSize" Value="13"/>
-    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  <!-- Icon buttons, as the Insert buttons, are narrower than worded ones. -->
+  <Style Selector="local|WindowTitleBar Button.bar.icon">
+    <Setter Property="Padding" Value="7,4"/>
+  </Style>
+
+  <!-- The line between ☰ and the Insert buttons. -->
+  <Style Selector="local|WindowTitleBar Border.barDivider">
+    <Setter Property="Width" Value="1"/>
+    <Setter Property="Height" Value="18"/>
+    <Setter Property="Margin" Value="4,0"/>
+    <Setter Property="Background" Value="#59FFFFFF"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
   </Style>
 </Styles>

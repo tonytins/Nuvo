@@ -6,7 +6,7 @@ using Nuvo.Gui.Insert;
 
 namespace Nuvo.Gui.Tests;
 
-/// <summary>The Common bar over the design view, and the Snippets group: markup put in at the caret.</summary>
+/// <summary>The Insert buttons in the title bar, and the Snippets group: markup put in at the caret.</summary>
 public sealed class InsertTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
@@ -22,7 +22,7 @@ public sealed class InsertTests
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-    // Clicks a Common bar button with the caret before `before`, and waits for the page to change and be read.
+    // Clicks an Insert button with the caret before `before`, and waits for the page to change and be read.
     private static void Insert(MainWindow window, CommonPiece piece, string before)
     {
         var text = window.Text;
@@ -34,14 +34,27 @@ public sealed class InsertTests
     private static string Selected(MainWindow window) => window.Editor.SelectedText;
 
     [Fact]
-    public void TheCommonBarIsOverTheDesignAndGoesWithIt() => TestApp.Run(() =>
+    public void TheInsertButtonsAreInTheTitleBarInEveryView() => TestApp.Run(() =>
     {
         var window = Drawing("<p>a</p>");
 
-        Assert.Same(window.DesignPane, window.Common.Parent);
-        Assert.True(window.Common.IsEffectivelyVisible);
+        Assert.Contains(window.Common, window.TitleBar.Start);
+        foreach (var view in (PageView[])[PageView.Design, PageView.Code, PageView.Split])
+        {
+            window.View = view;
+            Assert.True(window.Common.IsEffectivelyVisible);
+        }
+    });
+
+    [Fact]
+    public void InCodeViewARuleGoesAfterTheParagraphWithTheCaret() => TestApp.Run(() =>
+    {
+        var window = Drawing("<body>\n  <p>one two</p>\n</body>");
         window.View = PageView.Code;
-        Assert.False(window.Common.IsEffectivelyVisible);
+
+        Insert(window, CommonPiece.Rule, "two");
+
+        Assert.Equal("<body>\n  <p>one two</p>\n  <hr>\n</body>", window.Text);
     });
 
     [Fact]

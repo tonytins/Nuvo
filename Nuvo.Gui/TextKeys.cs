@@ -158,8 +158,7 @@ public static class TextKeys
     public const string PageUnencodable = "page unencodable";
     public const string PageUnwritable = "page unwritable";
 
-    // The Common bar over the design view
-    public const string CommonBar = "common bar";
+    // The Insert buttons in the title bar
     public const string CommonLink = "common link";
     public const string CommonImage = "common image";
     public const string CommonTable = "common table";

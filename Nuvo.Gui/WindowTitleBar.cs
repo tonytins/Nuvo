@@ -13,8 +13,8 @@ namespace Nuvo.Gui;
 
 /// <summary>
 /// Nuvo's title bar, which is also its toolbar: Roundhouse's coloured bar, VentureOS's blue running into its teal,
-/// with the <see cref="Start"/> items at the left, the window's title centred, and the <see cref="End"/> items at the
-/// right. Where the desktop allows (<see cref="TitleBars.Merges()"/>), it's the window's title bar; otherwise it sits
+/// with the <see cref="Start"/> items at the left and the <see cref="End"/> items at the right. It shows no title: the
+/// page's name is in its tab, and the window's own title still names it to the taskbar. Where the desktop allows (<see cref="TitleBars.Merges()"/>), it's the window's title bar; otherwise it sits
 /// under the window manager's. Its window buttons are each platform's own: macOS's and Windows' systems draw theirs
 /// beside the bar, and on Linux Nuvo draws Windows-style minimize, maximize, and close buttons at the right end.
 /// Adapted from VentureOS's Roundhouse (public domain), with Depot's window buttons and title binding.
@@ -37,10 +37,9 @@ public sealed class WindowTitleBar : Border
     /// </summary>
     public const double MacButtonsWidth = 70;
 
-    private readonly TitleBarPanel content = new();
+    private readonly DockPanel content = new();
     private readonly StackPanel startItems = new() { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel endItems = new() { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock title = new() { Classes = { "barTitle" }, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
     private Window? host;
     private bool macButtonsCentred;
 
@@ -74,9 +73,9 @@ public sealed class WindowTitleBar : Border
         };
         DockPanel.SetDock(WindowButtons, Dock.Right);
 
-        content.Children.Add(startItems);
-        content.Children.Add(title);
+        DockPanel.SetDock(endItems, Dock.Right);
         content.Children.Add(endItems);
+        content.Children.Add(startItems);
         Child = new DockPanel { Children = { WindowButtons, content } };
         PlaceContent();
         DoubleTapped += OnDoubleTapped;
@@ -87,9 +86,6 @@ public sealed class WindowTitleBar : Border
 
     /// <summary>The items at the bar's right end, before any window buttons Nuvo draws.</summary>
     public Avalonia.Controls.Controls End => endItems.Children;
-
-    /// <summary>The title shown in the bar: the window's own.</summary>
-    public string? Title => title.Text;
 
     /// <summary>The window's buttons, minimize, maximize, and close, shown where Nuvo draws them (<see cref="DrawsWindowButtons"/>).</summary>
     public StackPanel WindowButtons { get; }
@@ -124,7 +120,6 @@ public sealed class WindowTitleBar : Border
         IsMerged = merged;
         window.ExtendClientAreaToDecorationsHint = merged;
         window.ExtendClientAreaTitleBarHeightHint = merged ? Height : -1;
-        title.Bind(TextBlock.TextProperty, window.GetObservable(Window.TitleProperty));
 
         // The bar drags the window; what's on it, buttons and toggles alike, takes clicks.
         WindowDecorationProperties.SetElementRole(this, merged ? WindowDecorationsElementRole.TitleBar : WindowDecorationsElementRole.None);

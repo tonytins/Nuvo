@@ -52,9 +52,9 @@ caret and selection are the editor's own, so there's one of each, whichever view
 | `Properties/` | `PropertiesPane`, after Dreamweaver's Properties: format, strong, emphasis, alignment, and link for the text the caret is in, then lists and target behind an arrow. |
 | `Inspector/` | `InspectorPane`, which shows the chosen element's attributes and asks the window to set, add, or remove them. |
 | `Styles/` | `StylesPane`, the Styles group, which lists the CSS rules that style the chosen element. |
-| `Insert/` | `CommonBar`, over the Design view, after Dreamweaver's Insert bar, and `SnippetsPane`, the Snippets group. |
+| `Insert/` | `CommonBar`, the Insert buttons in the title bar, after Dreamweaver's Insert bar, and `SnippetsPane`, the Snippets group. |
 | `Menus/` | The menus, shown in the desktop's global menu bar or behind ☰. |
-| `WindowTitleBar`, `TitleBarPanel`, `TitleBars`, `TitleBarStyles.axaml` | Roundhouse's blue title bar. `MacTitleBar` centres macOS's window buttons in it. |
+| `WindowTitleBar`, `TitleBars`, `TitleBarStyles.axaml` | Roundhouse's blue title bar. `MacTitleBar` centres macOS's window buttons in it. |
 | `StartupArguments` | Reads the command line: `Nuvo [page.html]`. |
 | `App.axaml`, `App` | The color roles, and the last-resort handler for exceptions nothing else caught. |
 | `uitext/english.dir/_100_nuvo.cst`, `Words`, `TextKeys` | The words people read, looked up by key. See [Design language](design-language.md). |
@@ -69,7 +69,7 @@ three sides.
 | --- | --- |
 | `Pages/` | `PageDocument` reads a file, refusing what's missing, too large, or not text, and saves through a temporary file. `PageEncoding` finds the encoding a file is in and writes it back the same way. `SiteFolder` lists the files beside a page, within limits. |
 | `Structure/` | `PageStructure` reads a page's elements, attributes, runs of text, and warnings. It takes places from [Html Agility Pack](https://html-agility-pack.net/) (HAP), and works out what HAP gets wrong, such as where an element whose end tag is left out ends. |
-| `Editing/` | Turns each designer edit into one `TextEdit`, keeping every tag it needn't change: `AttributeEdits` (attributes), `TagEdits` (renaming an element), `TypingEdits` (typing in the Design view), `FormatEdits` (`<strong>`, `<em>`, and links), `BlockEdits` (a block's format, alignment, and lists), and `InsertEdits` (new markup from `Pieces`, the Common bar's pieces and the snippets). `Markup` is what they know of HTML's elements. |
+| `Editing/` | Turns each designer edit into one `TextEdit`, keeping every tag it needn't change: `AttributeEdits` (attributes), `TagEdits` (renaming an element), `TypingEdits` (typing in the Design view), `FormatEdits` (`<strong>`, `<em>`, and links), `BlockEdits` (a block's format, alignment, and lists), and `InsertEdits` (new markup from `Pieces`, the Insert buttons' pieces and the snippets). `Markup` is what they know of HTML's elements. |
 | `Styles/` | Reads a page's CSS for the Styles group. `CssRules` and `CssSelector` follow pgmk's `StyleSheet` and `Selector`, so the group lists what the Design view applies; change them together. `PageStyles` finds a page's stylesheets and the rules that apply to an element. |
 | `Design/` | `PageResources`, which finds the stylesheets and images beside a page. |
 | `Rendering/` | Talks to pgmk. `PageTree` is the page as a flat list of elements and runs of text. `DrawnText` works out character references and leads each drawn character back to its place in the text. `DesignPage` makes a page ready to draw, with its stylesheets and images, writing a linked sheet's `url()`s as full paths. `DrawnPage` finds elements, caret places, and caret steps in pgmk's map. `Renderer`, `RenderSession`, `PreviewQueue`, and `RendererLocation` start, ask, and find pgmk. |

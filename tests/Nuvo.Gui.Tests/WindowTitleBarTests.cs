@@ -58,14 +58,21 @@ public sealed class WindowTitleBarTests
     });
 
     [Fact]
-    public void TheBarShowsTheWindowsTitleAsItChanges() => TestApp.Run(() =>
+    public void StartItemsSitAtTheLeftEndAndEndItemsAtTheRight() => TestApp.Run(() =>
     {
-        var (window, bar, _) = Make();
-        bar.Attach(window, merged: true);
+        var (window, bar, item) = Make();
+        Button last = new() { Content = "Split" };
+        bar.End.Add(last);
+        window.Width = 800;
+        window.Height = 200;
+        window.Show();
+        bar.Attach(window, merged: false);
+        window.UpdateLayout();
 
-        window.Title = "index.html (edited) — Nuvo";
-
-        Assert.Equal("index.html (edited) — Nuvo", bar.Title);
+        var itemLeft = item.TranslatePoint(default, bar)?.X;
+        var lastRight = last.TranslatePoint(new Point(last.Bounds.Width, 0), bar)?.X;
+        Assert.InRange(itemLeft ?? -1, 0, 20);
+        Assert.InRange(lastRight ?? -1, bar.Bounds.Width - 20, bar.Bounds.Width);
     });
 
     [Fact]

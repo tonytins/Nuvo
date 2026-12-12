@@ -10,7 +10,9 @@ Nuvo's wins, and the decision is written down here.
 ## The title bar is the toolbar
 
 The title bar is in Roundhouse's unified blue, and it's the only toolbar. It keeps what's used constantly, or
-shows what's in use; every other command goes in the menus.
+shows what's in use; every other command goes in the menus. From left to right: ☰, where the desktop has no menu
+bar of its own; the Insert buttons, after Dreamweaver's Insert bar; and Design, Code, and Split at the right end. It
+has no title: the window's title still names the page to the taskbar.
 
 Window buttons follow the platform: macOS's own on macOS, and Windows-style everywhere else. macOS and Windows
 draw theirs beside the bar; on Linux, Nuvo draws minimize, maximize, and close at the bar's right end.
@@ -18,8 +20,8 @@ draw theirs beside the bar; on Linux, Nuvo draws minimize, maximize, and close a
 ## Panels after Dreamweaver's
 
 Panels are groups stacked one above another, as Dreamweaver's panel groups were. Each minimizes to its title row,
-which can show a detail at its right, such as how many warnings there are. The Properties panel under the page,
-the Common bar over the Design view, and the tag selector in the status bar are after Dreamweaver's too.
+which can show a detail at its right, such as how many warnings there are. The Properties panel under the page
+and the tag selector in the status bar are after Dreamweaver's too.
 
 ## Color roles
 

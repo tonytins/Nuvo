@@ -155,8 +155,7 @@ page not text ^%s isn't a text file.^
 page unencodable ^Couldn't save %s: %s has no “%s”. Write it as %s.^
 page unwritable ^Couldn't save %s: %s^
 
-// The Common bar over the design view, after Dreamweaver's Insert bar
-common bar ^Insert^
+// The Insert buttons in the title bar, after Dreamweaver's Insert bar
 common link ^Link: makes the selection a link, or puts one in at the caret^
 common image ^Image: puts a picture in at the caret^
 common table ^Table: puts a table after the block the caret is in^

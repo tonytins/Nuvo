@@ -7,7 +7,7 @@ using FluentIcons.Common;
 
 namespace Nuvo.Gui.Insert;
 
-/// <summary>What the Common bar puts in the page.</summary>
+/// <summary>What the Insert buttons put in the page.</summary>
 public enum CommonPiece
 {
     Link,
@@ -19,26 +19,19 @@ public enum CommonPiece
 }
 
 /// <summary>
-/// The Common bar over the design view, after Dreamweaver's Insert bar: a button for each piece of markup used most,
-/// put in at the caret. The bar only asks; the window makes each insertion through <see cref="Insert"/>. Its buttons
-/// don't take the keyboard, so typing goes on in the page.
+/// The Insert buttons in the title bar, after the Common category of Dreamweaver's Insert bar: a button for each piece
+/// of markup used most, put in at the caret, in any view. They only ask; the window makes each insertion through
+/// <see cref="Insert"/>. They don't take the keyboard, so typing goes on in the page.
 /// </summary>
-public sealed class CommonBar : Border
+public sealed class CommonBar : StackPanel
 {
     private readonly Dictionary<CommonPiece, Button> buttons = [];
 
     public CommonBar()
     {
-        Classes.Add("commonBar");
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        row.Children.Add(new TextBlock
-        {
-            Classes = { "secondary" },
-            Text = Words.Get(TextKeys.CommonBar),
-            FontSize = 12,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(2, 0, 8, 0),
-        });
+        Orientation = Orientation.Horizontal;
+        Spacing = 2;
+        VerticalAlignment = VerticalAlignment.Center;
         foreach (var (piece, symbol, key) in (ReadOnlySpan<(CommonPiece, Symbol, string)>)
                  [
                      (CommonPiece.Link, Symbol.Link, TextKeys.CommonLink),
@@ -52,7 +45,7 @@ public sealed class CommonBar : Border
             var words = Words.Get(key);
             Button button = new()
             {
-                Classes = { "tool" },
+                Classes = { "bar", "icon" },
                 Content = new SymbolIcon { Symbol = symbol, FontSize = 16 },
                 Focusable = false,
             };
@@ -60,10 +53,8 @@ public sealed class CommonBar : Border
             AutomationProperties.SetName(button, words);
             button.Click += (_, _) => Insert?.Invoke(piece);
             buttons[piece] = button;
-            row.Children.Add(button);
+            Children.Add(button);
         }
-
-        Child = row;
     }
 
     /// <summary>Puts a piece in at the caret.</summary>

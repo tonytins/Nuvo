@@ -21,6 +21,9 @@
       <local:WindowTitleBar.Start>
         <!-- The menus, where the desktop has no global menu bar to show them in. -->
         <Button x:Name="MenuButton" Classes="bar" Content="☰" FontSize="16" ToolTip.Tip="{local:Words 'bar menu tip'}"/>
+        <Border x:Name="MenuDivider" Classes="barDivider"/>
+        <!-- The Insert buttons, after Dreamweaver's Insert bar, at the caret in any view. -->
+        <insert:CommonBar x:Name="Common"/>
       </local:WindowTitleBar.Start>
       <local:WindowTitleBar.End>
         <!-- Which view is in use, so it stays in the bar, as Dreamweaver keeps it in its document toolbar. -->
@@ -123,11 +126,9 @@
                            Padding="4,4,0,0"/>
           </Panel>
           <GridSplitter x:Name="PaneSplitter" Grid.Row="1" ResizeDirection="Rows"/>
-          <!-- The Common bar over the design, after Dreamweaver's Insert bar over its document. -->
-          <DockPanel x:Name="DesignPane" Grid.Row="0" Background="{DynamicResource canvasBackground}">
-            <insert:CommonBar x:Name="Common" DockPanel.Dock="Top"/>
+          <Panel x:Name="DesignPane" Grid.Row="0" Background="{DynamicResource canvasBackground}">
             <design:DesignView x:Name="Design"/>
-          </DockPanel>
+          </Panel>
         </Grid>
         <Border x:Name="BottomEdge" Grid.Row="1" Classes="paneEdge"/>
         <GridSplitter x:Name="BottomSplitter" Grid.Row="1" Classes="paneEdge" ResizeDirection="Rows"/>

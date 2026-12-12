@@ -720,7 +720,7 @@ public sealed partial class MainWindow : Window
         Editor.Text = shown.SavedText;
         Editor.Document.UndoStack.ClearAll();
         Editor.ScrollToHome();
-        // A new page's caret is in its paragraph, ready for typing or the Common bar.
+        // A new page's caret is in its paragraph, ready for typing or the Insert buttons.
         Editor.TextArea.Caret.Offset = shown.IsUntitled && shown.SavedText == PageDocument.BlankPage ? PageDocument.BlankPageCaret : 0;
         ShowState();
         ShowStatus(status, isProblem: false);
@@ -971,7 +971,7 @@ public sealed partial class MainWindow : Window
         return Formatted(FormatEdits.Link(read, anchor, caret));
     });
 
-    // The Common bar's pieces: blocks go after the block the caret is in, the rest at the caret.
+    // The Insert buttons' pieces: blocks go after the block the caret is in, the rest at the caret.
     private void InsertCommon(CommonPiece piece)
     {
         switch (piece)
@@ -1431,10 +1431,13 @@ public sealed partial class MainWindow : Window
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        // Where the desktop shows the menus in its own menu bar, ☰ would only repeat them. MenuButton is null while
-        // InitializeComponent loads the window.
-        if (change.Property == NativeMenu.IsNativeMenuExportedProperty && MenuButton is not null)
+        // Where the desktop shows the menus in its own menu bar, ☰ would only repeat them, and its divider would lead
+        // nowhere. Both are null while InitializeComponent loads the window.
+        if (change.Property == NativeMenu.IsNativeMenuExportedProperty && MenuButton is not null && MenuDivider is not null)
+        {
             MenuButton.IsVisible = !NativeMenu.GetIsNativeMenuExported(this);
+            MenuDivider.IsVisible = MenuButton.IsVisible;
+        }
     }
 
     private static PageAttribute? FindAttribute(PageElement element, string name) =>
