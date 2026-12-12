@@ -2,6 +2,7 @@ using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using FluentIcons.Avalonia;
@@ -12,7 +13,8 @@ namespace Nuvo.Gui.Tabs;
 /// <summary>
 /// The start page, shown in the Start tab: a card with Nuvo's mark and version over two columns,
 /// the recent pages to open and what to begin, and "Don't show again" along the bottom. It only asks; the window opens
-/// and makes pages through <see cref="OpenRecent"/>, <see cref="OpenOther"/>, and <see cref="NewBlank"/>.
+/// and makes pages through <see cref="OpenRecent"/>, <see cref="OpenOther"/>, and <see cref="NewBlank"/>. A recent page
+/// comes off the list through its right-click menu, or Delete while it has the keyboard.
 /// </summary>
 public sealed class StartPage : Border
 {
@@ -20,6 +22,8 @@ public sealed class StartPage : Border
     private readonly CheckBox dontShow;
     // Set while the box is ticked to match the settings, so that isn't taken for a click.
     private bool showing;
+    // Where the keyboard goes once the list is shown again, after Delete took the recent page that had it.
+    private int? focusAt;
 
     public StartPage()
     {
@@ -61,6 +65,12 @@ public sealed class StartPage : Border
     /// <summary>Opens a recent page, as a click on it asks.</summary>
     internal Action<string>? OpenRecent { get; set; }
 
+    /// <summary>Takes a recent page off the list.</summary>
+    internal Action<string>? ForgetRecent { get; set; }
+
+    /// <summary>Takes every recent page off the list.</summary>
+    internal Action? ClearRecent { get; set; }
+
     /// <summary>Asks which page to open, as Open… does.</summary>
     internal Action? OpenOther { get; set; }
 
@@ -101,8 +111,10 @@ public sealed class StartPage : Border
         ArgumentNullException.ThrowIfNull(recent);
         ArgumentNullException.ThrowIfNull(missing);
         recentList.Children.Clear();
-        foreach (var path in recent)
+        for (var index = 0; index < recent.Count; index++)
         {
+            var path = recent[index];
+            var at = index;
             var name = Path.GetFileName(path);
             var gone = missing.Contains(path);
             var item = Item(Symbol.Document, string.IsNullOrEmpty(name) ? path : name,
@@ -112,7 +124,25 @@ public sealed class StartPage : Border
             if (gone)
                 AutomationProperties.SetName(item, Words.Get(TextKeys.PageMissing, path));
             item.Click += (_, _) => OpenRecent?.Invoke(path);
+            item.ContextMenu = RecentMenu(path);
+            item.KeyDown += (_, e) =>
+            {
+                if (e.Key is not (Key.Delete or Key.Back) || e.KeyModifiers != KeyModifiers.None)
+                    return;
+                e.Handled = true;
+                focusAt = at;
+                ForgetRecent?.Invoke(path);
+            };
             recentList.Children.Add(item);
+        }
+
+        if (focusAt is { } wanted)
+        {
+            focusAt = null;
+            if (recent.Count > 0)
+                recentList.Children[Math.Min(wanted, recent.Count - 1)].Focus(NavigationMethod.Directional);
+            else
+                OpenButton.Focus(NavigationMethod.Directional);
         }
 
         if (recent.Count == 0)
@@ -135,6 +165,15 @@ public sealed class StartPage : Border
         {
             showing = false;
         }
+    }
+
+    private ContextMenu RecentMenu(string path)
+    {
+        MenuItem remove = new() { Header = Words.Get(TextKeys.StartRemove) };
+        remove.Click += (_, _) => ForgetRecent?.Invoke(path);
+        MenuItem clear = new() { Header = Words.Get(TextKeys.ItemClearRecent) };
+        clear.Click += (_, _) => ClearRecent?.Invoke();
+        return new ContextMenu { ItemsSource = new[] { remove, clear } };
     }
 
     private static Border Header()

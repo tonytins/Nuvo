@@ -166,4 +166,30 @@ public sealed class NuvoSettingsTests
         Assert.False(again.ShowStartPage);
         Assert.Equal(2, again.RecentPages.Count);
     }
+
+    [Fact]
+    public void ForgettingAllTakesEveryPageOffAndKeepsTheRest()
+    {
+        using TemporaryFolder folder = new();
+        var page = Path.Combine(folder.Path, "index.html");
+        var path = Write(folder, $"""
+            <Nuvo version="1" theme="dark">
+              <Start showAtStartup="false"/>
+              <Recent path="{page}" pinned="true"/>
+              <Recent path="{Path.Combine(folder.Path, "about.html")}"/>
+            </Nuvo>
+            """);
+        var (settings, _) = NuvoSettings.Read(path);
+
+        settings.ForgetAll();
+        // A page remembered again comes back without what a newer Nuvo kept beside it before.
+        settings.Remember(page);
+        SaveTo(path, settings);
+        var saved = File.ReadAllText(path);
+
+        Assert.Equal([page], settings.RecentPages);
+        Assert.DoesNotContain("pinned", saved, StringComparison.Ordinal);
+        Assert.Contains("theme=\"dark\"", saved, StringComparison.Ordinal);
+        Assert.False(NuvoSettings.Read(path).Settings.ShowStartPage);
+    }
 }

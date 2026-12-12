@@ -35,6 +35,9 @@ public static class TextKeys
     public const string MenuFormat = "menu format";
     public const string ItemNewPage = "item new page";
     public const string ItemOpen = "item open";
+    public const string ItemOpenRecent = "item open recent";
+    public const string ItemClearRecent = "item clear recent";
+    public const string ItemRecentPage = "item recent page";
     public const string ItemSave = "item save";
     public const string ItemSaveAs = "item save as";
     public const string ItemClosePage = "item close page";
@@ -209,6 +212,7 @@ public static class TextKeys
     public const string StartVersion = "start version";
     public const string StartRecent = "start recent";
     public const string StartNone = "start none";
+    public const string StartRemove = "start remove";
     public const string StartOpen = "start open";
     public const string StartCreate = "start create";
     public const string StartBlank = "start blank";

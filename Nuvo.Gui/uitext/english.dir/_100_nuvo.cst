@@ -32,6 +32,10 @@ menu view ^View^
 menu format ^Format^
 item new page ^New Page^
 item open ^Open…^
+item open recent ^Open Recent^
+item clear recent ^Clear Recent^
+// A page in File > Open Recent: its file name, then its folder.
+item recent page ^%s — %s^
 item save ^Save^
 item save as ^Save As…^
 item close page ^Close Page^
@@ -206,6 +210,7 @@ item start page ^Start Page^
 start version ^Version %s^
 start recent ^Open a recent page^
 start none ^No recent pages.^
+start remove ^Remove from Recent^
 start open ^Open…^
 start create ^Create new^
 start blank ^Blank page^

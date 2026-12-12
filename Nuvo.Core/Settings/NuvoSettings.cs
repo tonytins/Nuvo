@@ -100,6 +100,13 @@ public sealed class NuvoSettings
             recent.RemoveAll(page => SiteFolder.SamePath(page, full));
     }
 
+    /// <summary>Takes every page off the recent pages, with anything a newer Nuvo kept beside them.</summary>
+    public void ForgetAll()
+    {
+        recent.Clear();
+        otherRecent.Clear();
+    }
+
     /// <summary>Reads the settings at <paramref name="path"/>; a missing file is the defaults, with nothing to report.</summary>
     /// <returns>The settings, and what was wrong with the file, or <see langword="null"/>.</returns>
     public static (NuvoSettings Settings, SettingsProblem? Problem) Read(string path)

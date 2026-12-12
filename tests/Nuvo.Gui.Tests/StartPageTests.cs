@@ -38,6 +38,16 @@ public sealed class StartPageTests
 
     private static bool IsEnabled(MenuCommand item) => item.IsEnabled?.Invoke() ?? true;
 
+    // File > Open Recent, as the menus are now: they're built again as the recent pages change.
+    private static IReadOnlyList<MenuEntry> OpenRecent(MainWindow window) =>
+        window.Menus.SelectMany(group => group.Entries).OfType<AppMenuGroup>()
+            .Single(group => group.Title == Words.Get(TextKeys.ItemOpenRecent)).Entries;
+
+    // A recent page's right-click menu item, by its words' key.
+    private static MenuItem RecentMenuItem(Button page, string key) =>
+        page.ContextMenu?.Items.OfType<MenuItem>().Single(item => item.Header as string == Words.Get(key))
+        ?? throw new InvalidOperationException("The recent page has no right-click menu.");
+
     [Fact]
     public void StartingWithNoPageShowsTheStartPageAlone() => TestApp.Run(async () =>
     {
@@ -158,6 +168,116 @@ public sealed class StartPageTests
         Assert.Equal([index], window.RecentPages);
         Assert.Single(window.StartView.RecentButtons);
         Assert.Equal([index], NuvoSettings.Read(settingsPath).Settings.RecentPages);
+    });
+
+    [Fact]
+    public void RemoveFromRecentTakesOnePageOffAndSavesIt() => TestApp.Run(async () =>
+    {
+        using TemporaryFolder folder = new();
+        var index = folder.File("index.html", "<p>Home</p>");
+        var about = folder.File("about.html", "<p>About</p>");
+        var settingsPath = Settings(folder, showAtStartup: true, index, about);
+        var window = Window(settingsPath);
+        window.BeginOnStartPage();
+        await window.SettingsSettledAsync();
+
+        RecentMenuItem(window.StartView.RecentButtons[0], TextKeys.StartRemove).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await window.SettingsSettledAsync();
+
+        Assert.Equal([about], window.RecentPages);
+        Assert.Single(window.StartView.RecentButtons);
+        Assert.Equal([about], NuvoSettings.Read(settingsPath).Settings.RecentPages);
+        // Nothing was opened.
+        Assert.True(window.ActiveTab.IsStart);
+    });
+
+    [Fact]
+    public void DeleteTakesTheFocusedPageOffAndTheNextTakesTheKeyboard() => TestApp.Run(async () =>
+    {
+        using TemporaryFolder folder = new();
+        var index = folder.File("index.html", "<p>Home</p>");
+        var about = folder.File("about.html", "<p>About</p>");
+        var window = Window(Settings(folder, showAtStartup: true, index, about));
+        window.Show();
+        window.BeginOnStartPage();
+        await window.SettingsSettledAsync();
+        var first = window.StartView.RecentButtons[0];
+        first.Focus();
+
+        first.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Delete });
+        await window.SettingsSettledAsync();
+
+        Assert.Equal([about], window.RecentPages);
+        Assert.True(window.StartView.RecentButtons[0].IsFocused);
+
+        window.StartView.RecentButtons[0].RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Back });
+        await window.SettingsSettledAsync();
+
+        Assert.Empty(window.RecentPages);
+        Assert.True(window.StartView.OpenButton.IsFocused);
+    });
+
+    [Fact]
+    public void OpenRecentListsThePagesAndOpensOne() => TestApp.Run(async () =>
+    {
+        using TemporaryFolder folder = new();
+        var index = folder.File("index.html", "<p>Home</p>");
+        var about = folder.File("about.html", "<p>About</p>");
+        var window = Window(Settings(folder, showAtStartup: true, about, index));
+        window.BeginOnStartPage();
+        await window.SettingsSettledAsync();
+
+        var pages = OpenRecent(window).OfType<MenuCommand>().Where(item => item.Title != Words.Get(TextKeys.ItemClearRecent)).ToList();
+        Assert.Equal([MainWindow.RecentTitle(about), MainWindow.RecentTitle(index)], pages.Select(item => item.Title));
+        Assert.Equal(Words.Get(TextKeys.ItemRecentPage, "about.html", folder.Path), pages[0].Title);
+
+        pages[1].Run();
+        TestApp.RunUntil(() => window.Page.Path == index, Limit);
+        await window.SettingsSettledAsync();
+
+        // Opening it put it at the top.
+        Assert.Equal(MainWindow.RecentTitle(index), OpenRecent(window).OfType<MenuCommand>().First().Title);
+    });
+
+    [Fact]
+    public void ClearRecentTakesEveryPageOffEverywhere() => TestApp.Run(async () =>
+    {
+        using TemporaryFolder folder = new();
+        var index = folder.File("index.html", "<p>Home</p>");
+        var about = folder.File("about.html", "<p>About</p>");
+        var settingsPath = Settings(folder, showAtStartup: true, index, about);
+        var window = Window(settingsPath);
+        window.BeginOnStartPage();
+        await window.SettingsSettledAsync();
+
+        var clear = OpenRecent(window).OfType<MenuCommand>().Single(item => item.Title == Words.Get(TextKeys.ItemClearRecent));
+        Assert.True(IsEnabled(clear));
+        clear.Run();
+        await window.SettingsSettledAsync();
+
+        Assert.Empty(window.RecentPages);
+        Assert.Empty(window.StartView.RecentButtons);
+        Assert.Empty(NuvoSettings.Read(settingsPath).Settings.RecentPages);
+        // The menu is left with Clear Recent alone, turned off.
+        var left = Assert.Single(OpenRecent(window));
+        Assert.False(IsEnabled(Assert.IsType<MenuCommand>(left)));
+    });
+
+    [Fact]
+    public void ClearRecentOnTheStartPageTakesEveryPageOff() => TestApp.Run(async () =>
+    {
+        using TemporaryFolder folder = new();
+        var index = folder.File("index.html", "<p>Home</p>");
+        var about = folder.File("about.html", "<p>About</p>");
+        var window = Window(Settings(folder, showAtStartup: true, index, about));
+        window.BeginOnStartPage();
+        await window.SettingsSettledAsync();
+
+        RecentMenuItem(window.StartView.RecentButtons[1], TextKeys.ItemClearRecent).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await window.SettingsSettledAsync();
+
+        Assert.Empty(window.RecentPages);
+        Assert.Empty(window.StartView.RecentButtons);
     });
 
     [Fact]

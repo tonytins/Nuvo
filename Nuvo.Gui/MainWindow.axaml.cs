@@ -276,6 +276,8 @@ public sealed partial class MainWindow : Window
         };
 
         StartView.OpenRecent = path => Fire(() => OpenAsync(path));
+        StartView.ForgetRecent = ForgetPage;
+        StartView.ClearRecent = ClearRecent;
         StartView.OpenOther = () => Fire(ChooseAndOpenAsync);
         StartView.NewBlank = () => Fire(NewPageAsync);
         StartView.ShowAtStartupChanged = ShowStartPageAtStartup;
@@ -316,8 +318,8 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>The menus, as the global menu bar and the ☰ button show them.</summary>
-    public IReadOnlyList<AppMenuGroup> Menus { get; }
+    /// <summary>The menus, as the global menu bar and the ☰ button show them; built again as the recent pages change.</summary>
+    public IReadOnlyList<AppMenuGroup> Menus { get; private set; }
 
     /// <summary>The page shown.</summary>
     public PageDocument Page => tab.Page;
@@ -990,7 +992,7 @@ public sealed partial class MainWindow : Window
         settings = read;
         if (problem is not null)
             ShowStatus(Describe(problem), isProblem: true);
-        ShowRecent();
+        RecentChanged();
     }
 
     // Puts a page at the top of the recent pages, once the settings are read, so a page opened as Nuvo starts isn't
@@ -1005,7 +1007,7 @@ public sealed partial class MainWindow : Window
             if (!settings.Remember(path))
                 return;
             SaveSettings();
-            ShowRecent();
+            RecentChanged();
         });
     }
 
@@ -1017,8 +1019,27 @@ public sealed partial class MainWindow : Window
             return;
         settings.Forget(path);
         SaveSettings();
-        ShowRecent();
+        RecentChanged();
     });
+
+    // Takes every page off the recent pages, once the settings are read, and saves them.
+    private void ClearRecent() => Fire(async () =>
+    {
+        await settingsRead;
+        if (settings.RecentPages.Count == 0)
+            return;
+        settings.ForgetAll();
+        SaveSettings();
+        RecentChanged();
+    });
+
+    // File > Open Recent lists the recent pages, so the menus are built again with them, then the start page shows them.
+    private void RecentChanged()
+    {
+        Menus = BuildMenus();
+        RefreshMenus();
+        ShowRecent();
+    }
 
     // "Don't show again" was ticked or cleared: saved once the settings are read, so the reading doesn't undo it.
     private void ShowStartPageAtStartup(bool show) => Fire(async () =>
@@ -1812,6 +1833,7 @@ public sealed partial class MainWindow : Window
             [
                 new MenuCommand(Words.Get(TextKeys.ItemNewPage), () => Fire(NewPageAsync), Ctrl(Key.N)),
                 new MenuCommand(Words.Get(TextKeys.ItemOpen), () => Fire(ChooseAndOpenAsync), Ctrl(Key.O)),
+                OpenRecentMenu(),
                 new MenuSeparator(),
                 new MenuCommand(Words.Get(TextKeys.ItemSave), () => Fire(SaveAsync), Ctrl(Key.S), () => OnPage() && (HasUnsavedChanges || tab.Page.IsUntitled)),
                 new MenuCommand(Words.Get(TextKeys.ItemSaveAs), () => Fire(() => ChooseAndSaveAsAsync(tab)), Ctrl(Key.S, KeyModifiers.Shift), OnPage),
@@ -1848,6 +1870,23 @@ public sealed partial class MainWindow : Window
             ]),
         ];
     }
+
+    // The recent pages, then Clear Recent. Each is named by its file, then its folder, since many sites have an
+    // index.html; a menu too narrow for the whole of it cuts the folder, not the name.
+    private AppMenuGroup OpenRecentMenu()
+    {
+        List<MenuEntry> entries = [.. settings.RecentPages.Select(page => new MenuCommand(RecentTitle(page), () => Fire(() => OpenAsync(page))))];
+        if (entries.Count > 0)
+            entries.Add(new MenuSeparator());
+        entries.Add(new MenuCommand(Words.Get(TextKeys.ItemClearRecent), ClearRecent, IsEnabled: () => settings.RecentPages.Count > 0));
+        return new AppMenuGroup(Words.Get(TextKeys.ItemOpenRecent), entries);
+    }
+
+    /// <summary>A recent page as File > Open Recent names it: its file, then its folder.</summary>
+    internal static string RecentTitle(string page) =>
+        (Path.GetFileName(page), Path.GetDirectoryName(page)) is ({ Length: > 0 } name, { Length: > 0 } folder)
+            ? Words.Get(TextKeys.ItemRecentPage, name, folder)
+            : page;
 
     // The global menu bar holds a copy of the menus, so it's filled again whenever what's enabled or checked changes.
     // Menus is null only while the constructor builds it.
