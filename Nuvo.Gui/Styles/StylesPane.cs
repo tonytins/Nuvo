@@ -9,7 +9,7 @@ using Nuvo.Core.Styles;
 namespace Nuvo.Gui.Styles;
 
 /// <summary>
-/// The Styles group, after Dreamweaver's CSS Styles panel: the rules that style the chosen element, as the design view
+/// The Styles group: the rules that style the chosen element, as the design view
 /// applies them, most important first, each with where it's from. It only shows; rules are changed in their files.
 /// Stylesheets that weren't read, such as ones on the web, are named, since the design view draws without them.
 /// </summary>

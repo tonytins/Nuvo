@@ -12,7 +12,7 @@ using Nuvo.Core.Structure;
 namespace Nuvo.Gui.Properties;
 
 /// <summary>
-/// The Properties panel, after Dreamweaver's: what the text the caret or selection is in is, in two rows. The first
+/// The Properties panel: what the text the caret or selection is in is, in two rows. The first
 /// has Format, which makes its paragraph a heading or the like, Strong and Emphasis, alignment, and Link, its link's
 /// address; the second, which the arrow at the right hides, has lists and the link's Target.
 /// </summary>
@@ -86,7 +86,7 @@ public sealed class PropertiesPane : Border
         moreButton = new Button { Content = moreIcon, Padding = new Thickness(6, 4), VerticalAlignment = VerticalAlignment.Top };
         moreButton.Click += (_, _) => ShowsMore = !ShowsMore;
 
-        // Link at the right of the first row and Target under it, their boxes lined up, as Dreamweaver has them; what's
+        // Link at the right of the first row and Target under it, their boxes lined up, since Target belongs to the link; what's
         // at the left wraps in its own column when the window is narrow.
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto") };
         Place(grid, Row(Field(Words.Get(TextKeys.PropertiesFormat), FormatBox), Group(StrongButton, EmphasisButton), Group([.. alignButtons.Values])), 0, 0);
@@ -355,7 +355,7 @@ public sealed class PropertiesPane : Border
         return group;
     }
 
-    // A label and its control, side by side, as Dreamweaver lays out Properties.
+    // A label and its control, side by side, so a row of fields stays one line high.
     private static StackPanel Field(string label, Control control) => new()
     {
         Orientation = Orientation.Horizontal,

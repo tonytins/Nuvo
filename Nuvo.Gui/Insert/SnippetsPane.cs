@@ -8,7 +8,7 @@ using Nuvo.Core.Editing;
 namespace Nuvo.Gui.Insert;
 
 /// <summary>
-/// The Snippets group, after Dreamweaver's: ready-made blocks, each put in after the block the caret is in by a
+/// The Snippets group: ready-made blocks, each put in after the block the caret is in by a
 /// double-click, Enter, or the Insert button. The pane only asks; the window makes each insertion through
 /// <see cref="Insert"/>.
 /// </summary>

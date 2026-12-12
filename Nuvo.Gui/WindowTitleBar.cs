@@ -12,7 +12,7 @@ using Avalonia.VisualTree;
 namespace Nuvo.Gui;
 
 /// <summary>
-/// Nuvo's title bar, which is also its toolbar: Roundhouse's coloured bar, VentureOS's blue running into its teal,
+/// Nuvo's title bar, which is also its toolbar: a coloured bar, blue running into teal,
 /// with the <see cref="Start"/> items at the left and the <see cref="End"/> items at the right. It shows no title: the
 /// page's name is in its tab, and the window's own title still names it to the taskbar. Where the desktop allows (<see cref="TitleBars.Merges()"/>), it's the window's title bar; otherwise it sits
 /// under the window manager's. Its window buttons are each platform's own: macOS's and Windows' systems draw theirs
@@ -44,7 +44,8 @@ public sealed class WindowTitleBar : Border
     private bool macButtonsCentred;
 
     /// <summary>
-    /// Roundhouse's blue into teal: exact colors, the same on light and dark, since the bar is the app's mark. The
+    /// Blue into teal, from Passenger IDE (https://github.com/Zaneris/passenger, no relation) by way of
+    /// Roundhouse: exact colors, the same on light and dark, since the bar is the app's mark. The
     /// start page's header wears it too.
     /// </summary>
     public static LinearGradientBrush MarkBrush() => new()

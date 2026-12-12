@@ -38,8 +38,8 @@ public sealed record SettingsProblem(SettingsProblemKind Kind, string Path, stri
 /// Nuvo starts with no page named.
 /// </summary>
 /// <remarks>
-/// <para>Kept as XML: <c>&lt;Nuvo version="1"&gt;&lt;Start showAtStartup="true"/&gt;&lt;Recent path="…"/&gt;…&lt;/Nuvo&gt;</c>,
-/// after Roundhouse's settings. A newer Nuvo may add to it, so an element or attribute this doesn't know is kept and
+/// <para>Kept as XML: <c>&lt;Nuvo version="1"&gt;&lt;Start showAtStartup="true"/&gt;&lt;Recent path="…"/&gt;…&lt;/Nuvo&gt;</c>.
+/// A newer Nuvo may add to it, so an element or attribute this doesn't know is kept and
 /// written back. Reading never throws: a file this can't use gives the defaults and a problem to report, and isn't
 /// saved over, so neither a newer Nuvo's settings nor a hand-edited file with a slip in it is lost. Entries this can't
 /// use in a file it can read are skipped, and said so, and the rest is saved as usual.</para>

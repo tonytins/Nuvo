@@ -29,7 +29,7 @@ using TextMateSharp.Grammars;
 namespace Nuvo.Gui;
 
 /// <summary>
-/// Nuvo's window: Roundhouse's blue bar as the toolbar, the page in Design, Code, or Split view, and a status bar.
+/// Nuvo's window: the blue bar as the toolbar, the page in Design, Code, or Split view, and a status bar.
 /// It's the glue; what doesn't need a window belongs in Nuvo.Core.
 /// </summary>
 public sealed partial class MainWindow : Window
@@ -67,8 +67,8 @@ public sealed partial class MainWindow : Window
     private (int Index, string Name, int Edit)? inspectedEdit;
     // Set while a click in the design view chooses an element, which needn't be scrolled to: it's under the pointer.
     private bool choosingInDesign;
-    // The tag selector's elements, outermost first, in the structure they're from, so choosing one of them keeps the
-    // rest, as Dreamweaver's does.
+    // The tag selector's elements, outermost first, in the structure they're from, so choosing an outer one keeps the
+    // inner ones, and the way back to them.
     private IReadOnlyList<int> tagPath = [];
     private PageStructure? tagPathIn;
     private bool choosingFromTagPath;
@@ -283,7 +283,7 @@ public sealed partial class MainWindow : Window
         PageTabs.CloseTab = closing => Fire(() => CloseTabAsync(closing));
         Closing += OnClosing;
 
-        // Design, as FrontPage and Dreamweaver start.
+        // Design first: the page is what's opened to be seen.
         view = PageView.Design;
         ShowView();
         ShowSides();
@@ -1276,7 +1276,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// How the tag selector names an element, after Dreamweaver: its tag, with its id after <c>#</c> and its classes
+    /// How the tag selector names an element: its tag, with its id after <c>#</c> and its classes
     /// after dots, as CSS selects them.
     /// </summary>
     internal static string TagLabel(PageElement element)
@@ -1375,7 +1375,7 @@ public sealed partial class MainWindow : Window
     private void MakeEmphasis() => Enqueue((read, anchor, caret) => Formatted(FormatEdits.Toggle(read, anchor, caret, "em", FormatEdits.Emphasis)));
 
     // Makes the selection a link, or, in one already, chooses it; either way the Properties panel's Link then has the
-    // keyboard for its address, after Dreamweaver's.
+    // keyboard for its address.
     private void MakeLink() => Enqueue((read, anchor, caret) =>
     {
         focusLinkOnRead = true;

@@ -24,7 +24,7 @@ public sealed class SiteFolderException(string folder, Exception inner)
 }
 
 /// <summary>
-/// The files beside a page, after Dreamweaver's Files panel: its folder and the folders in it, as a list of rows,
+/// The files beside a page: its folder and the folders in it, as a list of rows,
 /// folders first, each followed by what's in it. A page can be opened from anywhere, even a home folder, so the listing
 /// stops at <see cref="MaximumFiles"/> and <see cref="MaximumDepth"/>; it walks the folders without recursion, and
 /// doesn't follow links to folders, which can loop.

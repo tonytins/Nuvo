@@ -9,7 +9,7 @@ using FluentIcons.Common;
 namespace Nuvo.Gui.Tabs;
 
 /// <summary>
-/// The tabs over the page, after Dreamweaver's and FrontPage's document tabs: one for each page open, named by its
+/// The tabs over the page: one for each page open, named by its
 /// file, with a dot while it has unsaved changes and × to close it. A click shows a tab; a middle click closes it.
 /// The bar only asks; the window shows and closes tabs through <see cref="Choose"/> and <see cref="CloseTab"/>.
 /// Too many to fit scroll sideways. Nothing in it takes the keyboard, so typing goes on in the page.

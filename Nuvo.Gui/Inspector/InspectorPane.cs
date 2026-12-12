@@ -8,7 +8,7 @@ using Nuvo.Core.Structure;
 namespace Nuvo.Gui.Inspector;
 
 /// <summary>
-/// The chosen element's attributes, after Roundhouse's inspector: each can be set, removed, or added. The pane only
+/// The chosen element's attributes: each can be set, removed, or added. The pane only
 /// asks; the window makes each change to the page's text, through <see cref="SetAttribute"/>, <see cref="AddAttribute"/>, and
 /// <see cref="RemoveAttribute"/>, and shows the element again once the page has been read.
 /// </summary>

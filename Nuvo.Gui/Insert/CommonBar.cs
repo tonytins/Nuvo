@@ -19,7 +19,7 @@ public enum CommonPiece
 }
 
 /// <summary>
-/// The Insert buttons in the title bar, after the Common category of Dreamweaver's Insert bar: a button for each piece
+/// The Insert buttons in the title bar: a button for each piece
 /// of markup used most, put in at the caret, in any view. They only ask; the window makes each insertion through
 /// <see cref="Insert"/>. They don't take the keyboard, so typing goes on in the page.
 /// </summary>

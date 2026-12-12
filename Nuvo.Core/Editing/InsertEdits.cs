@@ -36,7 +36,7 @@ public sealed record HtmlPiece(string Html, int SelectStart, int SelectLength)
 }
 
 /// <summary>
-/// The edits that put new markup in a page from the design view, after Dreamweaver's Insert bar: inline pieces, such as
+/// The edits that put new markup in a page from the design view: inline pieces, such as
 /// a line break or an image, at the caret, and blocks, such as a table, after the block the caret is in. Each is one
 /// insertion: nothing already in the page changes, so every tag stays as it's written.
 /// </summary>

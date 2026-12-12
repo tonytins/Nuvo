@@ -10,7 +10,7 @@ using FluentIcons.Common;
 namespace Nuvo.Gui.Tabs;
 
 /// <summary>
-/// The start page, shown in the Start tab, after Dreamweaver's: a card with Nuvo's mark and version over two columns,
+/// The start page, shown in the Start tab: a card with Nuvo's mark and version over two columns,
 /// the recent pages to open and what to begin, and "Don't show again" along the bottom. It only asks; the window opens
 /// and makes pages through <see cref="OpenRecent"/>, <see cref="OpenOther"/>, and <see cref="NewBlank"/>.
 /// </summary>

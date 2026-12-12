@@ -6,7 +6,7 @@ using Avalonia.Input;
 namespace Nuvo.Gui.Panels;
 
 /// <summary>
-/// <see cref="PanelGroup"/>s stacked one above another, after Dreamweaver MX's panel column. Open groups share the
+/// <see cref="PanelGroup"/>s stacked one above another. Open groups share the
 /// height by their weights, and a minimized one shrinks to its title row. With every group minimized, only the title
 /// rows are left, at the top; hiding the whole stack is its edge tab's job, not the groups'.
 /// </summary>

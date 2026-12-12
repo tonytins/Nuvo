@@ -12,7 +12,7 @@ public sealed class PageDocument
     public const long MaximumSize = 8 * 1024 * 1024;
 
     /// <summary>
-    /// What a new page starts as: an empty paragraph, as FrontPage's, so there's a line to type on and a block to put
+    /// What a new page starts as: an empty paragraph, so there's a line to type on and a block to put
     /// things after. Its <c>&amp;nbsp;</c> is the placeholder typing and inserting replace.
     /// </summary>
     public const string BlankPage = """

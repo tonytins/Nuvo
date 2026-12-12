@@ -1,5 +1,5 @@
 <!--
-  The look of WindowTitleBar, Roundhouse's coloured bar, and the frame Avalonia draws around the window where the bar
+  The look of WindowTitleBar, the coloured bar, and the frame Avalonia draws around the window where the bar
   is its title bar on Linux. From Roundhouse.
 -->
 <Styles xmlns="https://github.com/avaloniaui"
@@ -25,7 +25,7 @@
   </Styles.Resources>
 
   <!--
-    The window buttons Nuvo draws on Linux, Windows-style after Depot's: the bar's full height, square, with white
+    The window buttons Nuvo draws on Linux, Windows-style: the bar's full height, square, with white
     glyphs on the bar's colour and Windows 11's close red under the pointer. macOS and Windows draw their own.
   -->
   <Style Selector="local|WindowTitleBar Button.caption">

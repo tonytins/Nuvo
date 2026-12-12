@@ -4,7 +4,7 @@ namespace Nuvo.Core.Editing;
 public sealed record Snippet(string Key, HtmlPiece Piece);
 
 /// <summary>
-/// The markup the design view inserts: the Common bar's pieces, after Dreamweaver's Insert bar, and the Snippets
+/// The markup the design view inserts: the Common bar's pieces and the Snippets
 /// group's blocks. Each says what its content is (a table, a figure, a quotation), never only how it looks. Empty
 /// content is <c>&amp;nbsp;</c>, left selected, so the block is drawn and what's typed next replaces it; there are no
 /// placeholder words to delete, or to translate.

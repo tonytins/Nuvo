@@ -9,7 +9,7 @@ using FluentIcons.Common;
 namespace Nuvo.Gui.Panels;
 
 /// <summary>
-/// One group in a <see cref="PanelStack"/>, after Dreamweaver MX's panel groups: a title row over its content. Clicking
+/// One group in a <see cref="PanelStack"/>, a title row over its content. Clicking
 /// the title minimizes the group to that row, or opens it again; the caret beside the title says which it is.
 /// </summary>
 public sealed class PanelGroup : DockPanel

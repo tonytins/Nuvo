@@ -9,7 +9,7 @@ using Nuvo.Gui.Menus;
 
 namespace Nuvo.Gui.Tests;
 
-/// <summary>The bottom panel under the page, shown in Design and Split views, after Dreamweaver's Properties.</summary>
+/// <summary>The bottom panel under the page, shown in Design and Split views.</summary>
 public sealed class BottomTests
 {
     private static RowDefinitions Rows(MainWindow window) => window.PageColumn.RowDefinitions;
