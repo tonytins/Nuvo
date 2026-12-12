@@ -203,19 +203,18 @@ public sealed class StartPageTests
         window.BeginOnStartPage();
         await window.SettingsSettledAsync();
         var first = window.StartView.RecentButtons[0];
-        first.Focus();
 
+        // With the settings read, the key takes the page off and moves the keyboard at once. Where the keyboard is
+        // is checked straight after, before anything's awaited: meanwhile, another test's window can take it.
         first.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Delete });
-        await window.SettingsSettledAsync();
-
-        Assert.Equal([about], window.RecentPages);
         Assert.True(window.StartView.RecentButtons[0].IsFocused);
+        await window.SettingsSettledAsync();
+        Assert.Equal([about], window.RecentPages);
 
         window.StartView.RecentButtons[0].RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Back });
-        await window.SettingsSettledAsync();
-
-        Assert.Empty(window.RecentPages);
         Assert.True(window.StartView.OpenButton.IsFocused);
+        await window.SettingsSettledAsync();
+        Assert.Empty(window.RecentPages);
     });
 
     [Fact]
