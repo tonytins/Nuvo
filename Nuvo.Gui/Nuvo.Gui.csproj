@@ -9,6 +9,8 @@
     <AssemblyName>Nuvo</AssemblyName>
     <RootNamespace>Nuvo.Gui</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The placeholder icon, on Windows' Nuvo.exe; the window wears the same one. -->
+    <ApplicationIcon>Assets/icons/nuvo.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- The version comes from GitInfo.txt alone, never from a tag or a branch's name. -->
     <GitIgnoreTagVersion>true</GitIgnoreTagVersion>
@@ -42,6 +44,10 @@
   <ItemGroup>
     <!-- Nuvo's words, read beside the app so a label changes without a rebuild. -->
     <None Include="uitext\**\*.cst" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/icons/nuvo.ico" />
   </ItemGroup>
 
   <ItemGroup>

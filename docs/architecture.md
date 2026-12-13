@@ -118,4 +118,10 @@ A new test project goes under `tests/`, named after the project it covers.
   each commit since the file last changed. Patches go in feature bands (`1xx`, `2xx`, ...); a new band starts by
   changing the file to its first number, such as `0.1.200`.
 - `dotnet-tools.json` pins the local .NET tools: Stryker.NET, for mutation testing `Nuvo.Core`, set up by
-  `tests/Nuvo.Core.Tests/stryker-config.json`. See [Contributing](../CONTRIBUTING.md#mutation-testing).
+  `tests/Nuvo.Core.Tests/stryker-config.json`. See [Contributing](../CONTRIBUTING.md#mutation-testing). And
+  [PupNet Deploy](https://github.com/kuiperzone/PupNet-Deploy), which makes the packages.
+- `deploy/` holds what packaging needs: `nuvo.pupnet.conf`, the desktop entry and AppStream metainfo it fills in,
+  `pgmk-publish.sh` and `pgmk-publish.bat`, which build pgmk into the package beside Nuvo, and `package.sh` and
+  `package.ps1`, which run PupNet at GitInfo's version. See [Contributing](../CONTRIBUTING.md#packaging).
+- `Nuvo.Gui/Assets/icons/` holds the icon, a placeholder until Nuvo has a logo: `nuvo.svg`, and the PNGs and ICO
+  `render.sh` draws from it. The ICO is the window's icon and Windows' `Nuvo.exe`'s; packages take the rest.

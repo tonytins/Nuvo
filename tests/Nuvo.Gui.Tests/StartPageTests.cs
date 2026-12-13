@@ -202,6 +202,9 @@ public sealed class StartPageTests
         window.Show();
         window.BeginOnStartPage();
         await window.SettingsSettledAsync();
+        // Laid out, as a page someone presses keys on is: until then, the list's buttons aren't in the window, and
+        // can't take the keyboard. Without it, this passed only when an earlier test had laid out a window.
+        window.UpdateLayout();
         var first = window.StartView.RecentButtons[0];
 
         // With the settings read, the key takes the page off and moves the keyboard at once. Where the keyboard is

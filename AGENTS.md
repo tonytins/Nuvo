@@ -23,7 +23,9 @@ hand rather than all of them.
 - `PageMake`: `pgmk`, the Swift renderer the Design view draws with, in a process of its own.
 - `templates/`: Core 1 and Core 2, site templates under the Unlicense that double as pgmk's benchmarks.
 - `tests/`: one test project per project it covers, named after it.
-- `docs/`: the explanations. `GitInfo.txt`: the base version. `dotnet-tools.json`: the local tools, Stryker.NET.
+- `deploy/`: the packages, made with PupNet Deploy. `Nuvo.Gui/Assets/icons/`: the icon, drawn from `nuvo.svg`.
+- `docs/`: the explanations. `GitInfo.txt`: the base version. `dotnet-tools.json`: the local tools, Stryker.NET
+  and PupNet Deploy.
 
 Never commit build output (`bin/`, `obj/`, `TestResults/`, `artifacts/`, `StrykerOutput/`).
 
@@ -142,8 +144,8 @@ Trust the reader and what's in front of them. Say what happened, in as few words
 Approved: Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent2, Avalonia.Fonts.Inter, and
 AvaloniaUI.DiagnosticsSupport (debug builds only); Avalonia.AvaloniaEdit and AvaloniaEdit.TextMate; CSTNet; Html
 Agility Pack (HtmlAgilityPack); FluentIcons.Avalonia; GitInfo; NLog (in `Nuvo.Gui` only); xunit.v3,
-Avalonia.Headless, and Avalonia.Skia for tests; and Stryker.NET (dotnet-stryker), a local tool for mutation
-testing. For `PageMake`: raylib-swift, swift-log, and the Liberation fonts (SIL OFL 1.1), whose license sits beside
+Avalonia.Headless, and Avalonia.Skia for tests; Stryker.NET (dotnet-stryker), a local tool for mutation
+testing; and PupNet Deploy (KuiperZone.PupNet), a local tool for packaging. For `PageMake`: raylib-swift, swift-log, and the Liberation fonts (SIL OFL 1.1), whose license sits beside
 them.
 The owner's own packages (published by `tonytins`) are approved too. Anything else needs the owner's approval.
 Bump versions in a change of their own.

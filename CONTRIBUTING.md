@@ -61,6 +61,30 @@ Read the report knowing two limits:
 There's no target score. Use the report to find code whose tests would miss a mistake, and write a test that fails
 with the mistake made.
 
+## Packaging
+
+[PupNet Deploy](https://github.com/kuiperzone/PupNet-Deploy), a local tool, makes Nuvo's packages for Linux and
+Windows from `deploy/nuvo.pupnet.conf`. Run it through `deploy/package.sh` (or `deploy\package.ps1` on Windows),
+which gives it the version GitInfo gives the commit, and name the kind of package with `-k`:
+
+```sh
+deploy/package.sh -k deb        # also appimage, rpm, flatpak, zip, or gz
+deploy\package.ps1 -k setup     # Windows, with Inno Setup's iscc on the PATH
+```
+
+Packages land in `artifacts/packages`. Each kind needs its own tool on the machine: `dpkg-deb` for a `.deb`,
+`rpmbuild` for an RPM, `appimagetool` for an AppImage, `flatpak-builder` for a Flatpak. PupNet's README lists
+them.
+
+After publishing Nuvo, PupNet runs `deploy/pgmk-publish.sh` (`pgmk-publish.bat` on Windows), which builds pgmk with
+Swift and puts it beside Nuvo with its bundle of fonts, so packaging needs the Swift toolchain too. pgmk is built for
+the machine's own architecture, so package on the architecture you're packaging for; asking for another with `-r`
+fails. On Linux, Swift's standard library is linked into pgmk, so the package needs no Swift runtime.
+
+In a container without FUSE, set `APPIMAGE_EXTRACT_AND_RUN=1` for `appimagetool` to run.
+
+macOS isn't packaged yet: PupNet doesn't make macOS apps.
+
 ## What a change needs
 
 Read [Principles](docs/principles.md) first. Nuvo opens pages nobody controls, so a change mustn't crash it, lose

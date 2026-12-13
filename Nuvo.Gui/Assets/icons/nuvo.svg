@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Nuvo's placeholder icon, until it has a logo: the start page's "N" mark, white on the title bar's blue running
+  into teal (#3584E4 to #2190A4, WindowTitleBar.MarkBrush). The tile leaves a margin so it sits at the size of
+  other apps' icons. The PNGs and the ICO beside it are drawn from this file by render.sh.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3584E4"/>
+      <stop offset="1" stop-color="#2190A4"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="184" fill="url(#bar)"/>
+  <path fill="#FFFFFF" d="M300 744V280H404L620 596V280H724V744H620L404 428V744Z"/>
+</svg>

@@ -8,6 +8,13 @@
         "dotnet-stryker"
       ],
       "rollForward": false
+    },
+    "kuiperzone.pupnet": {
+      "version": "1.10.0",
+      "commands": [
+        "pupnet"
+      ],
+      "rollForward": false
     }
   }
 }
