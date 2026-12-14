@@ -3,11 +3,10 @@
 PageMake's program, `pgmk`, lays out and draws a page for Nuvo's design view with
 [raylib-swift](https://github.com/tonytins/raylib-swift), writes the picture as a PNG, and reports as JSON where it
 drew every element and every character. That map is what lets the design view say which element and which character
-are under the mouse, which HtmlRenderer, the design view's renderer before it, kept to itself.
+are under the mouse.
 
-It began as [Depot](https://github.com/tonytins/Depot)'s `depot-render`, without Hudini, and it's early: it draws
-blocks, lines of text, lists, tables, and images, styled by CSS, the page's own and a built-in stylesheet after
-browsers'. Nuvo's design view draws with it.
+It draws blocks, lines of text, lists, tables, and images, styled by CSS, the page's own and a built-in stylesheet.
+Nuvo's design view draws with it.
 
 It runs in its own process, so a page that's too much for it costs a picture, not Nuvo's window. It never reads
 anything from the web: it draws only what the request carries, and the image files it names.
@@ -85,8 +84,8 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
   `position`, `top`, `right`, `bottom`, `left`, and `z-index`; `box-shadow`; `border-spacing`; and `vertical-align` on cells. Anything else is
   skipped.
 - **Fonts:** the Liberation fonts (SIL OFL 1.1), Serif, Sans, and Mono, each regular, bold, italic, and bold italic.
-  They match the widths of Times New Roman, Arial, and Courier New, so pages of FrontPage's and Dreamweaver's day wrap
-  where they did. A `font-family` is drawn in the first family in it that's known, such as Verdana as Sans; one with
+  They match the widths of Times New Roman, Arial, and Courier New. A `font-family` is drawn in the first family in
+  it that's known, such as Verdana as Sans; one with
   none known is drawn in Serif, as browsers' default. The generic `monospace` is drawn at 13 pixels where other text
   is 16, as browsers draw it.
 

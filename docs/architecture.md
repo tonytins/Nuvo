@@ -80,9 +80,8 @@ side's edge, hides either side. The status bar counts the page's warnings, and a
 
 ## PageMake
 
-`pgmk` began as [Depot](https://github.com/tonytins/Depot)'s `depot-render` and replaced HtmlRenderer. It reads one
-JSON request per line and answers each with a map; its [README](../PageMake/README.md) covers the requests, the CSS
-it reads, and its limits.
+`pgmk` reads one JSON request per line and answers each with a map; its [README](../PageMake/README.md) covers the
+requests, the CSS it reads, and its limits.
 
 In `Sources/PageMake`:
 

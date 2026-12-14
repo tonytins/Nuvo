@@ -20,7 +20,7 @@ public struct Face: Hashable, Sendable {
     }
 
     /// The bundled file it's drawn from. The Liberation fonts match the widths of Times New Roman, Arial, and
-    /// Courier New, which most pages of FrontPage's and Dreamweaver's day ask for, so lines wrap where they did.
+    /// Courier New, so text uses the same metrics across the supported font families.
     var fileName: String {
         let family = switch family {
         case .serif: "Serif"

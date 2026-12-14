@@ -1,9 +1,7 @@
 # Review Guide
 
-Use this checklist when reviewing a change to Nuvo. It follows
-[VentureOS's](https://github.com/tonytins/VentureOS/blob/main/REVIEW.md) and
-[Depot's](https://github.com/tonytins/Depot/blob/main/REVIEW.md), with checks for a designer that edits HTML in
-place. The rules it checks against are in [AGENTS.md](AGENTS.md).
+Use this checklist when reviewing a change to Nuvo. It checks a designer that edits HTML in place. The rules it
+checks against are in [AGENTS.md](AGENTS.md).
 
 ## Before reviewing
 

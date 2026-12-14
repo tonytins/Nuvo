@@ -1,7 +1,7 @@
 // swift-tools-version: 6.3
 
 // PageMake's pgmk lays out and draws a page for Nuvo's design view with raylib, and says where it drew each
-// element and character. It began as Depot's depot-render, without Hudini, which draws interfaces rather than pages.
+// element and character.
 
 import PackageDescription
 

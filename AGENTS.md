@@ -1,8 +1,7 @@
 # Project Guidelines
 
-Nuvo is a website designer in the spirit of FrontPage and Dreamweaver. It edits `.html` files by changing their
-text in place, and its Design view is WYSIWYM: it shows what a page means, drawn close to a browser, not a
-browser's exact picture.
+Nuvo is a website designer. It edits `.html` files by changing their text in place, and its Design view is WYSIWYM:
+it shows what a page means, drawn close to a browser, not a browser's exact picture.
 
 This file holds the rules every change follows. The explanations are in `docs/`; read the page for the work at
 hand rather than all of them.
@@ -119,8 +118,8 @@ and avoid padding.
 
 ## Design Language
 
-Nuvo's own, borrowing from the [Venture Design Language](https://github.com/tonytins/VentureOS/tree/main/docs/design-language).
-When the two differ, follow Nuvo's and write the decision down in [docs/design-language.md](docs/design-language.md).
+Nuvo's rules come first. Follow Nuvo's own design language and write decisions in
+[docs/design-language.md](docs/design-language.md).
 
 - The title bar is the toolbar, in blue running into teal, with only what's used constantly; the rest goes in menus.
 - Window buttons follow the platform; on Linux, Nuvo draws them at the bar's right end.
@@ -172,9 +171,9 @@ rules, [docs/architecture.md](docs/architecture.md) and this file's Layout for w
 [docs](docs/README.md) for what they explain, [CONTRIBUTING](CONTRIBUTING.md) for building
 and checking, and [PageMake/README.md](PageMake/README.md) for what pgmk reads and draws.
 
-Write docs and code comments in Nuvo's own terms. Name an inspiration once, at the start, then describe Nuvo as
-itself, not as FrontPage, Dreamweaver, a browser, or Venture with differences. As with the voice, trust the reader:
-anyone who knows those tools will recognize the design and visual language without being reminded.
+Write docs and code comments in Nuvo's own terms. Credit inspirations once in a dedicated Credits section or
+changelog, then describe Nuvo itself. Credit a directly derived implementation beside that code. As with the voice,
+trust the reader: someone familiar with the relevant work can recognize its influence without repeated mention.
 
 State breaking changes, dependency changes, and anything you couldn't verify in the commit message. If you notice a
 risk outside your task, report it rather than fixing it quietly.

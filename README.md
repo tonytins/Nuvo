@@ -11,8 +11,7 @@
   WYSIWYM, code split, properties editor
 </p>
 
-Nuvo is a website designer in the spirit of FrontPage and Dreamweaver, named in homage to
-[Nvu](https://en.wikipedia.org/wiki/Nvu), Mozilla's short-lived editor. It runs on Linux, macOS, and Windows.
+Nuvo is an open-source website designer for Linux, macOS, and Windows.
 
 It edits your HTML in place. Whatever you do in the Design view becomes a change to the page's text, and everything
 it doesn't need to touch, your whitespace, comments, and markup it doesn't understand included, stays exactly as you
@@ -55,6 +54,13 @@ dotnet run --project Nuvo.Gui -- page.html   # Nuvo, opening a page
 - [Templates](docs/templates.md): Core 1 and Core 2, starting points for a site that double as the renderer's
   benchmarks.
 - [Roadmap](docs/roadmap.md): where it's headed.
+
+## Credits
+
+Nuvo's name and goals take inspiration from Nvu, and its design takes inspiration from classic website editors.
+The interface borrows from Venture's design language; Passenger's title-bar colors led to Nuvo's blue-to-teal bar,
+through VentureOS's Roundhouse. Depot supplied the starting ideas for pgmk, the menu model, and several window
+parts. The Core 1 and Core 2 site templates retain inspiration from Core 2.
 
 # License
 

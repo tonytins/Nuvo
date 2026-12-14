@@ -1,11 +1,8 @@
 # Design language
 
-Nuvo has a design language of its own. It borrows from the
-[Venture Design Language](https://github.com/tonytins/VentureOS/tree/main/docs/design-language) where that has
-proven to work, such as its color roles, its plain voice, and the blue title bar of Roundhouse, VentureOS's IDE,
-whose blue comes from [Passenger IDE](https://github.com/Zaneris/passenger) (no relation). its own way, and takes after the website designers it's named for: [Nvu](https://en.wikipedia.org/wiki/Nvu),
-FrontPage, and Dreamweaver. When Nuvo's language and Venture's differ,
-Nuvo's wins, and the decision is written down here.
+Nuvo has a design language of its own. It uses named roles, plain words, a unified title bar and toolbar, and
+platform-native window controls where the desktop provides them. Nuvo's rules come first; inspiration does not
+change the decisions written here.
 
 ## The title bar is the toolbar
 
