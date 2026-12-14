@@ -48,7 +48,7 @@ dotnet run --project Nuvo.Gui -- page.html   # Nuvo, opening a page
 
 - [Architecture](docs/architecture.md): how Nuvo is put together.
 - [Principles](docs/principles.md): why it never crashes, never loses work, and never reformats your page.
-- [Templates](docs/templates.md): Core 1 and Core 2, starting points for a site that double as the renderer's
+- [Templates](docs/templates.md): Blue Ribbon, a starting point for a site that doubles as the renderer's
   benchmarks.
 - [Roadmap](docs/roadmap.md): where it's headed.
 
@@ -62,4 +62,5 @@ The fact I'm able to pull this off with what essentially a _game engine_ blows m
 
 I license this project under the MPL-2.0 - see [LICENSE](LICENSE) for details.
 
-The site templates in [templates](templates) are released into the public domain under the Unlicense; each with their own `LICENSE`.
+The Blue Ribbon template in [templates](templates) is released into the public domain under the
+[Unlicense](templates/blue-ribbon/LICENSE).

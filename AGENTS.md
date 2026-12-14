@@ -20,7 +20,7 @@ hand rather than all of them.
 - `Nuvo.Gui`: the app, in C# with Avalonia (.NET 10). `MainWindow` is the glue.
 - `Nuvo.Core`: everything that doesn't need a window. It never references Avalonia.
 - `PageMake`: `pgmk`, the Swift renderer the Design view draws with, in a process of its own.
-- `templates/`: Core 1 and Core 2, site templates under the Unlicense that double as pgmk's benchmarks.
+- `templates/`: Blue Ribbon, the site template under the Unlicense that doubles as pgmk's benchmark.
 - `tests/`: one test project per project it covers, named after it.
 - `deploy/`: the packages, made with PupNet Deploy. `Nuvo.Gui/Assets/icons/`: the icon, drawn from `nuvo.svg`.
 - `docs/`: the explanations. `GitInfo.txt`: the base version. `dotnet-tools.json`: the local tools, Stryker.NET

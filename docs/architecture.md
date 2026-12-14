@@ -110,7 +110,7 @@ A new test project goes under `tests/`, named after the project it covers.
 
 ## The rest
 
-- `templates/` holds Core 1 and Core 2, the site templates. See [Templates](templates.md).
+- `templates/` holds Blue Ribbon, the site template. See [Templates](templates.md).
 - `Nuvo.slnx` lists the .NET projects. `Directory.Build.props` holds the settings they share: .NET 10, nullable on,
   and warnings as errors.
 - `GitInfo.txt` holds the base version. [GitInfo](https://github.com/devlooped/GitInfo) counts the patch up with

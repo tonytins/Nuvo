@@ -1,47 +1,22 @@
 # Templates
 
-`templates/` holds two site templates, Core 1 and Core 2. Each is plain HTML and CSS, with no scripts or build
-step, and each is released into the public domain under the Unlicense, with its own `LICENSE`. Nuvo itself is under
-the MPL-2.0, but a site made from a template owes nothing to anyone.
+`templates/` holds Blue Ribbon, the bundled site template. It is plain HTML and CSS, with no scripts or build step,
+and it is released into the public domain under the Unlicense with its own `LICENSE`. Nuvo itself is under the
+MPL-2.0, but a site made from the template owes nothing to anyone.
 
 They do two jobs:
 
-- **Starting points.** Each opens with a header, a menu, sample text that says what to replace, and a footer.
-- **Benchmarks for pgmk,** in the spirit of [Acid2](https://en.wikipedia.org/wiki/Acid2): ordinary pages that use
+- **Starting point.** It opens with a header, a menu, sample text that says what to replace, and a footer.
+- **A benchmark for pgmk,** in the spirit of [Acid2](https://en.wikipedia.org/wiki/Acid2): an ordinary page that uses
   the CSS real sites use, which pgmk should draw close to a browser. A change to a template changes what the
   renderer is measured against, so it's worth saying so in the commit.
 
 Nuvo doesn't offer them as templates in the app yet.
 
-## Core 1
+## Blue Ribbon
 
 ```text
-templates/core1/
-  index.html
-  css/core/core.css          layout
-  css/core/device.css        empty media queries, one per kind of screen
-  css/core/default.core.css  colors, and the logo
-  img/logo.png
-```
-
-An HTML5 template in the style of 2010s sites: a fixed logo box overlapping a fixed, shadowed menu bar, centred
-content between a minimum and maximum width, and a footer. It's the page of the Core challenge, which brought pgmk
-up to drawing it close to Firefox and Safari.
-
-What it tests:
-
-- `float` and `clear`, with shrink-to-fit widths and lines shortened beside floats
-- `position: fixed` and `z-index`, with two boxes layered over each other
-- `box-shadow` with two shadows and blur
-- `background-image` from a linked stylesheet, whose `url()` is relative to the sheet
-- `min-width`, `max-width`, percentage widths, and `margin: 0 auto`
-- `@media` queries and `@viewport`, an at-rule browsers no longer read
-- a byte-order mark at the start of the file, and `xmlns` on `<html>`
-
-## Core 2
-
-```text
-templates/core2/
+templates/blue-ribbon/
   index.html  about.html  404.html
   css/core.css          layout
   css/default.core.css  colors: dark, or light where the reader's system asks for it
@@ -61,12 +36,11 @@ What it tests:
 - `rgba()` colors, and a shadow blurred in `em`
 - `align` and `width` attributes, which old pages lean on
 
-## How pgmk draws them
+## How pgmk draws it
 
 | Template | Draws close to a browser? | What's off |
 | --- | --- | --- |
-| Core 1 | Yes | A fixed box is drawn where it is on an unscrolled page, so it scrolls away. |
-| Core 2 | Partly | pgmk doesn't read `vh` units or flexbox, so the footer's columns stack, and the footer sits over the content instead of below it. It applies every `@media` block that may be for screens, so it draws the light colors. `sticky` is drawn as `relative`. |
+| Blue Ribbon | Partly | pgmk doesn't read `vh` units or flexbox, so the footer's columns stack, and the footer sits over the content instead of below it. It applies every `@media` block that may be for screens, so it draws the light colors. `sticky` is drawn as `relative`. |
 
 To draw one, open it in Nuvo's Design view, or send it to pgmk as [PageMake's README](../PageMake/README.md)
 describes. To compare, open the same page in Firefox and Safari at the same width.

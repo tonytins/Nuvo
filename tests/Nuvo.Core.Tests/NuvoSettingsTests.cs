@@ -148,7 +148,7 @@ public sealed class NuvoSettingsTests
             <Nuvo version="1" theme="dark">
               <Start showAtStartup="false" layout="wide"/>
               <Recent path="{page}" pinned="true"/>
-              <Templates><Template name="Core 1"/></Templates>
+              <Templates><Template name="Blue Ribbon"/></Templates>
             </Nuvo>
             """);
         var (settings, problem) = NuvoSettings.Read(path);
@@ -161,7 +161,7 @@ public sealed class NuvoSettingsTests
         Assert.Contains("theme=\"dark\"", saved, StringComparison.Ordinal);
         Assert.Contains("layout=\"wide\"", saved, StringComparison.Ordinal);
         Assert.Contains("pinned=\"true\"", saved, StringComparison.Ordinal);
-        Assert.Contains("<Template name=\"Core 1\" />", saved, StringComparison.Ordinal);
+        Assert.Contains("<Template name=\"Blue Ribbon\" />", saved, StringComparison.Ordinal);
         var (again, _) = NuvoSettings.Read(path);
         Assert.False(again.ShowStartPage);
         Assert.Equal(2, again.RecentPages.Count);
