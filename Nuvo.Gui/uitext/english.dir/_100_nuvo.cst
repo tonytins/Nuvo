@@ -143,7 +143,7 @@ status renderer timed out ^pgmk was stopped after %s seconds.^
 status unexpected ^Something went wrong: %s^
 
 // Why a page couldn't be opened or saved
-page missing ^There's no file at %s.^
+page missing ^%s not found.^
 page unreadable ^Couldn't read %s: %s^
 page too large ^%s is larger than %s.^
 page not text ^%s isn't a text file.^
