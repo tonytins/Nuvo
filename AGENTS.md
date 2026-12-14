@@ -56,7 +56,9 @@ export DISPLAY=:99
 The version comes from GitInfo: `GitInfo.txt`'s version, its patch counting up with each commit since the file last
 changed. Patches go in feature bands (`1xx`, `2xx`, ...); start a band by changing the file to its first number.
 
-## Design Process
+## Golden Rules
+
+### Design Process
 
 - **Iterate.** A first design or name is a draft. Rebuild clumsy parts as understanding improves.
 - **Ask when a decision is open**, and explain the reasoning behind what you suggest. A request that starts a
@@ -64,7 +66,7 @@ changed. Patches go in feature bands (`1xx`, `2xx`, ...); start a band by changi
 - **Keep it simple.** The simplest approach that does what a web designer needs wins.
 - **Say what you're unsure of**: assumptions, unverified behavior, and what needs testing.
 
-## Never Crash (Outranks Feature Work)
+### Never Crash (Outranks Feature Work)
 
 Nuvo opens pages nobody controls. A crash takes every unsaved change with it, so fix a crash before building on it.
 
@@ -81,7 +83,7 @@ Nuvo opens pages nobody controls. A crash takes every unsaved change with it, so
 - pgmk draws in its own process; a renderer that's missing, fails, or times out is reported and restarted.
 - Never fetch from the web to draw a page. pgmk gets only the stylesheets and images beside the page.
 
-## Never Lose Work
+### Never Lose Work
 
 - Saving writes the editor's text exactly, through a temporary file, in the encoding it was opened in, byte-order
   mark included. Text the encoding can't hold is refused with a reason, never replaced with `?`.
@@ -96,7 +98,18 @@ Nuvo opens pages nobody controls. A crash takes every unsaved change with it, so
 - Ask about unsaved changes before a page's tab or the window closes. Opening a page never replaces work: it gets a
   tab of its own.
 
-## What You See Is What You Mean
+### Voice
+
+Trust the reader. Lead with the outcome or decision, explain only what matters, and stop. Use clear, direct language
+and avoid padding.
+
+- State what happened. Don't add a reason when the fact already says it.
+- Give a remedy only when it is not obvious and the reader needs it.
+- Explain uncertainty and trade-offs when they affect a decision.
+- Keep questions for decisions the reader must make.
+- Don't make software or an agent talk about itself.
+
+### What You See Is What You Mean
 
 - Edit meaning, not looks: write `<h2>`, `<strong>`, `<em>`, `<a>`, never `<font>` or an inline `style` that
   imitates a look.
@@ -116,14 +129,16 @@ When the two differ, follow Nuvo's and write the decision down in [docs/design-l
 - Words someone reads go in the table, `uitext/english.dir/_100_nuvo.cst`, with a key in `TextKeys`. Programmer
   errors stay in code.
 
-### Voice
+## Credits
 
-Trust the reader and what's in front of them. Say what happened, in as few words as it takes, and stop.
+Document software in its own terms. Describe what it does and why it exists without repeatedly naming larger works
+that inspired it.
 
-- Don't give reasons. "notes.pdf isn't a web page.", not "Nuvo opens web pages, and notes.pdf isn't one."
-- Don't give a remedy, unless the answer isn't on the screen and nobody could guess it; then keep it short.
-  "pgmk wasn't found. Build it in PageMake, or set PGMK to its path."
-- Don't have Nuvo talk about itself.
+- If another work is a meaningful inspiration, give it credit once in a dedicated `Credits` section or changelog.
+- Do not repeat that credit throughout documentation or code unless it remains necessary for context.
+- Credit directly derived code at the relevant place, such as beside the implementation in a comment.
+- Credit a comparison or adaptation separately when it is useful for understanding an edge case or a direct
+  relationship to the larger work.
 
 ## Code and Tests
 
