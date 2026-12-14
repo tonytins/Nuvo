@@ -60,8 +60,7 @@ changed. Patches go in feature bands (`1xx`, `2xx`, ...); start a band by changi
 ### Design Process
 
 - **Iterate.** A first design or name is a draft. Rebuild clumsy parts as understanding improves.
-- **Ask when a decision is open**, and explain the reasoning behind what you suggest. A request that starts a
-  discussion ("discuss", "brainstorm", a question) gets an answer, not code.
+- **Ask when a decision is open**, and explain the reasoning behind what you suggest. A request that starts a discussion ("discuss", "brainstorm", a question) gets an answer, not code.
 - **Keep it simple.** The simplest approach that does what a web designer needs wins.
 - **Say what you're unsure of**: assumptions, unverified behavior, and what needs testing.
 
@@ -69,14 +68,10 @@ changed. Patches go in feature bands (`1xx`, `2xx`, ...); start a band by changi
 
 Nuvo opens pages nobody controls. A crash takes every unsaved change with it, so fix a crash before building on it.
 
-- No unhandled exception may depend on a file's contents, a path, or user input: no null-forgiving `!` on what can
-  be null, `.First()`, `.Single()`, `.Parse` on outside text, unchecked indexes or `Substring`s, direct casts, or
-  reachable `NotImplementedException`s. Use `TryParse`, `FirstOrDefault`, bounds checks, and pattern matching.
+- No unhandled exception may depend on a file's contents, a path, or user input: no null-forgiving `!` on what can be null, `.First()`, `.Single()`, `.Parse` on outside text, unchecked indexes or `Substring`s, direct casts, or reachable `NotImplementedException`s. Use `TryParse`, `FirstOrDefault`, bounds checks, and pattern matching.
 - Reading HTML never throws on content. What Nuvo can't design is still shown and edited as text.
 - Validate files, arguments, settings, and anything from disk. Check sizes before reading a whole file.
-- Each command handles its own failures, reports them in the window in plain words, and leaves Nuvo running and
-  the document as it was. Never swallow a failure, substitute a silent default, or show a false success. `App`'s
-  handler is a safety net; don't lean on it.
+- Each command handles its own failures, reports them in the window in plain words, and leaves Nuvo running and the document as it was. Never swallow a failure, substitute a silent default, or show a false success. `App`'s handler is a safety net; don't lean on it.
 - Don't block the window. Files and slow work go off Avalonia's thread. Pages are read through `StructureQueue`.
 - Walk trees with an explicit stack, never recursion.
 - pgmk draws in its own process; a renderer that's missing, fails, or times out is reported and restarted.
@@ -84,18 +79,13 @@ Nuvo opens pages nobody controls. A crash takes every unsaved change with it, so
 
 ### Never Lose Work
 
-- Saving writes the editor's text exactly, through a temporary file, in the encoding it was opened in, byte-order
-  mark included. Text the encoding can't hold is refused with a reason, never replaced with `?`.
+- Saving writes the editor's text exactly, through a temporary file, in the encoding it was opened in, byte-order mark included. Text the encoding can't hold is refused with a reason, never replaced with `?`.
 - A late result never lands on the wrong page.
-- A designer edit changes only the text it has to: whitespace, comments, attribute order and quoting, and unknown
-  markup stay byte for byte. Never reformat a page.
-- Every change is a change to the text: a designer edit is one `TextEdit` from `Nuvo.Core`, made only while its
-  structure is current, applied as one `Document.Replace`, so one Undo takes it back.
+- A designer edit changes only the text it has to: whitespace, comments, attribute order and quoting, and unknown markup stay byte for byte. Never reformat a page.
+- Every change is a change to the text: a designer edit is one `TextEdit` from `Nuvo.Core`, made only while its structure is current, applied as one `Document.Replace`, so one Undo takes it back.
 - What's drawn is never saved: nothing pgmk answers goes into the editor or a file.
-- HAP reads; it never writes. Take only places from it, checked against the text: `OuterLength` is wrong where an
-  end tag is left out, and `EndNode` counts only when the text there is that end tag.
-- Ask about unsaved changes before a page's tab or the window closes. Opening a page never replaces work: it gets a
-  tab of its own.
+- HAP reads; it never writes. Take only places from it, checked against the text: `OuterLength` is wrong where an end tag is left out, and `EndNode` counts only when the text there is that end tag.
+- Ask about unsaved changes before a page's tab or the window closes. Opening a page never replaces work: it gets a tab of its own.
 
 ### Voice
 
@@ -116,6 +106,16 @@ and avoid padding.
 - Near enough to a browser is the goal. Fix a difference when it misleads: hidden content, a click on the wrong
   element, or a structure the page doesn't have.
 
+### Credits
+
+Document software in its own terms. Describe what it does and why it exists without repeatedly naming larger works
+that inspired it.
+
+- If another work is a meaningful inspiration, give it credit once in a dedicated `Credits` section or changelog.
+- Do not repeat that credit throughout documentation or code unless it remains necessary for context.
+- Credit directly derived code at the relevant place, such as beside the implementation in a comment.
+- Credit a comparison or adaptation separately when it is useful for understanding an edge case or a direct relationship to the larger work.
+
 ## Design Language
 
 Nuvo's rules come first. Follow Nuvo's own design language and write decisions in
@@ -127,17 +127,6 @@ Nuvo's rules come first. Follow Nuvo's own design language and write decisions i
   says why.
 - Words someone reads go in the table, `uitext/english.dir/_100_nuvo.cst`, with a key in `TextKeys`. Programmer
   errors stay in code.
-
-## Credits
-
-Document software in its own terms. Describe what it does and why it exists without repeatedly naming larger works
-that inspired it.
-
-- If another work is a meaningful inspiration, give it credit once in a dedicated `Credits` section or changelog.
-- Do not repeat that credit throughout documentation or code unless it remains necessary for context.
-- Credit directly derived code at the relevant place, such as beside the implementation in a comment.
-- Credit a comparison or adaptation separately when it is useful for understanding an edge case or a direct
-  relationship to the larger work.
 
 ## Code and Tests
 

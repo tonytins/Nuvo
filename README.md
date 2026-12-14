@@ -13,10 +13,7 @@
 
 Nuvo is an open-source website designer for Linux, macOS, and Windows.
 
-It edits your HTML in place. Whatever you do in the Design view becomes a change to the page's text, and everything
-it doesn't need to touch, your whitespace, comments, and markup it doesn't understand included, stays exactly as you
-wrote it. The Design view is WYSIWYM, what you see is what you mean: it shows what a page's parts are, drawn close to
-how a browser shows them, rather than promising one browser's exact picture.
+It edits your HTML in place. Whatever you do in the Design view becomes a change to the page's text, and everything it doesn't need to touch, your whitespace, comments, and markup it doesn't understand included, stays exactly as you wrote it. The Design view is based on [WYSIWYM](https://en.wikipedia.org/wiki/WYSIWYM), what you see is what you mean: it shows what a page's parts are, drawn close to how a browser shows them, rather than guessing on what a browser _might_ show you.
 
 ## What it does today
 
@@ -57,13 +54,10 @@ dotnet run --project Nuvo.Gui -- page.html   # Nuvo, opening a page
 
 ## Credits
 
-Nuvo's name and goals take inspiration from Nvu, and its design takes inspiration from classic website editors.
-The interface borrows from Venture's design language; Passenger's title-bar colors led to Nuvo's blue-to-teal bar,
-through VentureOS's Roundhouse. Depot supplied the starting ideas for pgmk, the menu model, and several window
-parts. The Core 1 and Core 2 site templates retain inspiration from Core 2.
+Nuvo's name and goals take inspiration from Mozilla's [Nvu](https://en.wikipedia.org/wiki/Mozilla_Composer). It's overall design takes inspiration from other classic website editors. The interface borrows from Passenger, a .NET IDE, and [VentureOS](https://github.com/tonytins/VentureOS)'s Roundhouse IDE. Although [Depot](https://github.com/tonytins/Depot) served as the foundation, both were inspired by the [client-server model](https://devblogs.microsoft.com/dotnet/updates-to-net-core-windows-forms-designer-in-visual-studio-16-5-preview-1/#under-the-hood) used by Visual Studio's Windows Forms Designer.
 
 # License
 
 I license this project under the MPL-2.0 - see [LICENSE](LICENSE) for details.
 
-The site templates in [templates](templates) are released into the public domain under the Unlicense; each has its own `LICENSE`.
+The site templates in [templates](templates) are released into the public domain under the Unlicense; each with their own `LICENSE`.
