@@ -54,9 +54,7 @@ dotnet run --project Nuvo.Gui -- page.html   # Nuvo, opening a page
 
 ## Credits
 
-Nuvo's name and goals take inspiration from Mozilla's [Nvu](https://en.wikipedia.org/wiki/Mozilla_Composer). It's overall design takes inspiration from other classic website editors. The interface borrows from [Passenger](https://passenger-ide.net/), a .NET IDE, via [VentureOS](https://github.com/tonytins/VentureOS)'s Roundhouse IDE. Although [Depot](https://github.com/tonytins/Depot) served as the foundation, both it and Nuvo's client-server model between ``pgmk`` and the editor were inspired by Visual Studio's fairly recently rewritten [Windows Forms Designer](https://devblogs.microsoft.com/dotnet/updates-to-net-core-windows-forms-designer-in-visual-studio-16-5-preview-1/#under-the-hood). ``pgmk`` itself is based on my [Swift port](https://github.com/tonytins/raylib-swift) of Raylib. The [Blue Ribbon](templates/README.md) template was written and designed by Tony Bark.
-
-The fact I'm able to pull this off with what essentially a _game engine_ blows my mind.
+Nuvo's name and goals take inspiration from Mozilla's [Nvu](https://en.wikipedia.org/wiki/Mozilla_Composer). It's overall design takes inspiration from other classic website editors. The interface borrows from [Passenger](https://passenger-ide.net/), a .NET IDE, via [VentureOS](https://github.com/tonytins/VentureOS)'s Roundhouse IDE. Although [Depot](https://github.com/tonytins/Depot) served as the foundation, both it and Nuvo's client-server model between ``pgmk`` and the editor were inspired by Visual Studio's fairly recently rewritten [Windows Forms Designer](https://devblogs.microsoft.com/dotnet/updates-to-net-core-windows-forms-designer-in-visual-studio-16-5-preview-1/#under-the-hood). ``pgmk`` itself is based on Tony Bark's [Swift port](https://github.com/tonytins/raylib-swift) of Raylib. The [Blue Ribbon](templates/README.md) template was written and designed by Tony Bark sometime during the mid-2010s.
 
 # License
 
