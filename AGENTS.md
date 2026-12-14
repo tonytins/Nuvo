@@ -87,6 +87,14 @@ Nuvo opens pages nobody controls. A crash takes every unsaved change with it, so
 - HAP reads; it never writes. Take only places from it, checked against the text: `OuterLength` is wrong where an end tag is left out, and `EndNode` counts only when the text there is that end tag.
 - Ask about unsaved changes before a page's tab or the window closes. Opening a page never replaces work: it gets a tab of its own.
 
+### What You See Is What You Mean
+
+- Edit meaning, not looks: write `<h2>`, `<strong>`, `<em>`, `<a>`, never `<font>` or an inline `style` that
+  imitates a look.
+- Every element is in the code, and can be chosen from it, however pgmk draws it.
+- Near enough to a browser is the goal. Fix a difference when it misleads: hidden content, a click on the wrong
+  element, or a structure the page doesn't have.
+
 ### Voice
 
 Trust the reader. Lead with the outcome or decision, explain only what matters, and stop. Use clear, direct language
@@ -97,14 +105,6 @@ and avoid padding.
 - Explain uncertainty and trade-offs when they affect a decision.
 - Keep questions for decisions the reader must make.
 - Don't make software or an agent talk about itself.
-
-### What You See Is What You Mean
-
-- Edit meaning, not looks: write `<h2>`, `<strong>`, `<em>`, `<a>`, never `<font>` or an inline `style` that
-  imitates a look.
-- Every element is in the code, and can be chosen from it, however pgmk draws it.
-- Near enough to a browser is the goal. Fix a difference when it misleads: hidden content, a click on the wrong
-  element, or a structure the page doesn't have.
 
 ### Credits
 
