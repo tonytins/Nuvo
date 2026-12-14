@@ -64,7 +64,7 @@ changed. Patches go in feature bands (`1xx`, `2xx`, ...); start a band by changi
 - **Do one thing.** Give each program, function, type, command, or interface one clear purpose. Split separate jobs instead of growing an old one with unrelated options.
 - **Make the pieces work together.** Prefer clear boundaries, simple inputs and outputs, and composition over monolithic machinery. Keep output free of extras and don't require interaction when composition can work.
 - **Start small and try it.** Build a prototype early, keep it portable and understandable, and rebuild the clumsy parts. Prefer reuse and plain formats over local efficiency or custom interfaces that trap the work.
-- **Keep it simple.** Choose the approach that's easiest to understand, change, and get right. Less code or a more direct first version isn't always simpler: a small interface that keeps policy apart from mechanism, or a table in place of a branch chain, can make later work easier. Don't add machinery for a feature the project doesn't need yet.
+- **Keep it simple.** When approaches meet the same need, prefer the one with fewer parts, assumptions, and special cases. Don't mistake less code or a direct first version for simplicity: choose the shape that is easiest to understand, change, and get right, such as an interface that keeps policy apart from mechanism or a table in place of a branch chain. Keep complexity when a real requirement needs it; don't add machinery for a feature the project doesn't need yet.
 - **Say what you're unsure of**: assumptions, unverified behavior, and what needs testing.
 
 ### Never Crash (Outranks Feature Work)
