@@ -24,6 +24,8 @@ checks against are in [AGENTS.md](AGENTS.md).
 - **Failures:** Is every new failure reported in the window, in plain words, with Nuvo still running and the
   document as it was? Is anything swallowed, replaced with a silent default, or shown as a success? Does the
   change lean on the last-resort handler instead of handling errors where they happen?
+- **Failure tests:** Does every new kind of failure have a focused test that triggers it and proves the report
+  and state behavior?
 - **Boundaries:** Are files, command-line arguments, and settings validated before use? Are sizes checked before a
   whole file is read into memory?
 - **Responsiveness:** Can the change hang the window, or show a late result for the wrong document? Does reading
@@ -47,6 +49,8 @@ checks against are in [AGENTS.md](AGENTS.md).
 - **Threads:** Does code that touches Avalonia run on its thread, tests included?
 - **Dependencies:** Are new packages or version bumps called out, approved, and kept in a change of their own?
 - **Tests:** Do focused tests cover the change, and would a new test fail without it?
+- **Compatibility:** Does a format or compatibility change have a focused read/write or migration test? Can older
+  Nuvo input still be read, or does the change have a version boundary that preserves safe behavior?
 - **Docs:** Are AGENTS.md and the pages in `docs/` updated where the layout or the rules changed, and do the docs
   describe only what works?
 

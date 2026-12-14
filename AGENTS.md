@@ -42,6 +42,14 @@ dotnet run --project Nuvo.Gui -- page.html   # the app, opening a page
 Tests don't prove the app works. When a change affects what Nuvo shows or how it responds, run it and look. Say
 what you checked and what you couldn't.
 
+When verification is relevant, report each level separately:
+
+- Build and test results show that the commands completed.
+- A running Nuvo process shows that the app started.
+- A visible page shows that Nuvo rendered a page and responded to the checked interaction.
+- A pgmk check shows that the renderer worked for the tested page.
+- An unchecked desktop, platform, or interaction is not reported as verified.
+
 pgmk needs a display, even though its window stays hidden. Without a desktop, run Nuvo on a virtual one, on a
 display number that's free:
 
@@ -82,6 +90,7 @@ Nuvo opens pages nobody controls. A crash takes every unsaved change with it, so
 - Reading HTML never throws on content. What Nuvo can't design is still shown and edited as text.
 - Validate files, arguments, settings, and anything from disk. Check sizes before reading a whole file.
 - Each command handles its own failures, reports them in the window in plain words, and leaves Nuvo running and the document as it was. Never swallow a failure, substitute a silent default, or show a false success. `App`'s handler is a safety net; don't lean on it.
+- A new kind of failure needs a focused test that triggers it and proves that Nuvo reports it and preserves its state.
 - Don't block the window. Files and slow work go off Avalonia's thread. Pages are read through `StructureQueue`.
 - Walk trees with an explicit stack, never recursion.
 - pgmk draws in its own process; a renderer that's missing, fails, or times out is reported and restarted.
@@ -149,6 +158,8 @@ Nuvo's rules come first. Follow Nuvo's own design language and write decisions i
 - `CssRules` and `CssSelector` in `Nuvo.Core` follow pgmk's `StyleSheet` and `Selector`: change them together.
 - A new test should fail without the change it covers. Check by breaking the code on purpose, then restore it by
   editing, not with `git checkout`.
+- A format or compatibility change needs a focused read/write or migration test. Preserve old Nuvo input where
+  possible; make a format version change only for a change older readers cannot safely read.
 - Never copy the words table's words into a test: find them by key, with `Words.Get(TextKeys.…)`. Test Nuvo's side
   of the table, not CSTNet.
 
@@ -160,15 +171,18 @@ Agility Pack (HtmlAgilityPack); FluentIcons.Avalonia; GitInfo; NLog (in `Nuvo.Gu
 Avalonia.Headless, and Avalonia.Skia for tests; Stryker.NET (dotnet-stryker), a local tool for mutation
 testing; and PupNet Deploy (KuiperZone.PupNet), a local tool for packaging. For `PageMake`: raylib-swift, swift-log, and the Liberation fonts (SIL OFL 1.1), whose license sits beside
 them.
-The owner's own packages (published by `tonytins`) are approved too. Anything else needs the owner's approval.
-Bump versions in a change of their own.
+Tony Bark's packages (published by `tonytins`) are approved too. The maintainer approves anything else and
+sets roadmap scope. Package version bumps belong in a change of their own and must be called out in the summary
+or commit message.
 
 ## Keeping Docs Current
 
 Describe only what works today. When a change makes a doc untrue, fix it in the same change: this file for the
 rules, [docs/architecture.md](docs/architecture.md) and this file's Layout for where things live,
 [docs](docs/README.md) for what they explain, [CONTRIBUTING](CONTRIBUTING.md) for building
-and checking, and [PageMake/README.md](PageMake/README.md) for what pgmk reads and draws.
+and checking, [docs/roadmap.md](docs/roadmap.md) for where Nuvo is headed, and
+[PageMake/README.md](PageMake/README.md) for what pgmk reads and draws. The maintainer decides scope and release
+milestones.
 
 Write docs and code comments in Nuvo's own terms. Credit inspirations once in a dedicated Credits section or
 changelog, then describe Nuvo itself. Credit a directly derived implementation beside that code. As with the voice,
