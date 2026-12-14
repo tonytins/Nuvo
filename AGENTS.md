@@ -67,6 +67,13 @@ changed. Patches go in feature bands (`1xx`, `2xx`, ...); start a band by changi
 - **Keep it simple.** When approaches meet the same need, prefer the one with fewer parts, assumptions, and special cases. Don't mistake less code or a direct first version for simplicity: choose the shape that is easiest to understand, change, and get right, such as an interface that keeps policy apart from mechanism or a table in place of a branch chain. Keep complexity when a real requirement needs it; don't add machinery for a feature the project doesn't need yet.
 - **Say what you're unsure of**: assumptions, unverified behavior, and what needs testing.
 
+### Reduce Cognitive Complexity
+
+- Write code so a reader can understand its behavior without carrying excessive detail in mind.
+- Make the flow of behavior easy to follow; avoid unnecessary nesting, hidden control flow, or compressed logic that forces readers to reconstruct what happens.
+- Keep necessary complexity visible rather than disguising it through indirection or shorter syntax.
+- Refactor when the result is easier to understand in context, not merely shorter or different, and preserve behavior.
+
 ### Never Crash (Outranks Feature Work)
 
 Nuvo opens pages nobody controls. A crash takes every unsaved change with it, so fix a crash before building on it.
