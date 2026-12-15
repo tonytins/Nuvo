@@ -48,7 +48,14 @@ public sealed class DesignView : Grid
     // Black inside white edges, so it reads on any page.
     private readonly Border caretBox = new() { Width = 3, BorderThickness = new Thickness(1, 0), IsVisible = false, IsHitTestVisible = false };
     private readonly DispatcherTimer blink = new() { Interval = TimeSpan.FromMilliseconds(530) };
-    private readonly ScrollBar scroll = new() { Orientation = Orientation.Vertical, SmallChange = 40, IsEnabled = false };
+    // The tabs float over the top of the view, so the page starts scrolled down by their room, and can always be
+    // scrolled clear of them: places above its top are below zero.
+    private readonly ScrollBar scroll = new()
+    {
+        Orientation = Orientation.Vertical, SmallChange = 40, IsEnabled = false, Minimum = -Tokens.TabInset, Value = -Tokens.TabInset,
+    };
+    // What's behind the tabs then: the page's top row of pixels, carried up, so they float on the page, not a gap.
+    private readonly Border above = new() { Height = Tokens.TabInset, IsHitTestVisible = false };
     private readonly TextBlock message = new()
     {
         Classes = { "secondary" },
@@ -94,6 +101,7 @@ public sealed class DesignView : Grid
         chosenBox.Bind(Border.BorderBrushProperty, chosenBox.GetResourceObservable("chosenOutline"));
         caretBox.Bind(Border.BackgroundProperty, caretBox.GetResourceObservable("designCaret"));
         caretBox.Bind(Border.BorderBrushProperty, caretBox.GetResourceObservable("designCaretEdge"));
+        page.Children.Add(above);
         page.Children.Add(picture);
         page.Children.Add(selection);
         page.Children.Add(chosenBox);
@@ -268,6 +276,9 @@ public sealed class DesignView : Grid
         return new Rect(area.X, area.Y - scroll.Value, area.Width, area.Height).Translate(origin);
     }
 
+    // The first place on the page below the tabs, which what's scrolled to has to clear.
+    private double ClearTop => scroll.Value + Tokens.TabInset;
+
     // Asks for the part of the newest page that shows, as wide and tall as the view.
     private void Ask()
     {
@@ -291,7 +302,7 @@ public sealed class DesignView : Grid
 
         var ticket = ++tickets;
         asked[ticket] = ready;
-        queue.Request(ready.Request(width, (float)scroll.Value, height, output, ticket, WantsLooks?.Invoke(ready.Tree.Structure) == true));
+        queue.Request(ready.Request(width, (float)Math.Max(0, scroll.Value), height, output, ticket, WantsLooks?.Invoke(ready.Tree.Structure) == true));
     }
 
     private void OnAnswered(RenderRequest request, RenderReply reply)
@@ -327,6 +338,11 @@ public sealed class DesignView : Grid
         var old = bitmap;
         bitmap = drawn;
         picture.Source = drawn;
+        // Out of sight unless the page is at its top, and then the picture starts there.
+        above.Background = request.Top > 0 ? null : new ImageBrush(drawn)
+        {
+            SourceRect = new RelativeRect(0, 0, drawn.Size.Width, 1, RelativeUnit.Absolute), Stretch = Stretch.Fill,
+        };
         old?.Dispose();
         pictureTop = request.Top;
         var shown = Drawn = new DrawnPage(drawnPage.Tree, map);
@@ -335,8 +351,8 @@ public sealed class DesignView : Grid
 
         scroll.ViewportSize = request.Height;
         scroll.LargeChange = request.Height * 0.9;
-        scroll.Maximum = Math.Max(0, map.Height - request.Height);
-        scroll.IsEnabled = scroll.Maximum > 0;
+        scroll.Maximum = Math.Max(scroll.Minimum, map.Height - request.Height);
+        scroll.IsEnabled = scroll.Maximum > scroll.Minimum;
         BringChosenIntoView();
         Place();
         RevealCaret();
@@ -495,7 +511,7 @@ public sealed class DesignView : Grid
             return;
         }
 
-        var top = Math.Clamp(down ? y - page.Bounds.Height + 24 : y - 24, scroll.Minimum, scroll.Maximum);
+        var top = Math.Clamp(down ? y - page.Bounds.Height + 24 : y - 24 - Tokens.TabInset, scroll.Minimum, scroll.Maximum);
         // Already as far as it goes, no new picture is coming to go to the line in.
         if (top == scroll.Value)
             return;
@@ -522,8 +538,8 @@ public sealed class DesignView : Grid
         if (drawn.CaretAt(caret) is not { } at)
             return;
         var height = page.Bounds.Height;
-        if (at.Y < scroll.Value)
-            scroll.Value = Math.Clamp(at.Y - 8, scroll.Minimum, scroll.Maximum);
+        if (at.Y < ClearTop)
+            scroll.Value = Math.Clamp(at.Y - 8 - Tokens.TabInset, scroll.Minimum, scroll.Maximum);
         else if (at.Y + at.Height > scroll.Value + height)
             scroll.Value = Math.Clamp(at.Y + at.Height - height + 8, scroll.Minimum, scroll.Maximum);
     }
@@ -577,14 +593,16 @@ public sealed class DesignView : Grid
         if (drawn.AreaOf(index) is not { } area)
             return;
         var height = page.Bounds.Height;
-        if (area.Y < scroll.Value || area.Y > scroll.Value + height)
-            scroll.Value = Math.Clamp(area.Y - 16, scroll.Minimum, scroll.Maximum);
+        if (area.Y < ClearTop || area.Y > scroll.Value + height)
+            scroll.Value = Math.Clamp(area.Y - 16 - Tokens.TabInset, scroll.Minimum, scroll.Maximum);
     }
 
     // The picture where it was drawn, as the page is scrolled meanwhile, and the outline around the chosen element.
     private void Place()
     {
         Canvas.SetTop(picture, pictureTop - scroll.Value);
+        Canvas.SetTop(above, -Tokens.TabInset - scroll.Value);
+        above.Width = page.Bounds.Width;
         PlaceCaret();
         if (Chosen is not { } index || Drawn is not { } drawn || drawn.Tree.Structure != chosenIn || drawn.AreaOf(index) is not { } area)
         {

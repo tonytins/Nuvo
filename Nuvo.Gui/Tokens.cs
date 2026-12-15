@@ -46,11 +46,11 @@ public static class Tokens
     /// <summary>Rows and grouped controls: more than half of any control's height, so the ends are round.</summary>
     public static CornerRadius RadiusPill { get; } = new(999);
 
-    /// <summary>The strip tabs sit in, over the page.</summary>
-    public const double TabStrip = 40;
-
-    /// <summary>The track in the strip that holds the tabs, which are <see cref="ControlCompact"/> tall.</summary>
+    /// <summary>The track that holds the tabs, which are <see cref="ControlCompact"/> tall.</summary>
     public const double TabTrack = 36;
+
+    /// <summary>The room the track takes at the top of what it floats on, with a gap above and below it.</summary>
+    public const double TabInset = 52;
 
     /// <summary>A panel group's title row.</summary>
     public const double PaneHeader = 36;

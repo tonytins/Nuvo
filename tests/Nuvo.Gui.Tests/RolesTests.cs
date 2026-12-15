@@ -32,6 +32,8 @@ public class RolesTests
 
         yield return ("text", "controlHover", null);
         yield return ("text", "controlActive", null);
+        yield return ("text", "controlSelected", null);
+        yield return ("secondaryText", "controlHover", null);
         yield return ("secondaryText", "canvasBackground", null);
         yield return ("errorText", "canvasBackground", null);
         yield return ("accentFg", "accentHover", null);
@@ -84,13 +86,11 @@ public class RolesTests
     });
 
     [Fact]
-    public void TheTabStripAndStartPageAreDrawnAsContent() => TestApp.Run(() =>
+    public void TheStartPageIsDrawnAsContent() => TestApp.Run(() =>
     {
         MainWindow window = new();
         window.Show();
-        var view = Role("view", window.ActualThemeVariant);
-        Assert.Equal(view, Assert.IsAssignableFrom<ISolidColorBrush>(window.PageTabs.Background).Color);
-        Assert.Equal(view, Assert.IsAssignableFrom<ISolidColorBrush>(window.StartView.Background).Color);
+        Assert.Equal(Role("view", window.ActualThemeVariant), Assert.IsAssignableFrom<ISolidColorBrush>(window.StartView.Background).Color);
     });
 
     [Fact]

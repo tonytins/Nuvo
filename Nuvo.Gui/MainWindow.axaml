@@ -55,11 +55,10 @@
     -->
     <Grid x:Name="Columns" ColumnDefinitions="*,8,260">
       <!--
-        The tabs over the page; under them the page, with the bottom panel under it: Properties, in Design and Split
-        views, and the log. MainWindow sets the rows.
+        The page, with the bottom panel under it: Properties, in Design and Split views, and the log. MainWindow sets
+        the rows. The tabs float over the top of the page.
       -->
-      <DockPanel Grid.Column="0">
-        <tabs:TabBar x:Name="PageTabs" DockPanel.Dock="Top"/>
+      <Panel Grid.Column="0">
         <Grid x:Name="PageColumn" RowDefinitions="*,8,120">
           <!-- The design over its code; MainWindow sets the rows for the view in use. -->
           <Grid x:Name="Panes" Grid.Row="0" RowDefinitions="*,4,*">
@@ -96,7 +95,8 @@
             </TabControl>
           </Border>
         </Grid>
-      </DockPanel>
+        <tabs:TabBar x:Name="PageTabs"/>
+      </Panel>
       <Border Grid.Column="1" Classes="paneEdge"/>
       <GridSplitter x:Name="InspectorSplitter" Grid.Column="1" Classes="paneEdge" ResizeDirection="Columns"/>
       <Button x:Name="InspectorTab" Grid.Column="1" Classes="edgeTab">

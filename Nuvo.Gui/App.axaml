@@ -41,6 +41,7 @@
           <SolidColorBrush x:Key="controlHover" Color="#36363C"/>
           <SolidColorBrush x:Key="controlActive" Color="#404047"/>
           <SolidColorBrush x:Key="controlDisabled" Color="#222226"/>
+          <SolidColorBrush x:Key="controlSelected" Color="#45454D"/>
           <SolidColorBrush x:Key="rowHover" Color="#2A2A2F"/>
           <SolidColorBrush x:Key="warning" Color="#CD9309"/>
           <!-- Nuvo's own: what's behind the page in the design view, and its chosen element's outline. -->
@@ -87,6 +88,7 @@
           <SolidColorBrush x:Key="controlHover" Color="#DDDDE1"/>
           <SolidColorBrush x:Key="controlActive" Color="#D1D1D6"/>
           <SolidColorBrush x:Key="controlDisabled" Color="#F1F1F3"/>
+          <SolidColorBrush x:Key="controlSelected" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="rowHover" Color="#E8E8EB"/>
           <SolidColorBrush x:Key="warning" Color="#E5A50A"/>
           <!-- Nuvo's own: what's behind the page in the design view, and its chosen element's outline. -->
@@ -299,24 +301,24 @@
       <Setter Property="Cursor" Value="SizeNorthSouth"/>
     </Style>
     <!--
-      The tabs over the page: a strip in the view's color, and in it a track the tabs sit in, each flat until it's under
-      the pointer, and the one shown filled like a card. The strip is a TabBar, and a type named plainly leaves out
-      those made from it, so it's named with :is().
+      The tabs over the page: a track that floats on what's below it, in both views and on the start page. Nuvo's own,
+      where Hudson has a strip. Around the track there's no background, so a click beside it reaches the page. The bar
+      is a TabBar, and a type named plainly leaves out those made from it, so it's named with :is().
     -->
     <Style Selector=":is(Border).tabBar">
-      <Setter Property="Height" Value="{x:Static local:Tokens.TabStrip}"/>
-      <Setter Property="Background" Value="{DynamicResource view}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
-      <Setter Property="BorderThickness" Value="0,0,0,1"/>
-      <Setter Property="Padding" Value="12,0"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+      <!-- The right is wide enough to leave the design view's scroll bar clear. -->
+      <Setter Property="Margin" Value="12,8,24,0"/>
     </Style>
     <Style Selector="Border.tabTrack">
       <Setter Property="Height" Value="{x:Static local:Tokens.TabTrack}"/>
-      <Setter Property="Padding" Value="4"/>
+      <Setter Property="Padding" Value="3"/>
       <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusCard}"/>
       <Setter Property="Background" Value="{DynamicResource control}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BoxShadow" Value="0 3 12 0 #33000000"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="Border.pageTab">
       <Setter Property="Height" Value="{x:Static local:Tokens.ControlCompact}"/>
@@ -331,12 +333,11 @@
     <Style Selector="Border.pageTab TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
     </Style>
-    <!-- controlHover, since rowHover can't be told from the track. -->
     <Style Selector="Border.pageTab:pointerover">
       <Setter Property="Background" Value="{DynamicResource controlHover}"/>
     </Style>
     <Style Selector="Border.pageTab.active">
-      <Setter Property="Background" Value="{DynamicResource card}"/>
+      <Setter Property="Background" Value="{DynamicResource controlSelected}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
     </Style>
     <Style Selector="Border.pageTab.active TextBlock">
@@ -379,7 +380,7 @@
       <Setter Property="CornerRadius" Value="8"/>
     </Style>
     <Style Selector="Button.tabClose:pointerover Border.tabCloseMark">
-      <Setter Property="Background" Value="{DynamicResource controlActive}"/>
+      <Setter Property="Background" Value="{DynamicResource control}"/>
     </Style>
     <!--
       The start page: a card on the canvas, headed in Nuvo's blue and teal. Its items are quiet rows that
@@ -394,9 +395,9 @@
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="ClipToBounds" Value="True"/>
-      <!-- Stretched up to its widest, and centred beyond it, so the columns keep their room. -->
+      <!-- Stretched up to its widest, and centred beyond it, so the columns keep their room; clear of the tabs. -->
       <Setter Property="MaxWidth" Value="640"/>
-      <Setter Property="Margin" Value="24"/>
+      <Setter Property="Margin" Value="24,60"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>

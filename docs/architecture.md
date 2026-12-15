@@ -61,11 +61,49 @@ there's one of each, whichever view moves them.
 | `StartupArguments` | Reads the command line: `Nuvo [page.html]`. With no page named, `App` starts on the start page. |
 | `App.axaml`, `App` | The color roles, and the last-resort handler for exceptions nothing else caught. |
 | `Tokens` | The type, corner, and height sizes. |
-| `uitext/english.dir/_100_nuvo.cst`, `Words`, `TextKeys` | The words people read, looked up by key. See [Design language](design-language.md). |
+| `uitext/english.dir/_100_nuvo.cst`, `Words`, `TextKeys` | The words people read, looked up by key. See [The words table](#the-words-table). |
 
 The panels sit as follows: Inspector, Styles, and Snippets at the right; under the page, the bottom panel's two tabs,
 Properties and Log. Properties goes with the design, so Code view shows only the Log. The View menu, or the tab on a
 side's edge, hides either side. The status bar counts the page's warnings, and a click on the count shows the Log.
+
+## Interface
+
+Nuvo follows the [Hudson Design Language](https://github.com/tonytins/hudson-design-language/blob/main/docs/README.md),
+which says what each color, size, and control is for. Its names are written in camel case here, so `secondary_text`
+is `secondaryText`. The colors are roles in `App.axaml`, in a dark and a light set, and the sizes are in `Tokens`.
+`RolesTests` holds each pair that words are drawn in to 4.5 to 1 in both looks.
+
+What's Nuvo's own:
+
+- **The tabs float.** Hudson has a strip for them between the bar and the content. Nuvo's track lies over the top of
+  the page, with nothing behind it, so a click beside it reaches the page. The Design view starts scrolled down by
+  the track's room, showing the page's top row of pixels carried up, and what's scrolled to always clears the tabs.
+  Alone in Code view, the code starts below them.
+- **The accent is Hudson's blue,** not the system's, so what's drawn over it is known to read.
+- **A few colors more:** `canvasBackground`, `chosenOutline`, `codeSelection`, and the design view's caret and
+  selection. The start page's heading wears Nuvo's blue and teal.
+- **The bar has no title.** The page's tab names it, and the window's title still names it to the taskbar. The bar
+  holds only what's used constantly or shows what's in use; every other command goes in the menus.
+- **Properties keeps its controls in place** wherever the caret is, as a toolbar does, and turns off those that don't
+  apply.
+
+The start page shows when Nuvo starts with no page named, and again when the last page closes, unless *Don't show
+again* is ticked, when a new page opens instead. View ▸ Start Page brings it back. A page opened or begun from it
+takes its place. While it's shown, what works on a page is turned off. A recent page that's gone is dimmed, and
+opening it says so and takes it off the list.
+
+### The words table
+
+Every word someone reads, whether a label, a menu item, a tooltip, or a message, lives in one table,
+`Nuvo.Gui/uitext/english.dir/_100_nuvo.cst`, read with [CSTNet](https://github.com/tonytins/cstdotnet). Code looks
+words up by a key in `TextKeys`, through `Words.Get`. Errors meant for programmers, such as a broken invariant,
+stay in code.
+
+The table exists so its words, and later its translations, can change without touching code. So a test never copies
+them: it finds a menu item or checks a message by its key. The tests check Nuvo's side of the table, not CSTNet:
+every key in `TextKeys` is in the table, the XAML names only real keys, a missing key shows itself, and the window
+shows words rather than keys.
 
 ## Nuvo.Core
 

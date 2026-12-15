@@ -5,9 +5,8 @@ or thinking of changing it. To build Nuvo and send a change, start with [CONTRIB
 
 | Page | What it covers |
 | --- | --- |
-| [Architecture](architecture.md) | The three parts, the app, its logic, and the renderer, and what each folder holds. |
+| [Architecture](architecture.md) | The three parts, the app, its logic, and the renderer, what each folder holds, and how the interface follows Hudson. |
 | [Principles](principles.md) | The rules every change keeps: never crash, never lose work, and what you see is what you mean. |
-| [Design language](design-language.md) | How Nuvo looks and speaks: the title bar, color roles, and the words table. |
 | [Templates](templates.md) | Blue Ribbon, the site template, and what it tests in the renderer. |
 | [Roadmap](roadmap.md) | Where Nuvo is headed. |
 

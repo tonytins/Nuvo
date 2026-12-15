@@ -10,7 +10,7 @@ hand rather than all of them.
 | --- | --- |
 | Anything in `Nuvo.Gui`, `Nuvo.Core`, or `PageMake`, or finding where something lives | [docs/architecture.md](docs/architecture.md) |
 | Why a rule below exists, or a case it doesn't settle | [docs/principles.md](docs/principles.md) |
-| Interface: layout, colors, words, or messages | [docs/design-language.md](docs/design-language.md) |
+| Interface: layout, colors, words, or messages | [Hudson](https://github.com/tonytins/hudson-design-language/blob/main/docs/README.md), then [Interface](docs/architecture.md#interface) for what's Nuvo's own |
 | `templates/`, or pgmk's layout and drawing | [docs/templates.md](docs/templates.md) and [PageMake/README.md](PageMake/README.md) |
 | Building, checking a change, or what a change needs | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Reviewing | [REVIEW.md](REVIEW.md) |
@@ -138,8 +138,9 @@ If none of these environments are available, stop and say so.
 
 ## Design Language
 
-Nuvo's rules come first. Follow Nuvo's own design language and write decisions in
-[docs/design-language.md](docs/design-language.md).
+Nuvo follows the [Hudson Design Language](https://github.com/tonytins/hudson-design-language/blob/main/docs/README.md).
+Where Nuvo differs on purpose, Nuvo's rules come first, and the difference is written in
+[Interface](docs/architecture.md#interface).
 
 - The title bar is the toolbar, in the neutral `barBg`, with only what's used constantly; the rest goes in menus.
 - Window buttons follow the platform; on Linux, Nuvo draws them at the bar's right end.

@@ -109,6 +109,51 @@ public sealed class DesignTests
     });
 
     [Fact]
+    public void ThePageStartsClearOfTheTabsThatFloatOverIt() => TestApp.Run(() =>
+    {
+        var (window, renderer) = Drawing("<body><p>first</p><div style=\"height:3000px\"></div></body>");
+        var track = window.PageTabs.Child!;
+        var tabsEnd = track.TranslatePoint(new Point(0, track.Bounds.Height), window)!.Value.Y;
+
+        Assert.True(Drawn(window, "p").Top >= tabsEnd);
+        // pgmk isn't asked for what's above the page.
+        Assert.All(renderer.Requests, request => Assert.True(request.Top >= 0));
+
+        // Scrolled, the page goes on under them, up to the bar.
+        window.Design.ScrollBar.Value = 10;
+        Assert.True(Drawn(window, "p").Top < tabsEnd);
+        Assert.Equal(window.TitleBar.Bounds.Height, window.Design.TranslatePoint(default, window)!.Value.Y);
+
+        // Chosen from elsewhere, an element under the tabs is brought clear of them.
+        window.Design.Choose(IndexOf(window, "p"), window.Structure, bringIntoView: true);
+        Assert.True(Drawn(window, "p").Top >= tabsEnd);
+    });
+
+    [Fact]
+    public void AClickBesideTheTabsReachesThePage() => TestApp.Run(() =>
+    {
+        var (window, _) = Drawing("<body><img alt=\"\" style=\"height:3000px\"></body>");
+        window.Design.ScrollBar.Value = 100;
+        var track = window.PageTabs.Child!;
+        var beside = track.TranslatePoint(new Point(track.Bounds.Width + 20, track.Bounds.Height / 2), window)!.Value;
+
+        Click(window, beside);
+
+        Assert.Equal("img", window.Inspector.Element?.Name);
+    });
+
+    [Fact]
+    public void AloneTheCodeStartsBelowTheTabs() => TestApp.Run(() =>
+    {
+        var (window, _) = Drawing("<body><p>first</p></body>");
+        window.View = PageView.Code;
+        Assert.Equal(Tokens.TabInset, window.Editor.Margin.Top);
+        // In Split the design is the one under them.
+        window.View = PageView.Split;
+        Assert.Equal(0, window.Editor.Margin.Top);
+    });
+
+    [Fact]
     public void TheChosenElementIsOutlined() => TestApp.Run(() =>
     {
         var (window, _) = Drawing("<body><h1>Hi</h1><p>Some <b>bold</b> words</p></body>");

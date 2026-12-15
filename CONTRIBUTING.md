@@ -94,7 +94,7 @@ someone's work, or rewrite markup the author didn't touch, whatever the page hol
 - **Tests.** Logic that doesn't need a window goes in `Nuvo.Core`, with tests in `tests/Nuvo.Core.Tests`. A new
   test should fail without the change it covers.
 - **Words.** Anything someone reads goes in the words table, not in code. See
-  [Design language](docs/design-language.md).
+  [The words table](docs/architecture.md#the-words-table).
 - **Style.** Follow [.editorconfig](.editorconfig) and the
   [.NET guidelines](.agents/skills/dotnet-guidelines/SKILL.md). `///` comments explain why, not what.
 - **Docs.** The docs describe what works today. If a change makes one untrue, fix it in the same change.

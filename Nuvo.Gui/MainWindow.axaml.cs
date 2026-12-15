@@ -1678,6 +1678,8 @@ public sealed partial class MainWindow : Window
         Panes.RowDefinitions[0].Height = showsDesign ? GridLength.Star : new GridLength(0);
         Panes.RowDefinitions[1].Height = view == PageView.Split ? new GridLength(4) : new GridLength(0);
         Panes.RowDefinitions[2].Height = showsCode ? GridLength.Star : new GridLength(0);
+        // The tabs float over the top of the page. The design scrolls clear of them; alone, the code starts below them.
+        Editor.Margin = new Thickness(0, view == PageView.Code ? Tokens.TabInset : 0, 0, 0);
 
         if (revealCode)
             Dispatcher.UIThread.Post(() => Editor.TextArea.Caret.BringCaretToView(), DispatcherPriority.Loaded);
