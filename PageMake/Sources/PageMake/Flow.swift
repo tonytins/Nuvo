@@ -224,6 +224,9 @@ struct Flow {
     /// Where the flow's content ends, its last margins and its floats included.
     var height: Float { max(y + max(0, positive + negative), floatBottom) }
 
+    /// The left of the block content is being placed in.
+    var contentX: Float { blocks[blocks.count - 1].contentX }
+
     /// The width of the block content is being placed in.
     var containingWidth: Float { blocks[blocks.count - 1].contentWidth }
 
@@ -415,8 +418,9 @@ struct Flow {
         collapse(style.margin[0].resolve(containing))
         clear(style.clear)
         var top: Float?
-        // A top border or padding keeps the margins before it from collapsing with what's inside.
-        if border[0] + padding[0] > 0 {
+        // A top border or padding keeps the margins before it from collapsing with what's inside, as does a box laid out
+        // apart.
+        if style.holdsMargins || border[0] + padding[0] > 0 {
             settle()
             top = y
             y += border[0] + padding[0]
@@ -455,20 +459,21 @@ struct Flow {
             endLine(forcedBy: blocks[blocks.count - 1].style)
         }
         let last = blocks.count - 1
+        let holdsMargins = blocks[last].bottomInset > 0 || blocks[last].style.holdsMargins
         if case let .px(height) = blocks[last].style.height, height > 0 {
             settle()
             y = (blocks[last].contentTop ?? y) + height
         }
         if blocks[last].style.minHeight > 0 {
             // With something under it in its block, the last margin inside is part of the content; without, it isn't.
-            let end = blocks[last].bottomInset > 0 ? y + positive + negative : y
+            let end = holdsMargins ? y + positive + negative : y
             let content = blocks[last].contentTop.map { end - $0 } ?? 0
             if content < blocks[last].style.minHeight {
                 settle()
                 y = (blocks[last].contentTop ?? y) + blocks[last].style.minHeight
             }
         }
-        if blocks[last].bottomInset > 0 {
+        if holdsMargins {
             settle()
             y += blocks[last].bottomInset
         }
@@ -484,15 +489,21 @@ struct Flow {
         collapse(block.marginBottom)
     }
 
-    // A relatively positioned block, and everything in it, moves by its offsets after it's laid out, leaving the room
-    // it took where it was. A share of the height it's in is none, since that isn't known.
-    private mutating func moveRelatively(from start: Marks, style: Style, containing: Float) {
+    /// How far a relatively positioned block moves in one `containing` wide. A share of the height it's in is none,
+    /// since that isn't known.
+    static func relativeOffset(_ style: Style, containing: Float) -> (right: Float, down: Float) {
         let offsets = style.offsets
         let right = offsets[3].map { $0.resolve(containing) } ?? offsets[1].map { -$0.resolve(containing) } ?? 0
         func pixels(_ length: Length?) -> Float? {
             if case let .px(value)? = length { value } else { nil }
         }
-        let down = pixels(offsets[0]) ?? pixels(offsets[2]).map { -$0 } ?? 0
+        return (right, pixels(offsets[0]) ?? pixels(offsets[2]).map { -$0 } ?? 0)
+    }
+
+    // A relatively positioned block, and everything in it, moves by its offsets after it's laid out, leaving the room
+    // it took where it was.
+    private mutating func moveRelatively(from start: Marks, style: Style, containing: Float) {
+        let (right, down) = Self.relativeOffset(style, containing: containing)
         guard right != 0 || down != 0 else {
             return
         }
@@ -533,13 +544,18 @@ struct Flow {
         widest = max(widest, x + width + style.margin[1].resolve(containing) + outer.rightInset - left)
         collapse(style.margin[0].resolve(containing))
         settle()
-        // A list item that starts with one has its marker beside the top.
+        placeMarkers()
+        return (x, y)
+    }
+
+    /// Places the markers waiting for a line beside the top of what's laid out here instead, as for a list item that
+    /// starts with a table or a flex container.
+    mutating func placeMarkers() {
         for var marker in waitingMarkers {
-            marker.textTop = y + outer.strut.above - marker.ascent
+            marker.textTop = y + blocks[blocks.count - 1].strut.above - marker.ascent
             markers.append(marker)
         }
         waitingMarkers.removeAll()
-        return (x, y)
     }
 
     /// Ends what ``startAtomic(style:width:)`` started: `height` tall, with its `box` and what's in it.
@@ -707,6 +723,12 @@ struct Flow {
                 line[index].x = start
             }
         }
+    }
+
+    /// Notes that the block content is being placed in has some `width` wide, in a flow that's measuring.
+    mutating func take(width: Float) {
+        let block = blocks[blocks.count - 1]
+        widest = max(widest, block.contentX + width + block.rightInset - left)
     }
 
     mutating func append(_ output: Output) {
@@ -919,7 +941,7 @@ struct Flow {
     }
 
     // HTML's whitespace, which collapses; a no-break space doesn't.
-    private static func isWhitespace(_ unit: UInt16) -> Bool {
+    static func isWhitespace(_ unit: UInt16) -> Bool {
         unit == 0x20 || unit == 0x09 || unit == 0x0A || unit == 0x0C || unit == 0x0D
     }
 }

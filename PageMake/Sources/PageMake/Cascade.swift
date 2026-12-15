@@ -453,6 +453,7 @@ public struct Cascade: Sendable {
             case "none": style.display = .none
             case "inline", "inline-block", "inline-flex", "inline-grid", "inline-table", "contents", "ruby": style.display = .inline
             case "list-item": style.display = .listItem
+            case "flex": style.display = .flex
             case "table": style.display = .table
             case "table-row-group", "table-header-group", "table-footer-group": style.display = .rowGroup
             case "table-row": style.display = .row
@@ -555,6 +556,13 @@ public struct Cascade: Sendable {
         if style.floating != nil || style.position.isOutOfFlow, style.display == .inline {
             style.display = .block
         }
+        // An item of a flex container is a block, and never floats.
+        if outer.display == .flex {
+            style.floating = nil
+            if style.display == .inline {
+                style.display = .block
+            }
+        }
         switch value("clear")?.lowercased() {
         case "left": style.clear = .left
         case "right": style.clear = .right
@@ -571,6 +579,23 @@ public struct Cascade: Sendable {
         }
         if let maximum = value("max-height").flatMap({ length($0, em: em) }), case let .px(pixels) = maximum, pixels >= 0 {
             style.maxHeight = pixels
+        }
+        switch value("flex-direction")?.lowercased() {
+        case "row-reverse": style.flexDirection = .rowReversed
+        case "column": style.flexDirection = .column
+        case "column-reverse": style.flexDirection = .columnReversed
+        default: break
+        }
+        style.flexWraps = ["wrap", "wrap-reverse"].contains(value("flex-wrap")?.lowercased())
+        // Held to a number far beyond any page's, so shares of them stay finite.
+        if let grow = value("flex-grow").flatMap(Float.init), grow.isFinite, grow >= 0 {
+            style.flexGrow = min(grow, 1_000_000)
+        }
+        if let shrink = value("flex-shrink").flatMap(Float.init), shrink.isFinite, shrink >= 0 {
+            style.flexShrink = min(shrink, 1_000_000)
+        }
+        if let basis = value("flex-basis").flatMap({ length($0, em: em) }), basis != .auto, basis.resolve(1) >= 0 {
+            style.flexBasis = basis
         }
         if let image = value("background-image") {
             style.backgroundImage = Self.address(image)

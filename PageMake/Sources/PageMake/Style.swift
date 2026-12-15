@@ -12,6 +12,8 @@ public struct Style: Sendable, Equatable {
         case lineBreak
         /// A block with a marker beside its first line, as `<li>` is.
         case listItem
+        /// A flex container, laid out in rows or a column from what's inside it.
+        case flex
         /// A table, laid out in rows and columns from what's inside it.
         case table
         /// Holds rows, as `<thead>`, `<tbody>`, and `<tfoot>` do.
@@ -23,7 +25,7 @@ public struct Style: Sendable, Equatable {
         /// Whether it starts on a line of its own.
         public var isBlock: Bool {
             switch self {
-            case .block, .listItem, .table, .rowGroup, .row, .cell, .caption: true
+            case .block, .listItem, .flex, .table, .rowGroup, .row, .cell, .caption: true
             case .none, .inline, .lineBreak: false
             }
         }
@@ -90,6 +92,17 @@ public struct Style: Sendable, Equatable {
         public static let left = Clear(rawValue: 1)
         public static let right = Clear(rawValue: 2)
         public static let both: Clear = [.left, .right]
+    }
+
+    /// Which way a flex container's items go, as CSS's `flex-direction` says.
+    public enum FlexDirection: Sendable, Equatable {
+        case row
+        case rowReversed
+        case column
+        case columnReversed
+
+        var isRow: Bool { self == .row || self == .rowReversed }
+        var isReversed: Bool { self == .rowReversed || self == .columnReversed }
     }
 
     /// A shadow outside a box, as `box-shadow` gives one.
@@ -198,6 +211,18 @@ public struct Style: Sendable, Equatable {
     public var offsets: [Length?] = [nil, nil, nil, nil]
     /// `nil` for `auto`.
     public var zIndex: Int?
+
+    public var flexDirection: FlexDirection = .row
+    /// Whether a flex container's row goes on to another when it's full.
+    public var flexWraps = false
+    /// An item's share of the room left over in its flex container, and of what's missing.
+    public var flexGrow: Float = 0
+    public var flexShrink: Float = 1
+    /// An item's size along its flex container before room is shared; `nil` for `auto`, its `width` or `height`.
+    public var flexBasis: Length?
+    /// Whether the margins of what's first and last in it stay inside it, as in a box laid out apart from the flow
+    /// around it; otherwise they collapse with its own. Set by the layout, not by CSS.
+    var holdsMargins = false
 
     /// The page's own style, which everything inherits from.
     public static let page = Style(display: .block)

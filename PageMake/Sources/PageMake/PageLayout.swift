@@ -407,7 +407,8 @@ struct Builder {
     let fonts: any Fonts
     private let cascade: Cascade
     private var infos: [ElementInfo?]
-    private(set) var styles: [Style?]
+    /// Each element's style, once it's met. A box laid out apart has another for that time.
+    var styles: [Style?]
 
     // Selectors look only at an element and what it's inside, so elements with the same name and attributes, in
     // parents that are alike in the same way, have the same style; each such kind is worked out once.
@@ -427,6 +428,8 @@ struct Builder {
     var measures: [Int: (narrowest: Float, widest: Float)] = [:]
     /// Floats' narrowest and widest margin boxes, worked out once each.
     var floatMeasures: [Int: (narrowest: Float, widest: Float)] = [:]
+    /// How narrow and how wide the content of each item in a flex container can be, by its first node.
+    var itemMeasures: [Int: (narrowest: Float, widest: Float)] = [:]
     /// How wide the padding box of each positioned block met so far is, for what's placed in it.
     var paddingWidths: [Int: Float] = [:]
     /// The boxes placed apart, which are laid out as static blocks in their own flows but still hold what's placed in
@@ -435,8 +438,8 @@ struct Builder {
     /// How wide the page is laid out: what a fixed box, or one with no positioned block around it, is placed in.
     var pageWidth: Float = 0
 
-    /// How deep tables and floats are laid out apart from the flow they're in. Each level lays out the next by calling
-    /// back into the walk, so it's bounded; tables and floats deeper still are laid out as blocks.
+    /// How deep tables, floats, and flex containers are laid out apart from the flow they're in. Each level lays out the
+    /// next by calling back into the walk, so it's bounded; those deeper still are laid out as blocks.
     static let maximumNesting = 16
 
     /// The size an image that can't be read, and has no size of its own, takes.
@@ -547,16 +550,16 @@ struct Builder {
                 case .table where depth < Self.maximumNesting:
                     table(index, style: style, into: &flow, depth: depth + 1)
                     continue
+                case .flex where depth < Self.maximumNesting:
+                    flex(index, style: style, into: &flow, depth: depth + 1)
+                    continue
                 case .listItem:
                     flow.enterBlock(node: index, style: style, marker: marker(of: index, style: style))
                 default:
                     // Blocks, and parts of tables outside one, or in one nested too deep, as blocks.
                     flow.enterBlock(node: index, style: style)
                 }
-                if style.position != .static || placedApart.contains(index), style.display.isBlock,
-                   let box = flow.boxes.last, box.node == index {
-                    paddingWidths[index] = max(0, box.width - style.borderWidth[1] - style.borderWidth[3])
-                }
+                notePaddingWidth(of: index, style: style, in: flow)
                 steps.append(.exit(index))
                 steps.append(contentsOf: children[index].reversed().map { .enter($0) })
             case let .exit(index):
@@ -566,6 +569,14 @@ struct Builder {
                     flow.endInline(room: Self.inlineRoom(style, side: 1, containing: flow.containingWidth))
                 }
             }
+        }
+    }
+
+    /// Notes how wide the box just entered is, if it may hold boxes placed apart.
+    mutating func notePaddingWidth(of index: Int, style: Style, in flow: Flow) {
+        if style.position != .static || placedApart.contains(index), style.display.isBlock,
+           let box = flow.boxes.last, box.node == index {
+            paddingWidths[index] = max(0, box.width - style.borderWidth[1] - style.borderWidth[3])
         }
     }
 
@@ -586,6 +597,7 @@ struct Builder {
         // block it's in, and auto margins are none, as CSS has them for floats.
         var inner = style
         inner.floating = nil
+        inner.holdsMargins = true
         inner.margin = style.margin.map { $0 == .auto ? .px(0) : .px($0.resolve(containing)) }
         inner.padding = style.padding.map { .px($0.resolve(containing)) }
         if case .percent = style.width {
@@ -637,7 +649,7 @@ struct Builder {
     /// Lays out the absolutely positioned or fixed box `index` in a flow of its own, as wide as its style says, as
     /// wide as its `left` and `right` leave, or shrunk to its content, and notes it in `flow` to be placed once the
     /// page is laid out. It takes no room in the flow, nor in one that's measuring.
-    private mutating func positioned(_ index: Int, style: Style, into flow: inout Flow, depth: Int) {
+    mutating func positioned(_ index: Int, style: Style, into flow: inout Flow, depth: Int) {
         guard flow.purpose == .layout else {
             return
         }
@@ -646,6 +658,7 @@ struct Builder {
         let outer = nodes[index].parent.flatMap { styles[$0] } ?? Style.page
         var inner = style
         inner.position = .static
+        inner.holdsMargins = true
         inner.margin = style.margin.map { $0 == .auto ? .px(0) : .px($0.resolve(width)) }
         inner.padding = style.padding.map { .px($0.resolve(width)) }
         if case .percent = style.width {

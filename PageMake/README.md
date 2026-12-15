@@ -78,7 +78,8 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
   look, and other features, such as `min-width`, are taken as true. A query that starts with `not` doesn't apply.
   `media` on a `<style>` or `<link>` is read the same way.
   `@import`, `@font-face`, and the rest are skipped.
-- **Properties:** `display` (`none`, block, inline, `list-item`, and the table values); `color`,
+- **Properties:** `display` (`none`, block, inline, `list-item`, `flex`, and the table values); `flex`, `flex-grow`,
+  `flex-shrink`, `flex-basis`, `flex-flow`, `flex-direction`, and `flex-wrap`; `color`,
   `background-color`, `background-image` (a `url()`), `background-repeat`, and `background`'s color, image, and
   repeat; `font-family`, `font-size`, `font-weight`, `font-style`, `font`, and
   `line-height`; `text-decoration`; `text-align`, with browsers' `-webkit-center` and its kin, which move blocks too;
@@ -107,6 +108,12 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
   tall as their row, and sit at its top, middle, or bottom. Rows can be in `<thead>`, `<tbody>`, and `<tfoot>`, and
   captions go above. Borders are separate, `border-spacing` apart, never collapsed. Tables nested more than 16 deep
   are laid out as blocks.
+- **Flexbox:** items go in rows, which wrap if the container says so, or in one column, either way round. They grow
+  into the room left over or give up what's missing, held to their `min-width` and `max-width`, and stretch to their
+  row's height, though what's inside a stretched item doesn't grow with it. `auto` margins take what room is left, in a
+  row both ways and in a column across it. `justify-content`, `align-items`, `gap`, and `order` aren't read; a column
+  doesn't wrap, and its items never get shorter than they start; `wrap-reverse` is drawn as `wrap`, and `inline-flex` as
+  inline. Containers nested more than 16 deep, counting tables and floats, are laid out as blocks.
 - **Images:** the PNG, GIF, BMP, and QOI files Nuvo names are drawn. An image takes its own size, or what its
   style and attributes give it, keeping its shape when only one side is given, then its `max-width`. Its bottom sits
   on the baseline. JPEG and WebP files take their place at their own size but are drawn as a pale box, since raylib

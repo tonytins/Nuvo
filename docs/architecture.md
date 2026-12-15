@@ -130,7 +130,7 @@ In `Sources/PageMake`:
 | --- | --- |
 | `StyleSheet`, `Selector` | Read CSS. |
 | `Cascade` | Works out each element's `Style`. Its built-in stylesheet is CSS too. |
-| `PageLayout` | Lays the page out without raylib, walking it into a `Flow` of blocks, lines, list markers, images, and floats. Tables are laid out in `Tables`, and each float and positioned box in a flow of its own; positioned boxes are drawn in layers over the page. |
+| `PageLayout` | Lays the page out without raylib, walking it into a `Flow` of blocks, lines, list markers, images, and floats. Tables are laid out in `Tables`, flex containers in `Flex`, and each float and positioned box in a flow of its own; positioned boxes are drawn in layers over the page. |
 | `Fonts` | Reads the bundled Liberation fonts' metrics. |
 | `ImageFile` | Reads an image's kind and size from its header. |
 | `Renderer` | Draws with raylib. |

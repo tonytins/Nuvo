@@ -248,6 +248,12 @@ enum Shorthands {
             let repeats = ["repeat", "repeat-x", "repeat-y", "no-repeat"]
             let repeating = parts.first { repeats.contains($0.lowercased()) } ?? "repeat"
             return [("background-color", color), ("background-image", image), ("background-repeat", repeating)]
+        case "flex":
+            return flex(parts)
+        case "flex-flow":
+            // What it leaves out goes back to its initial value.
+            let wraps = parts.first { $0.lowercased().contains("wrap") }
+            return [("flex-direction", parts.first { $0 != wraps } ?? "row"), ("flex-wrap", wraps ?? "nowrap")]
         case "font":
             return font(value)
         case "text-decoration":
@@ -278,6 +284,41 @@ enum Shorthands {
         default: return []
         }
         return zip(sides, values).map { ($0, $1) }
+    }
+
+    // flex: none, auto, or [grow [shrink]] and [basis], in either order; one that can't be read sets nothing.
+    private static func flex(_ parts: [String]) -> [(property: String, value: String)] {
+        func all(_ grow: String, _ shrink: String, _ basis: String) -> [(property: String, value: String)] {
+            [("flex-grow", grow), ("flex-shrink", shrink), ("flex-basis", basis)]
+        }
+        if parts.count == 1 {
+            switch parts[0].lowercased() {
+            case "none": return all("0", "0", "auto")
+            case "initial": return all("0", "1", "auto")
+            case "inherit": return all("inherit", "inherit", "inherit")
+            default: break
+            }
+        }
+        var factors: [String] = []
+        var basis: String?
+        for part in parts {
+            if factors.count < 2, let factor = Float(part) {
+                guard factor.isFinite, factor >= 0 else {
+                    return []
+                }
+                factors.append(part)
+            } else if basis == nil, part.lowercased() == "content"
+                || Length.parse(part, em: 16, viewport: Viewport(width: 0, height: 0)) != nil {
+                basis = part
+            } else {
+                return []
+            }
+        }
+        guard !parts.isEmpty else {
+            return []
+        }
+        // With a factor and no basis, an item starts from nothing; with only a basis, it grows and shrinks.
+        return all(factors.first ?? "1", factors.count > 1 ? factors[1] : "1", basis ?? "0%")
     }
 
     private static let borderStyles: Set<String> = [
