@@ -107,6 +107,26 @@ public struct Style: Sendable, Equatable {
         var isReversed: Bool { self == .rowReversed || self == .columnReversed }
     }
 
+    /// How a flex container's items sit along it, as CSS's `justify-content` says: `start` is where they're packed
+    /// from, the right or the bottom in a reversed one.
+    public enum JustifyContent: Sendable, Equatable {
+        case start
+        case center
+        case end
+        case spaceBetween
+        case spaceAround
+        case spaceEvenly
+    }
+
+    /// How an item sits across its flex container, as CSS's `align-items` and `align-self` say.
+    public enum AlignItems: Sendable, Equatable {
+        case stretch
+        case start
+        case center
+        case end
+        case baseline
+    }
+
     /// A shadow outside a box, as `box-shadow` gives one.
     public struct Shadow: Sendable, Equatable {
         public var x: Float
@@ -221,6 +241,10 @@ public struct Style: Sendable, Equatable {
     /// is none.
     public var rowGap: Length = .px(0)
     public var columnGap: Length = .px(0)
+    public var justifyContent: JustifyContent = .start
+    public var alignItems: AlignItems = .stretch
+    /// How it sits in the flex container it's in; `nil` for `auto`, as the container's `align-items` says.
+    public var alignSelf: AlignItems?
     /// An item's share of the room left over in its flex container, and of what's missing.
     public var flexGrow: Float = 0
     public var flexShrink: Float = 1

@@ -1,7 +1,7 @@
 /// Flexbox, simplified: what's in a flex container is laid out in rows, which may wrap, or in one column, and shares the
-/// room left over, or gives up what's missing, as `flex` says. Each item is as tall as its row. `align-items`,
-/// `justify-content`, and `order` aren't read, so items are stretched, packed at the start, and in the order
-/// they're written.
+/// room left over, or gives up what's missing, as `flex` says. What's still left goes where `auto` margins, then
+/// `justify-content`, put it, and `align-items` and `align-self` place each item across the row or column. `order`
+/// isn't read, so items are in the order they're written.
 extension Builder {
     /// What's laid out as one item: an element, or a run of text between elements.
     private struct Item {
@@ -15,7 +15,10 @@ extension Builder {
         var margin: [Float]
         /// What its padding and borders take across.
         var insets: Float
+        var align: Style.AlignItems
         var isImage: Bool
+        /// Whether it's an image whose own size isn't known, so it has no shape to stretch.
+        var isShapeless = false
     }
 
     /// One item's size along its container, for ``flexed(_:into:)``, without its margins, padding, and borders.
@@ -76,7 +79,7 @@ extension Builder {
             if text.contains(where: { !texts[$0].allSatisfy(Flow.isWhitespace) }) {
                 var own = Style(inheriting: style)
                 own.display = .block
-                items.append(Item(content: .text(text), style: own, margin: [0, 0, 0, 0], insets: 0, isImage: false))
+                items.append(Item(content: .text(text), style: own, margin: [0, 0, 0, 0], insets: 0, align: style.alignItems, isImage: false))
             }
             text = []
         }
@@ -104,12 +107,38 @@ extension Builder {
             inner.margin = margin.map { .px($0) }
             inner.padding = childStyle.padding.map { .px($0.resolve(containing)) }
             let insets = inner.padding[1].resolve(0) + inner.padding[3].resolve(0) + inner.borderWidth[1] + inner.borderWidth[3]
-            items.append(Item(
-                content: .element(child), style: inner, margin: margin, insets: insets, isImage: names[child] == "img"
-            ))
+            var item = Item(
+                content: .element(child), style: inner, margin: margin, insets: insets,
+                align: childStyle.alignSelf ?? style.alignItems, isImage: names[child] == "img"
+            )
+            if item.isImage {
+                let own = images[child]
+                item.isShapeless = !(own.map { $0.width > 0 && $0.height > 0 } ?? false)
+                if let height = stretchedHeight(of: item, in: style) {
+                    item.style.height = .px(height)
+                }
+            }
+            items.append(item)
         }
         endText()
         return items
+    }
+
+    // How tall an image is in a row whose height is set: it's stretched before its width is found, so it keeps its shape.
+    private func stretchedHeight(of item: Item, in style: Style) -> Float? {
+        guard style.flexDirection.isRow, !style.flexWraps, style.height != .auto, let height = height(of: style),
+              stretchesDown(item), !item.isShapeless
+        else {
+            return nil
+        }
+        let padding = item.style.padding[0].resolve(0) + item.style.padding[2].resolve(0)
+        let border = item.style.borderWidth[0] + item.style.borderWidth[2]
+        return max(0, min(item.style.maxHeight ?? .infinity, height - item.margin[0] - item.margin[2] - padding - border))
+    }
+
+    // Whether an item is made as tall as its row.
+    private func stretchesDown(_ item: Item) -> Bool {
+        item.align == .stretch && item.style.height == .auto && autoMargins(of: item, [0, 2]) == 0
     }
 
     // How narrow and how wide an item's content can be, whatever width its style asks for.
@@ -249,9 +278,12 @@ extension Builder {
             var x: Float
             var width: Float
             var height: Float
+            /// From the top of its margin box to its first line's baseline, for one aligned by it.
+            var baseline: Float?
         }
         var laid: [[Laid]] = []
         var heights: [Float] = []
+        var baselines: [Float] = []
         for line in lines {
             let room = width - gap * Float(line.count - 1)
             let widths = Self.flexed(Array(sizes[line]), into: room)
@@ -262,8 +294,9 @@ extension Builder {
             // Margins that are `auto` share the room that's left.
             let autos = line.reduce(0) { $0 + autoMargins(of: items[$1], [1, 3]) }
             let auto = autos > 0 ? max(0, free) / Float(autos) : 0
+            let spread = autos > 0 ? (before: 0, between: 0) : Self.spread(free, among: line.count, as: style.justifyContent)
 
-            var x: Float = 0
+            var x = spread.before
             var row: [Laid] = []
             for (at, content) in zip(line, widths) {
                 let item = items[at]
@@ -272,16 +305,22 @@ extension Builder {
                 own.style.minWidth = nil
                 own.style.maxWidth = nil
                 let outerWidth = content + sizes[at].outside
-                let (output, height) = layApart(own, width: outerWidth, relativeTo: width, inside: style, depth: depth)
+                let (output, height) = layApart(own, width: outerWidth, inside: style, depth: depth)
                 x += auto * Float(autoMargins(of: item, [3]))
                 row.append(Laid(
                     item: item, output: output, x: style.flexDirection.isReversed ? width - x - outerWidth : x,
-                    width: outerWidth, height: height
+                    width: outerWidth, height: height,
+                    baseline: item.align == .baseline && autoMargins(of: item, [0, 2]) == 0
+                        ? baseline(of: output, item, height: height) : nil
                 ))
-                x += outerWidth + auto * Float(autoMargins(of: item, [1])) + gap
+                x += outerWidth + auto * Float(autoMargins(of: item, [1])) + gap + spread.between
             }
             laid.append(row)
-            heights.append(row.map(\.height).max() ?? 0)
+            // Items on one baseline may need more room than the tallest of them.
+            let above = row.compactMap(\.baseline).max() ?? 0
+            let below = row.compactMap { item in item.baseline.map { item.height - $0 } }.max() ?? 0
+            baselines.append(above)
+            heights.append(max(row.map(\.height).max() ?? 0, above + below))
         }
 
         let rowGap = self.gap(style.rowGap, of: pixels(style.height))
@@ -297,17 +336,22 @@ extension Builder {
 
         var all = Flow.Output()
         var y: Float = 0
-        for (row, height) in zip(laid, heights) {
+        for (at, row) in laid.enumerated() {
+            let height = heights[at]
             for var placed in row {
                 let room = height - placed.height
                 let autos = autoMargins(of: placed.item, [0, 2])
                 var down = y
                 if autos > 0 {
                     down += max(0, room) / Float(autos) * Float(autoMargins(of: placed.item, [0]))
-                } else if placed.item.style.height == .auto, !placed.item.isImage {
+                } else if let baseline = placed.baseline {
+                    down += baselines[at] - baseline
+                } else if stretchesDown(placed.item) {
                     stretch(&placed.output, of: placed.item, by: room)
+                } else {
+                    down += Self.offset(of: placed.item.align, in: room)
                 }
-                var output = sticking(placed.output, placed.item)
+                var output = finished(placed.output, placed.item, containing: width)
                 output.shift(right: placed.x, down: down)
                 all.append(output)
             }
@@ -328,31 +372,31 @@ extension Builder {
             var own = item
             let limits = limits(of: item, containing: width)
             let outside = item.insets + item.margin[1] + item.margin[3]
-            let isAuto = autoMargins(of: item, [1, 3]) > 0
+            let autos = autoMargins(of: item, [1, 3])
+            let isStretched = item.align == .stretch && autos == 0
             var content = item.style.width == .auto ? width - outside : boxless(item.style.width.resolve(width), of: item)
-            if item.style.width == .auto, isAuto {
-                // Only an item without `auto` margins is stretched across the column.
+            if item.style.width == .auto, !isStretched {
+                // It's as wide as its content.
                 let measure = contentWidths(of: item, depth: depth)
                 content = min(max(measure.narrowest, content), measure.widest)
             }
             content = max(0, max(limits.minimum ?? 0, min(limits.maximum, content)))
-            // Images and tables without a width take their own.
-            let keepsOwn = item.style.width == .auto && (item.isImage || item.style.display == .table)
+            // Images and tables without a width take their own, unless they're stretched.
+            let keepsOwn = item.style.width == .auto
+                && (item.style.display == .table || item.isImage) && (!isStretched || item.isShapeless)
             if !keepsOwn {
                 own.style.width = .px(content + (item.style.display == .table ? item.insets : 0))
                 own.style.minWidth = nil
                 own.style.maxWidth = nil
-            } else if case let .element(index) = item.content, let margin = styles[index]?.margin {
-                // It's moved by its `auto` margins as it's laid out, when its width is known.
-                for side in [1, 3] where margin[side] == .auto {
-                    own.style.margin[side] = .auto
-                }
             }
-            let outerWidth = keepsOwn ? width : content + outside
-            let (output, height) = layApart(own, width: outerWidth, relativeTo: width, inside: style, depth: depth)
+            let (output, height) = layApart(own, width: keepsOwn ? width : content + outside, inside: style, depth: depth)
             outputs.append(output)
-            let free = isAuto && !keepsOwn ? max(0, width - outerWidth) : 0
-            lefts.append(free / Float(max(1, autoMargins(of: item, [1, 3]))) * Float(autoMargins(of: item, [3])))
+            let outerWidth = keepsOwn ? ownWidth(output, of: item) : content + outside
+            lefts.append(
+                autos > 0
+                    ? max(0, width - outerWidth) / Float(autos) * Float(autoMargins(of: item, [3]))
+                    : Self.offset(of: item.align, in: width - outerWidth)
+            )
 
             // A share of a height that isn't set is none. An item is never shorter than what's in it, which couldn't
             // be cut off.
@@ -374,27 +418,65 @@ extension Builder {
         let needed = sizes.reduce(gaps) { $0 + $1.held }
         let room = style.height == .auto ? max(asked ?? 0, needed) : asked ?? needed
         let heights = Self.flexed(sizes, into: room - gaps)
+        let free = heights.reduce(room - gaps, -)
+        // As in a row, `auto` margins take the room first.
+        let autos = items.reduce(0) { $0 + autoMargins(of: $1, [0, 2]) }
+        let auto = autos > 0 ? max(0, free) / Float(autos) : 0
+        let spread = autos > 0 ? (before: 0, between: 0) : Self.spread(free, among: items.count, as: style.justifyContent)
         var all = Flow.Output()
-        var y: Float = 0
+        var y = spread.before
         for at in items.indices {
             var output = outputs[at]
             if !items[at].isImage {
                 stretch(&output, of: items[at], by: heights[at] - sizes[at].minimum)
             }
-            output = sticking(output, items[at])
+            output = finished(output, items[at], containing: width)
+            y += auto * Float(autoMargins(of: items[at], [0]))
             output.shift(right: lefts[at], down: style.flexDirection.isReversed ? room - y - heights[at] : y)
             all.append(output)
-            y += heights[at] + gap
+            y += heights[at] + auto * Float(autoMargins(of: items[at], [2])) + gap + spread.between
         }
-        return (all, max(room, items.isEmpty ? 0 : y - gap))
+        return (all, max(room, heights.reduce(gaps, +)))
     }
 
     // MARK: Working it out
 
+    /// What goes before the first of `count` items, and between each, of the room left `free` along their container. When
+    /// they need more than there is, they spill out of the end, or of both when they're centred.
+    static func spread(_ free: Float, among count: Int, as justify: Style.JustifyContent) -> (before: Float, between: Float) {
+        let count = Float(count)
+        let shared = max(0, free)
+        return switch justify {
+        case .start: (0, 0)
+        case .center: (free / 2, 0)
+        case .end: (free, 0)
+        case .spaceBetween: (0, count > 1 ? shared / (count - 1) : 0)
+        case .spaceAround: (shared / max(1, count) / 2, shared / max(1, count))
+        case .spaceEvenly: (shared / (count + 1), shared / (count + 1))
+        }
+    }
+
+    // How far across its container an item goes, with `room` left beside it.
+    private static func offset(of align: Style.AlignItems, in room: Float) -> Float {
+        switch align {
+        case .stretch, .start, .baseline: 0
+        case .center: room / 2
+        case .end: room
+        }
+    }
+
+    // From the top of an item's margin box, `height` tall, to the baseline of its first line, of text or of a picture in
+    // a line; an item without one sits on its bottom edge.
+    private func baseline(of output: Flow.Output, _ item: Item, height: Float) -> Float {
+        let text = output.pieces.first { $0.height > 0 }.map { $0.textTop + $0.ascent }
+        let picture = output.boxes.first { names[$0.node] == "img" && !$0.style.display.isBlock }.map { $0.y + $0.height }
+        return [text, picture].compactMap { $0 }.min() ?? height - item.margin[2]
+    }
+
     /// Lays out `item` alone in a flow of its own from 0, 0, `width` wide with its margins, inside a container styled
-    /// `style` whose content is `containing` wide; with it, how tall its margin box is.
+    /// `style`; with it, how tall its margin box is.
     private mutating func layApart(
-        _ item: Item, width: Float, relativeTo containing: Float, inside style: Style, depth: Int
+        _ item: Item, width: Float, inside style: Style, depth: Int
     ) -> (Flow.Output, height: Float) {
         var outer = style
         outer.alignsBlocks = false
@@ -404,26 +486,39 @@ extension Builder {
             return (flow.output, flow.height)
         }
         // It's laid out as a static block, but still holds what's placed in it.
-        let offsetStyle = styles[index].flatMap { $0.position == .relative ? $0 : nil }
         if styles[index]?.position != .static {
             placedApart.insert(index)
         }
         lay(item, into: &flow, depth: depth)
         let height = flow.boxes.first { $0.node == index }.map { $0.y + $0.height + item.margin[2] } ?? flow.height
-        var output = flow.output
-        if let offsetStyle {
-            let offset = Flow.relativeOffset(offsetStyle, containing: containing)
-            output.shift(right: offset.right, down: offset.down)
-        }
-        return (output, height)
+        return (flow.output, height)
     }
 
-    // What a sticky item holds is placed once the page is laid out; any other's is as it was.
-    private func sticking(_ output: Flow.Output, _ item: Item) -> Flow.Output {
-        guard case let .element(index) = item.content, let style = styles[index], style.position == .sticky else {
+    // What the item holds, moved by its own offsets in a container `containing` wide; a sticky one's is placed once the
+    // page is laid out.
+    private func finished(_ output: Flow.Output, _ item: Item, containing: Float) -> Flow.Output {
+        guard case let .element(index) = item.content, let style = styles[index] else {
             return output
         }
-        return output.sticking(index, style: style)
+        switch style.position {
+        case .sticky:
+            return output.sticking(index, style: style)
+        case .relative:
+            let offset = Flow.relativeOffset(style, containing: containing)
+            var moved = output
+            moved.shift(right: offset.right, down: offset.down)
+            return moved
+        default:
+            return output
+        }
+    }
+
+    // How wide an item that took its own width came out, with its margins.
+    private func ownWidth(_ output: Flow.Output, of item: Item) -> Float {
+        guard case let .element(index) = item.content, let box = output.boxes.first(where: { $0.node == index }) else {
+            return 0
+        }
+        return box.width + item.margin[1] + item.margin[3]
     }
 
     // How many of the item's margins on `sides` are `auto`; the style it's laid out with has them worked out.
@@ -459,12 +554,22 @@ extension Builder {
         return box.height - padding[0].resolve(0) - padding[2].resolve(0) - item.style.borderWidth[0] - item.style.borderWidth[2]
     }
 
-    // Only the item's own box changes: what's inside it stays at its top.
+    // Only the item's own box changes, or its picture: what's inside it stays at its top.
     private func stretch(_ output: inout Flow.Output, of item: Item, by more: Float) {
         guard case let .element(index) = item.content, let at = output.boxes.firstIndex(where: { $0.node == index }) else {
             return
         }
-        output.boxes[at].height = max(item.style.minHeight, output.boxes[at].height + more, 0)
+        guard item.isImage else {
+            output.boxes[at].height = max(item.style.minHeight, output.boxes[at].height + more, 0)
+            return
+        }
+        guard !item.isShapeless, let picture = output.pictures.firstIndex(where: { $0.node == index }) else {
+            return
+        }
+        let height = output.pictures[picture].height
+        let stretched = max(0, min(item.style.maxHeight ?? .infinity, height + more))
+        output.pictures[picture].height = stretched
+        output.boxes[at].height += stretched - height
     }
 
     /// The sizes of `items` side by side in `room`: those that grow share what's left over, or those that shrink give up

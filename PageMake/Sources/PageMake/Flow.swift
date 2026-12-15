@@ -359,7 +359,7 @@ struct Flow {
         if lineX == 0 {
             moveBelowFloats(toFit: pendingLead + outerWidth)
         }
-        if style.whiteSpace.wraps, lineX > 0, lineX + pendingLead + outerWidth > lineRoom().width {
+        if style.whiteSpace.wraps, lineX > 0, !fits(pendingLead + outerWidth) {
             endLine()
         }
         lineX += pendingLead
@@ -646,7 +646,7 @@ struct Flow {
     /// Takes the room a float needs in a flow that's measuring: it's beside the line's content, as wide as it is.
     mutating func addMeasuredFloat(width: Float) {
         commitWord()
-        if lineX > 0, lineX + width > lineRoom().width {
+        if lineX > 0, !fits(width) {
             endLine()
         }
         lineX += width
@@ -740,6 +740,12 @@ struct Flow {
         }
         room = found
         return found
+    }
+
+    // Whether the line has room for `width` more. A box made as wide as its words may round to a hair less than they need,
+    // which mustn't send the last of them to another line.
+    private mutating func fits(_ width: Float) -> Bool {
+        lineX + width <= lineRoom().width + 0.01
     }
 
     // A line that starts too narrow for what's first on it, beside floats, moves down below them until it fits or
@@ -851,7 +857,7 @@ struct Flow {
         if lineX == 0 {
             moveBelowFloats(toFit: wordWidth)
         }
-        if runs[first.run].style.whiteSpace.wraps, lineX > 0, lineX + wordWidth > lineRoom().width {
+        if runs[first.run].style.whiteSpace.wraps, lineX > 0, !fits(wordWidth) {
             endLine()
         }
         for character in word {

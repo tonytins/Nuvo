@@ -594,6 +594,9 @@ public struct Cascade: Sendable {
         }
         style.rowGap = gap("row-gap") ?? .px(0)
         style.columnGap = gap("column-gap") ?? .px(0)
+        style.justifyContent = value("justify-content").flatMap { Self.justify($0, style.flexDirection) } ?? .start
+        style.alignItems = value("align-items").flatMap(Self.align) ?? .stretch
+        style.alignSelf = value("align-self").flatMap(Self.align)
         // Held to a number far beyond any page's, so shares of them stay finite.
         if let grow = value("flex-grow").flatMap(Float.init), grow.isFinite, grow >= 0 {
             style.flexGrow = min(grow, 1_000_000)
@@ -640,6 +643,36 @@ public struct Cascade: Sendable {
                 x: lengths[0], y: lengths[1], blur: lengths.count > 2 ? max(0, lengths[2]) : 0,
                 spread: lengths.count > 3 ? lengths[3] : 0, color: color ?? current
             )
+        }
+    }
+
+    /// Where `justify-content` packs items, as their direction counts it; `nil` for a value that can't be read. Only the
+    /// last word is, since `safe` and `unsafe` before it just say what spills out.
+    static func justify(_ value: String, _ direction: Style.FlexDirection) -> Style.JustifyContent? {
+        switch value.lowercased().split(whereSeparator: \.isWhitespace).last {
+        case "flex-start", "normal", "stretch": .start
+        case "flex-end": .end
+        case "center": .center
+        case "space-between": .spaceBetween
+        case "space-around": .spaceAround
+        case "space-evenly": .spaceEvenly
+        // These are the page's own, whichever way the items go. A column has no left or right, so they're its top.
+        case "start", "left": direction.isReversed ? .end : .start
+        case "end": direction.isReversed ? .start : .end
+        case "right": direction.isReversed == direction.isRow ? .start : .end
+        default: nil
+        }
+    }
+
+    /// How `align-items` or `align-self` places an item; `nil` for `auto`, and for a value that can't be read.
+    static func align(_ value: String) -> Style.AlignItems? {
+        switch value.lowercased().split(whereSeparator: \.isWhitespace).last {
+        case "stretch", "normal": .stretch
+        case "flex-start", "start", "self-start": .start
+        case "flex-end", "end", "self-end": .end
+        case "center": .center
+        case "baseline": .baseline
+        default: nil
         }
     }
 

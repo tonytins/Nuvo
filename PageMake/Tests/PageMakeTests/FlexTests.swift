@@ -215,6 +215,219 @@ struct FlexTests {
         #expect(down(flexed("gap: 30px; flex-direction: column", ["height: 10px"]), 2...3) == [[8, 10], [8, 10]])
     }
 
+    // MARK: Along the container
+
+    @Test(arguments: [
+        ("flex-start", Style.JustifyContent.start, Style.JustifyContent.start), ("flex-end", .end, .end), ("normal", .start, .start),
+        ("CENTER", .center, .center), ("safe center", .center, .center), ("space-between", .spaceBetween, .spaceBetween),
+        ("space-around", .spaceAround, .spaceAround), ("space-evenly", .spaceEvenly, .spaceEvenly),
+        // The page's own start, left, and right stay put in a reversed row.
+        ("start", .start, .end), ("left", .start, .end), ("end", .end, .start), ("right", .end, .start),
+        ("middle", .start, .start), ("", .start, .start),
+    ])
+    func justifyContentIsRead(value: String, row: Style.JustifyContent, reversed: Style.JustifyContent) {
+        #expect(box(2, in: flexed("justify-content: \(value)", []))?.style.justifyContent == row)
+        #expect(box(2, in: flexed("flex-direction: row-reverse; justify-content: \(value)", []))?.style.justifyContent == reversed)
+    }
+
+    @Test func aColumnsLeftAndRightAreItsTop() {
+        #expect(Cascade.justify("right", .column) == .start)
+        #expect(Cascade.justify("left", .column) == .start)
+        #expect(Cascade.justify("right", .columnReversed) == .end)
+    }
+
+    @Test(arguments: [
+        ("flex-start", [Float(8), 108, 208]), ("center", [158, 258, 358]), ("flex-end", [308, 408, 508]),
+        ("space-between", [8, 258, 508]), ("space-around", [58, 258, 458]), ("space-evenly", [83, 258, 433]),
+    ])
+    func whatsLeftGoesWhereJustifyContentSays(value: String, places: [Float]) {
+        let row = flexed("justify-content: \(value)", [String](repeating: "width: 100px", count: 3))
+        #expect(across(row, 3...5).map(\.[0]) == places)
+
+        let column = flexed("flex-direction: column; height: 600px; justify-content: \(value)", [String](repeating: "height: 100px", count: 3))
+        #expect(down(column, 2...2) == [[8, 600]])
+        #expect(down(column, 3...5).map(\.[0]) == places)
+    }
+
+    @Test func gapsReversedRowsAndAutoMarginsCountBeforeWhatsJustified() {
+        let items = ["width: 100px", "width: 100px"]
+        #expect(across(flexed("justify-content: center; gap: 20px", items), 3...4).map(\.[0]) == [198, 318])
+        #expect(across(flexed("justify-content: flex-end", ["width: 100px; margin: 0 10px; padding: 0 5px"]), 3...3) == [[488, 110]])
+        #expect(across(flexed("justify-content: flex-end; flex-direction: row-reverse", items), 3...4).map(\.[0]) == [108, 8])
+        #expect(across(flexed("justify-content: center", ["width: 100px", "width: 100px; margin-left: auto"]), 3...4).map(\.[0]) == [8, 508])
+
+        let column = flexed("flex-direction: column; height: 100px; justify-content: center", ["height: 10px", "height: 20px; margin-top: auto"])
+        #expect(down(column, 3...4) == [[8, 10], [88, 20]])
+    }
+
+    @Test func oneItemHasNothingBetween() {
+        #expect(Builder.spread(100, among: 1, as: .spaceBetween) == (0, 0))
+        #expect(Builder.spread(100, among: 1, as: .spaceAround).before == 50)
+    }
+
+    @Test func eachRowIsJustifiedOnItsOwn() {
+        let result = flexed("flex-wrap: wrap; justify-content: space-between", [String](repeating: "width: 250px", count: 3))
+        #expect(across(result, 3...5).map(\.[0]) == [8, 358, 8])
+    }
+
+    @Test(arguments: [("center", Float(-12)), ("flex-end", -32), ("space-between", 8), ("space-around", 8), ("space-evenly", 8)])
+    func itemsThatDontFitSpillOutOfTheEndTheyreJustifiedFrom(value: String, first: Float) {
+        let items = ["flex-shrink: 0; width: 70px; height: 70px", "flex-shrink: 0; width: 70px; height: 70px"]
+        #expect(across(flexed("width: 100px; justify-content: \(value)", items), 3...4).map(\.[0]) == [first, first + 70])
+        #expect(down(flexed("flex-direction: column; height: 100px; justify-content: \(value)", items), 3...4).map(\.[0]) == [first, first + 70])
+    }
+
+    // MARK: Across the container
+
+    @Test(arguments: [
+        ("stretch", Style.AlignItems.stretch), ("normal", .stretch), ("flex-start", .start), ("self-start", .start), ("end", .end),
+        ("flex-end", .end), ("unsafe CENTER", .center), ("first baseline", .baseline),
+    ])
+    func alignmentIsRead(value: String, align: Style.AlignItems) {
+        let result = flexed("align-items: \(value)", ["align-self: \(value)", ""])
+        #expect(box(2, in: result)?.style.alignItems == align)
+        #expect(box(3, in: result)?.style.alignSelf == align)
+        // It isn't passed on.
+        #expect(box(4, in: result)?.style.alignItems == .stretch)
+        #expect(box(4, in: result)?.style.alignSelf == nil)
+    }
+
+    @Test func itemsSitAcrossTheirRowAsTheySay() {
+        let item = "width: 50px; padding-top: 20px"
+        let result = flexed("height: 60px; align-items: center", [
+            item, "\(item); align-self: flex-start", "\(item); align-self: flex-end; margin-bottom: 5px", "\(item); align-self: stretch",
+            "\(item); align-self: auto", "\(item); align-self: flex-end; margin-bottom: auto", "\(item); align-self: sideways",
+        ])
+        #expect(down(result, 3...9) == [[28, 20], [8, 20], [43, 20], [8, 60], [28, 20], [8, 20], [28, 20]])
+    }
+
+    @Test func anItemTallerThanItsRowSpillsOutAsItsAligned() {
+        let result = flexed("height: 20px", ["height: 40px; align-self: center", "height: 40px; align-self: flex-end", "height: 40px"])
+        #expect(down(result, 3...5).map(\.[0]) == [-2, -12, 8])
+    }
+
+    @Test func looseTextIsAlignedWithTheItems() {
+        let result = layout(page([styled("display: flex; height: 59.2px; align-items: flex-end"), Node(text: "a", parent: 0)]))
+        #expect(result.pieces.first?.y == 48)
+    }
+
+    @Test func itemsInAColumnThatArentStretchedAreAsWideAsTheirContent() {
+        func column(_ css: String, _ own: String = "") -> PageLayout {
+            layout(page([
+                styled("display: flex; flex-direction: column; width: 600px; \(css)"), styled(own, parent: 0), Node(text: "abcde", parent: 1),
+                Node(text: "abc", parent: 0),
+            ]))
+        }
+        #expect(across(column("align-items: center"), 3...3) == [[288, 40]])
+        #expect(across(column("align-items: flex-end", "padding: 0 10px; margin-right: 5px"), 3...3) == [[543, 60]])
+        #expect(across(column("", "align-self: flex-start"), 3...3) == [[8, 40]])
+        #expect(across(column("align-items: baseline"), 3...3) == [[8, 40]])
+        #expect(across(column("align-items: center", "width: 700px"), 3...3) == [[-42, 700]])
+        #expect(column("align-items: center").pieces.first { $0.node == 5 }?.x == 296)
+        // It's no wider than the column, so its text still wraps.
+        #expect(across(column("align-items: center; width: 20px", "max-width: 10px"), 3...3) == [[13, 10]])
+    }
+
+    @Test func itemsAsWideAsTheirWordsKeepThemOnOneLine() {
+        // Widths that don't add up evenly mustn't leave the last word a hair short of room.
+        for step in 0..<400 {
+            let inset = Float(step) * 0.37 + 0.1
+            let result = layout(page([
+                styled("display: flex; flex-direction: column; align-items: center"),
+                styled("font-size: \(13 + Float(step % 7) * 0.3)px; padding: 0 \(inset)px 0 \(inset / 3)px", parent: 0),
+                Node(text: "some words here", parent: 1),
+            ]))
+            #expect(Set(result.pieces.filter { $0.width > 0 }.map(\.y)).count == 1, "at \(inset)")
+        }
+    }
+
+    @Test func baselinesLineUpAndTheRowHoldsWhatsAboveAndBelow() {
+        let result = layout(page([
+            styled("display: flex; align-items: baseline"),
+            styled("font-size: 32px", parent: 0), Node(text: "A", parent: 1),
+            styled("padding: 30px 0 40px", parent: 0), Node(text: "b", parent: 3),
+            styled("height: 10px; margin-bottom: 5px", parent: 0),
+            styled("position: relative; top: 7px", parent: 0), Node(text: "c", parent: 6),
+            styled("align-self: flex-end; height: 5px", parent: 0),
+        ]))
+        func baseline(_ node: Int) -> Float? {
+            result.pieces.first { $0.node == node }.map { $0.textTop + $0.ascent }
+        }
+        let shared = baseline(6) ?? 0
+        #expect(shared > 30)
+        #expect(abs((baseline(4) ?? 0) - shared) < 0.01)
+        // It's lined up first, then moved by its own offset.
+        #expect(abs((baseline(9) ?? 0) - shared - 7) < 0.01)
+        // One without text sits on its bottom edge.
+        #expect(abs((box(7, in: result).map { $0.y + $0.height } ?? 0) - shared) < 0.01)
+        #expect(box(5, in: result)?.y == 8)
+        #expect(box(2, in: result)?.height == 89.2)
+        #expect(abs((box(10, in: result)?.y ?? 0) - 92.2) < 0.01)
+
+        // What hangs below one and stands above another adds up to more than either.
+        let hung = flexed("align-items: baseline", ["height: 10px; margin-bottom: 50px", "height: 40px"])
+        #expect(box(2, in: hung)?.height == 90)
+    }
+
+    @Test func aPictureInALineIsOnItsBaseline() {
+        let result = layout(page([
+            styled("display: flex; align-items: baseline"), styled("padding-bottom: 30px", parent: 0), Node(name: "img", parent: 1),
+            styled("height: 60px", parent: 0),
+        ]), images: [4: ImageSize(width: 40, height: 20)])
+        #expect(down(result, 4...5) == [[48, 20], [8, 60]])
+    }
+
+    // MARK: Images
+
+    /// The picture of a 40 by 20 image styled `css`, in a container styled `container`, beside an item 60 tall or wide.
+    private func picture(in container: String, _ css: String = "", size: ImageSize? = ImageSize(width: 40, height: 20)) -> [Float]? {
+        let nodes = [styled("display: flex; \(container)"), Node(name: "img", attributes: ["style": css], parent: 0), styled("width: 60px; height: 60px", parent: 0)]
+        return layout(page(nodes), images: size.map { [3: $0] } ?? [:]).pictures.first.map { [$0.x, $0.y, $0.width, $0.height] }
+    }
+
+    @Test func anImageIsStretchedAsBrowsersStretchIt() {
+        // Its row's height is only known once it's laid out, so its width stays.
+        #expect(picture(in: "") == [8, 8, 40, 60])
+        #expect(picture(in: "", "max-height: 30px") == [8, 8, 40, 30])
+        #expect(picture(in: "", "height: 30px") == [8, 8, 60, 30])
+        // A height that's set comes first, and its width follows.
+        #expect(picture(in: "height: 90px") == [8, 8, 180, 90])
+        #expect(picture(in: "height: 90px", "max-height: 30px") == [8, 8, 60, 30])
+        #expect(picture(in: "height: 90px", "padding: 5px; border: 5px solid; margin: 10px") == [28, 28, 100, 50])
+        // Rows that wrap share the height later, so it doesn't count.
+        #expect(picture(in: "height: 90px; flex-wrap: wrap") == [8, 8, 40, 90])
+        // Down a column, it's as wide as the column.
+        #expect(picture(in: "flex-direction: column; width: 120px") == [8, 8, 120, 60])
+    }
+
+    @Test func anImageThatIsntStretchedKeepsItsSize() {
+        #expect(picture(in: "align-items: center") == [8, 28, 40, 20])
+        #expect(picture(in: "height: 90px; align-items: flex-end") == [8, 78, 40, 20])
+        #expect(picture(in: "height: 90px", "margin: auto 0") == [8, 43, 40, 20])
+        #expect(picture(in: "flex-direction: column; width: 120px; align-items: center") == [48, 8, 40, 20])
+        #expect(picture(in: "flex-direction: column; width: 120px; align-items: center", "margin-left: 10px") == [53, 8, 40, 20])
+        #expect(picture(in: "flex-direction: column; width: 120px", "margin-left: auto") == [88, 8, 40, 20])
+    }
+
+    @Test func anImageWithNoKnownSizeIsntStretched() {
+        let side = Builder.placeholderSide
+        #expect(picture(in: "", size: nil) == [8, 8, side, side])
+        #expect(picture(in: "height: 90px", size: nil) == [8, 8, side, side])
+        #expect(picture(in: "flex-direction: column; width: 120px", size: nil) == [8, 8, side, side])
+    }
+
+    @Test func aTableInAColumnIsStretchedOrAligned() {
+        func table(_ css: String) -> [[Float]] {
+            across(layout(page([
+                styled("display: flex; flex-direction: column; width: 600px; \(css)"),
+                Node(name: "table", attributes: ["style": "border-spacing: 0; padding: 10px"], parent: 0),
+                Node(name: "tr", parent: 1), Node(name: "td", attributes: ["style": "padding: 0"], parent: 2), Node(text: "abcde", parent: 3),
+            ])), 3...3)
+        }
+        #expect(table("") == [[8, 600]])
+        #expect(table("align-items: center") == [[278, 60]])
+    }
+
     // MARK: What's in them
 
     @Test func textBetweenElementsIsAnItemAndWhitespaceIsnt() {
@@ -275,10 +488,7 @@ struct FlexTests {
         #expect(box(2, in: layout(page(wrapped), width: 20))?.width == 34)
     }
 
-    @Test func imagesKeepTheirShapeAndTablesTheirBox() {
-        let image = layout(page([styled("display: flex; height: 90px"), Node(name: "img", parent: 0)]), images: [3: ImageSize(width: 40, height: 20)])
-        #expect(image.pictures.first.map { [$0.width, $0.height] } == [40, 20])
-
+    @Test func tablesKeepTheirBox() {
         let table = layout(page([
             styled("display: flex; width: 600px"),
             Node(name: "table", attributes: ["style": "width: 200px; padding: 10px; border: 1px solid"], parent: 0),
@@ -313,7 +523,8 @@ struct FlexTests {
     @Test func absurdNumbersStayFinite() {
         let huge = String(repeating: "9", count: 38)
         for item in ["flex: \(huge) \(huge) \(huge)px", "width: \(huge)px; flex-shrink: \(huge)", "flex: 1; max-width: -5px", "flex: 0.000001 0.000001 0%"] {
-            for container in ["", "flex-direction: column; height: 10px", "flex-wrap: wrap", "gap: \(huge)px", "flex-wrap: wrap; gap: \(huge)px \(huge)%"] {
+            for container in ["", "flex-direction: column; height: 10px", "flex-wrap: wrap", "gap: \(huge)px", "flex-wrap: wrap; gap: \(huge)px \(huge)%",
+                              "justify-content: center; align-items: center", "flex-direction: column; justify-content: space-evenly; align-items: baseline"] {
                 let result = flexed(container, [item, item] + [String](repeating: "flex: 1", count: 6))
                 #expect(result.boxes.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.width.isFinite && $0.height.isFinite })
             }
