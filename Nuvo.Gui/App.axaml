@@ -39,11 +39,11 @@
           <SolidColorBrush x:Key="accentFg" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="accentText" Color="#7DB2F5"/>
           <SolidColorBrush x:Key="accentTint" Color="#382F7BE0"/>
-          <SolidColorBrush x:Key="control" Color="#2C2C31"/>
-          <SolidColorBrush x:Key="controlHover" Color="#36363C"/>
-          <SolidColorBrush x:Key="controlActive" Color="#404047"/>
+          <SolidColorBrush x:Key="control" Color="#36363C"/>
+          <SolidColorBrush x:Key="controlHover" Color="#3D3D44"/>
+          <SolidColorBrush x:Key="controlActive" Color="#47474E"/>
           <SolidColorBrush x:Key="controlDisabled" Color="#222226"/>
-          <SolidColorBrush x:Key="controlSelected" Color="#45454D"/>
+          <SolidColorBrush x:Key="controlSelected" Color="#505058"/>
           <SolidColorBrush x:Key="rowHover" Color="#2A2A2F"/>
           <SolidColorBrush x:Key="warning" Color="#CD9309"/>
           <!-- Around a box being typed in: accent, with window between. -->
@@ -157,10 +157,6 @@
     </Style>
     <Style Selector="Window.dialog">
       <Setter Property="Background" Value="{DynamicResource card}"/>
-    </Style>
-    <!-- Edged, since a button's fill is all but the card's own color in the dark look. -->
-    <Style Selector="Window.dialog Button:not(.accent) /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="BorderBrush" Value="{DynamicResource borderStrong}"/>
     </Style>
     <Style Selector="Border.statusBar">
       <Setter Property="Background" Value="{DynamicResource window}"/>

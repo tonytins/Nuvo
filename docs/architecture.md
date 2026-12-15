@@ -84,7 +84,6 @@ What's Nuvo's own:
 - **The accent is Hudson's blue,** not the system's, so what's drawn over it is known to read.
 - **A few colors more:** `canvasBackground`, `chosenOutline`, `codeSelection`, and the design view's caret and
   selection. The start page's heading wears Nuvo's blue and teal.
-- **A dialog's plain buttons have an edge,** since in the dark look their fill is nearly the card's own color.
 - **The bar has no title.** The page's tab names it, and the window's title still names it to the taskbar. The bar
   holds only what's used constantly or shows what's in use; every other command goes in the menus.
 - **Properties keeps its controls in place** wherever the caret is, as a toolbar does, and turns off those that don't

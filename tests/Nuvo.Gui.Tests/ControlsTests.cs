@@ -77,8 +77,6 @@ public class ControlsTests
         Assert.Equal(Role(dialog, "accent"), Fill(save));
         Assert.All(buttons.SkipLast(1), button => Assert.Equal(Role(dialog, "control"), Fill(button)));
         Assert.Equal(Role(dialog, "card"), Color(dialog.Background));
-        Assert.All(buttons.SkipLast(1), button => Assert.Equal(Role(dialog, "borderStrong"),
-            Color(button.GetVisualDescendants().OfType<ContentPresenter>().First().BorderBrush)));
         dialog.Close();
     });
 
