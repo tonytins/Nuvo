@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Nuvo.Gui.Design;
 using Nuvo.Gui.Logging;
+using Nuvo.Gui.Menus;
 
 namespace Nuvo.Gui;
 
@@ -16,6 +17,12 @@ public sealed partial class App : Application
         AvaloniaXamlLoader.Load(this);
         // What macOS calls the app in its menu bar.
         Name = Words.Get(TextKeys.AppName);
+        // The menu under that name; with none, Avalonia puts About Avalonia there. macOS adds Hide, Quit, and the rest.
+        NativeMenuItem about = new(Words.Get(TextKeys.ItemAbout))
+        {
+            Command = AppMenu.Command(() => ((ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow)?.ShowAbout()),
+        };
+        NativeMenu.SetMenu(this, new NativeMenu { Items = { about } });
         ThemeRoles.Apply((ResourceDictionary)Resources);
     }
 

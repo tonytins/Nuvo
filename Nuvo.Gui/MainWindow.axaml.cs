@@ -887,6 +887,15 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>Shows About Nuvo. The app's menu works while a dialog is open, so one that is comes forward instead.</summary>
+    internal void ShowAbout()
+    {
+        if (OwnedWindows.Count > 0)
+            OwnedWindows[^1].Activate();
+        else if (IsVisible)
+            Fire(() => new AboutDialog().ShowDialog(this));
+    }
+
     // Runs a command from a menu or a key. Commands report their own failures; anything that slips past is shown
     // rather than lost, since nothing awaits a command.
     private async void Fire(Func<Task> work)

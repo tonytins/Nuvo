@@ -51,6 +51,11 @@ item emphasis ^Emphasis^
 item make link ^Make Link^
 item remove link ^Remove Link^
 
+// About Nuvo, from the app's own menu on macOS
+item about ^About Nuvo^
+about title ^About Nuvo^
+about license ^Open source, under the MPL 2.0.^
+
 // Choosing files
 choose open ^Open a Page^
 choose save as ^Save the Page As^

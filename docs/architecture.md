@@ -56,7 +56,8 @@ there's one of each, whichever view moves them.
 | `Inspector/` | `InspectorPane`, which shows the chosen element's attributes and asks the window to set, add, or remove them. |
 | `Styles/` | `StylesPane`, the Styles group, which lists the CSS rules that style the chosen element. |
 | `Insert/` | `CommonBar`, the Insert buttons in the title bar, and `SnippetsPane`, the Snippets group. |
-| `Menus/` | The menus, shown in the desktop's global menu bar or behind ☰. |
+| `Menus/` | The menus, shown in the desktop's global menu bar or behind ☰. `App` sets the menu under Nuvo's name on macOS, which has About Nuvo. |
+| `AboutDialog` | Nuvo's version and license. |
 | `WindowTitleBar`, `TitleBars`, `TitleBarStyles.axaml` | The title bar, which is the toolbar. `MacTitleBar` centres macOS's window buttons in it. |
 | `StartupArguments` | Reads the command line: `Nuvo [page.html]`. With no page named, `App` starts on the start page. |
 | `App.axaml`, `App` | The color roles, and the last-resort handler for exceptions nothing else caught. |

@@ -12,6 +12,34 @@ public sealed class MainWindowTests
     public void TheAppIsNamedForTheMenuBar() => TestApp.Run(() =>
         Assert.Equal(Words.Get(TextKeys.AppName), Avalonia.Application.Current?.Name));
 
+    // Avalonia adds an About of its own to an app without a menu.
+    [Fact]
+    public void TheAppsMenuHasNuvosAbout() => TestApp.Run(() =>
+    {
+        var app = Avalonia.Application.Current;
+        Assert.NotNull(app);
+        var item = Assert.IsType<NativeMenuItem>(Assert.Single(NativeMenu.GetMenu(app)?.Items ?? []));
+
+        Assert.Equal(Words.Get(TextKeys.ItemAbout), item.Header);
+        Assert.NotNull(item.Command);
+    });
+
+    [Fact]
+    public void AboutShowsOnceHoweverOftenItsAskedFor() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+        window.ShowAbout();
+        Assert.Empty(window.OwnedWindows);
+
+        window.Show();
+        window.ShowAbout();
+        window.ShowAbout();
+
+        var about = Assert.IsType<AboutDialog>(Assert.Single(window.OwnedWindows));
+        about.Close();
+        Assert.Empty(window.OwnedWindows);
+    });
+
     [Fact]
     public void ItStartsInDesignViewOnANewPage() => TestApp.Run(() =>
     {

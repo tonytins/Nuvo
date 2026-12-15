@@ -53,6 +53,11 @@ public static class TextKeys
     public const string ItemMakeLink = "item make link";
     public const string ItemRemoveLink = "item remove link";
 
+    // About Nuvo, from the app's own menu on macOS
+    public const string ItemAbout = "item about";
+    public const string AboutTitle = "about title";
+    public const string AboutLicense = "about license";
+
     // Choosing files
     public const string ChooseOpen = "choose open";
     public const string ChooseSaveAs = "choose save as";
