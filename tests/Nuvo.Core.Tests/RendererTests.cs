@@ -61,7 +61,7 @@ public sealed class RendererTests : IDisposable
         var line = Assert.Single(input.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries));
         using var json = JsonDocument.Parse(line);
         // No ticket, which is Nuvo's own, and nothing left empty: no name or parent where there's none.
-        Assert.Equal(["height", "nodes", "output", "top", "width"], json.RootElement.EnumerateObject().Select(property => property.Name).Order());
+        Assert.Equal(["colorScheme", "height", "nodes", "output", "top", "width"], json.RootElement.EnumerateObject().Select(property => property.Name).Order());
         var nodes = json.RootElement.GetProperty("nodes");
         Assert.Equal(["name"], nodes[0].EnumerateObject().Select(property => property.Name));
         Assert.Equal("Hi\nthere", nodes[1].GetProperty("text").GetString());

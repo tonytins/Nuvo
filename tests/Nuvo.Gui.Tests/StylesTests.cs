@@ -1,3 +1,4 @@
+using Avalonia.Styling;
 using Nuvo.Core.Structure;
 
 namespace Nuvo.Gui.Tests;
@@ -33,6 +34,25 @@ public sealed class StylesTests
             [Words.Get(TextKeys.StylesInPage), ".note", Words.Get(TextKeys.StylesDeclarationImportant, "margin", "0"),
              Words.Get(TextKeys.StylesInPage), "p", Words.Get(TextKeys.StylesDeclaration, "color", "red")],
             window.StyleRules.Lines);
+    });
+
+    [Fact]
+    public void TheRulesFollowNuvosLook() => TestApp.Run(() =>
+    {
+        var window = Showing("<style>@media (prefers-color-scheme: dark) { .note { color: white } } p { color: black }</style><p class=\"note\">Hi</p>");
+        window.RequestedThemeVariant = ThemeVariant.Light;
+        Choose(window, "p");
+        TestApp.RunUntil(() => window.StyleRules.Lines.Contains("p") && !window.StyleRules.Lines.Contains(".note"), Limit);
+        Assert.DoesNotContain(".note", window.StyleRules.Lines);
+
+        window.RequestedThemeVariant = ThemeVariant.Dark;
+        TestApp.RunUntil(() => window.StyleRules.Lines.Contains(".note"), Limit);
+        Assert.Contains(".note", window.StyleRules.Lines);
+
+        window.RequestedThemeVariant = ThemeVariant.Light;
+        TestApp.RunUntil(() => !window.StyleRules.Lines.Contains(".note"), Limit);
+        Assert.DoesNotContain(".note", window.StyleRules.Lines);
+        Assert.Contains("p", window.StyleRules.Lines);
     });
 
     [Fact]

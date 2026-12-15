@@ -1,5 +1,7 @@
+using Avalonia.Styling;
 using Nuvo.Core.Rendering;
 using Nuvo.Core.Structure;
+using Nuvo.Core.Styles;
 using Nuvo.Gui.Logging;
 
 namespace Nuvo.Gui.Tests;
@@ -124,6 +126,59 @@ public sealed class DesignWarningsTests
         Assert.All(renderer.Requests.Skip(asked), request => Assert.Null(request.Looks));
         Assert.Single(window.ActiveTab.DesignWarnings.Warnings);
         Assert.True(window.WarningCount.IsVisible);
+        window.Close();
+    });
+
+    [Fact]
+    public void ThePageIsDrawnAndCheckedAgainWhenTheLookChanges() => TestApp.Run(() =>
+    {
+        // The text is dim only in the dark.
+        FakeRenderer renderer = new();
+        List<Action> held = [];
+        var hold = false;
+        async Task<RenderReply> Render(RenderRequest request)
+        {
+            var dim = request.ColorScheme == ColorScheme.Dark;
+            if (hold)
+            {
+                TaskCompletionSource waiting = new();
+                held.Add(waiting.SetResult);
+                await waiting.Task;
+            }
+
+            var reply = await renderer.RenderAsync(request);
+            return reply.Map is not { Looks: { } looks } map ? reply
+                : reply with { Map = map with { Looks = [.. looks.Select(look => look with { Color = dim ? "#eeeeee" : "#000000" })] } };
+        }
+
+        MainWindow window = new(PageStructure.Read, Render) { Width = 1100, Height = 720, RequestedThemeVariant = ThemeVariant.Light };
+        window.Show();
+        window.Editor.Text = "<p>Hi</p>";
+        WaitForDrawing(window);
+        Assert.Equal(ColorScheme.Light, renderer.Requests[^1].ColorScheme);
+        Assert.False(window.WarningCount.IsVisible);
+
+        window.RequestedThemeVariant = ThemeVariant.Dark;
+        TestApp.RunUntil(() => window.WarningCount.IsVisible, Limit);
+        Assert.Equal((ColorScheme.Dark, true), (renderer.Requests[^1].ColorScheme, renderer.Requests[^1].Looks));
+        Assert.Single(window.ActiveTab.DesignWarnings.Warnings);
+
+        // Back to light, and to dark again before the light drawing comes: the light one isn't checked as the page's.
+        hold = true;
+        window.RequestedThemeVariant = ThemeVariant.Light;
+        TestApp.RunUntil(() => held.Count == 1, Limit);
+        window.RequestedThemeVariant = ThemeVariant.Dark;
+        held[0]();
+        TestApp.RunUntil(() => held.Count == 2, Limit);
+        Assert.Equal(ColorScheme.Dark, window.ActiveTab.DesignWarnings.ColorScheme);
+        Assert.Single(window.ActiveTab.DesignWarnings.Warnings);
+
+        hold = false;
+        held[1]();
+        window.RequestedThemeVariant = ThemeVariant.Light;
+        TestApp.RunUntil(() => !window.WarningCount.IsVisible, Limit);
+        Assert.False(window.WarningCount.IsVisible);
+        Assert.Empty(window.ActiveTab.DesignWarnings.Warnings);
         window.Close();
     });
 

@@ -6,12 +6,13 @@ namespace Nuvo.Core.Tests;
 /// <summary><see cref="CssRules"/>, <see cref="CssSelector"/>, and <see cref="PageStyles"/>: the Styles group's rules.</summary>
 public sealed class StylesTests
 {
-    private static string[] Selectors(string css) => [.. CssRules.Read(css).Select(rule => rule.SelectorText)];
+    private static string[] Selectors(string css, ColorScheme colorScheme = ColorScheme.Light) =>
+        [.. CssRules.Read(css, colorScheme).Select(rule => rule.SelectorText)];
 
     [Fact]
     public void RulesAreReadInOrderWithTheirDeclarationsAsWritten()
     {
-        var rules = CssRules.Read("p { margin: 0 auto; color: red !important } /* x { } */ h1, h2 { font: bold 2em serif }");
+        var rules = CssRules.Read("p { margin: 0 auto; color: red !important } /* x { } */ h1, h2 { font: bold 2em serif }", ColorScheme.Light);
 
         Assert.Equal(["p", "h1, h2"], rules.Select(rule => rule.SelectorText));
         Assert.Equal(
@@ -29,6 +30,50 @@ public sealed class StylesTests
         Assert.Equal(
             ["a", "b", "c"],
             Selectors("@media screen and (min-width: 9px) { a { x: 1 } } @media print { p { x: 1 } } @media (max-width: 1px) { b { x: 1 } } @import 'x.css'; @font-face { font-family: x } c { x: 1 }"));
+
+    // The same queries as pgmk's StyleTests, with the same answers.
+    [Theory]
+    [InlineData("(prefers-color-scheme: light)", true, false)]
+    [InlineData("(prefers-color-scheme:dark)", false, true)]
+    [InlineData("screen and (PREFERS-COLOR-SCHEME: Dark)", false, true)]
+    [InlineData("screen\n  and\t( prefers-color-scheme : dark )", false, true)]
+    [InlineData("(min-width: 1px) and (prefers-color-scheme: dark)", false, true)]
+    [InlineData("print and (prefers-color-scheme: light)", false, false)]
+    [InlineData("print, (prefers-color-scheme: dark)", false, true)]
+    [InlineData("(prefers-color-scheme: light), (prefers-color-scheme: dark)", true, true)]
+    [InlineData("(prefers-color-scheme)", true, true)]
+    [InlineData("(prefers-color-scheme) and (min-width: 1px)", true, true)]
+    [InlineData("(prefers-color-scheme: no-preference)", false, false)]
+    [InlineData("(prefers-color-scheme: dark) or (min-width: 1px)", true, true)]
+    [InlineData("(min-width: 1px)", true, true)]
+    public void MediaForOneLookAppliesOnlyInIt(string query, bool light, bool dark)
+    {
+        Assert.Equal((light, dark), (CssRules.IsForScreens(query, ColorScheme.Light), CssRules.IsForScreens(query, ColorScheme.Dark)));
+        var css = $"@media {query} {{ a {{ x: 1 }} }} p {{ x: 1 }}";
+        Assert.Equal(light ? ["a", "p"] : ["p"], Selectors(css, ColorScheme.Light));
+        Assert.Equal(dark ? ["a", "p"] : ["p"], Selectors(css, ColorScheme.Dark));
+    }
+
+    [Fact]
+    public async Task AStylesheetForTheOtherLookIsLeftOut()
+    {
+        var structure = PageStructure.Read("""
+            <style media="(prefers-color-scheme: dark)">p { color: white }</style>
+            <style>p { color: black } @media (prefers-color-scheme: dark) { p { margin: 0 } }</style>
+            <p>Hi</p>
+            """);
+        var p = structure.Elements.Select((element, index) => (element, index)).First(pair => pair.element.Name == "p").index;
+
+        async Task<IEnumerable<string>> Properties(ColorScheme colorScheme) =>
+            (await PageStyles.ReadAsync(structure, null, colorScheme, TestContext.Current.CancellationToken))
+                .For(p).Select(rule => rule.Declarations[0].ToString());
+
+        Assert.Equal([new CssDeclaration("color", "black", false).ToString()], await Properties(ColorScheme.Light));
+        Assert.Equal(
+            [new CssDeclaration("margin", "0", false).ToString(), new CssDeclaration("color", "black", false).ToString(),
+             new CssDeclaration("color", "white", false).ToString()],
+            await Properties(ColorScheme.Dark));
+    }
 
     [Fact]
     public void BrokenCssReadsWhatItCan() =>
@@ -86,7 +131,7 @@ public sealed class StylesTests
             <p id="intro" class="note" style="color: gray">Hi</p>
             """;
         var structure = PageStructure.Read(page);
-        var styles = await PageStyles.ReadAsync(structure, null, TestContext.Current.CancellationToken);
+        var styles = await PageStyles.ReadAsync(structure, null, ColorScheme.Light, TestContext.Current.CancellationToken);
         var p = structure.Elements.Select((element, index) => (element, index)).First(pair => pair.element.Name == "p").index;
 
         var applied = styles.For(p);
@@ -113,7 +158,7 @@ public sealed class StylesTests
             """;
         var structure = PageStructure.Read(page);
 
-        var styles = await PageStyles.ReadAsync(structure, site.Path, TestContext.Current.CancellationToken);
+        var styles = await PageStyles.ReadAsync(structure, site.Path, ColorScheme.Light, TestContext.Current.CancellationToken);
 
         Assert.Equal(["css/site.css", "css/gone.css", "https://example.com/web.css"], styles.Sources.Select(source => source.Name));
         Assert.Equal([true, false, false], styles.Sources.Select(source => source.Rules is not null));

@@ -134,16 +134,18 @@ public struct PageLayout: Encodable, Sendable {
     /// Lays out `nodes`, which a ``RenderRequest`` has validated, `width` pixels wide. `linked` holds the text of the
     /// stylesheets the page links to, by their `link` element's node, and `images` the sizes of the images it could
     /// read, by their `img` element's node; an image without one is drawn as a placeholder.
+    /// `colorScheme` is the look the stylesheets are read for.
     /// `viewportHeight` is how tall the part of the page that shows is, which a fixed box's `bottom` is measured from, and
     /// `vh` units are shares of.
     /// `findsLooks` says whether to work out ``looks``, and `backgrounds` holds the addresses of the background images
     /// that can be drawn, for them; `nil` takes every one as drawn.
     public init(
         nodes: [RenderRequest.Node], width: Float, viewportHeight: Float = 0, linked: [Int: String] = [:],
-        images: [Int: ImageSize] = [:], findsLooks: Bool = true, backgrounds: Set<String>? = nil, fonts: any Fonts
+        colorScheme: ColorScheme = .light, images: [Int: ImageSize] = [:], findsLooks: Bool = true, backgrounds: Set<String>? = nil, fonts: any Fonts
     ) {
         var builder = Builder(
-            nodes: nodes, linked: linked, images: images, viewport: Viewport(width: width, height: viewportHeight), fonts: fonts
+            nodes: nodes, linked: linked, colorScheme: colorScheme, images: images,
+            viewport: Viewport(width: width, height: viewportHeight), fonts: fonts
         )
         builder.pageWidth = width
         var flow = Flow(width: width, fonts: fonts)
@@ -310,22 +312,24 @@ public struct PageLayout: Encodable, Sendable {
     }
 
     /// The page's stylesheets in the order it has them: each `<style>`'s text, and the text of each stylesheet a
-    /// `<link>` names that Nuvo sent, leaving out those whose `media` isn't for screens.
-    static func sheets(nodes: [RenderRequest.Node], children: [[Int]], linked: [Int: String]) -> [StyleSheet] {
+    /// `<link>` names that Nuvo sent, leaving out those whose `media` isn't for screens in `colorScheme`.
+    static func sheets(
+        nodes: [RenderRequest.Node], children: [[Int]], linked: [Int: String], colorScheme: ColorScheme
+    ) -> [StyleSheet] {
         var sheets: [StyleSheet] = []
         for (index, node) in nodes.enumerated() {
             guard let name = node.name?.lowercased(), name == "style" || name == "link" else {
                 continue
             }
             let attributes = node.attributes ?? [:]
-            if let media = attributes["media"], !StyleSheet.isForScreens(media.lowercased()) {
+            if let media = attributes["media"], !StyleSheet.isForScreens(media.lowercased(), in: colorScheme) {
                 continue
             }
             if name == "style" {
-                sheets.append(StyleSheet(children[index].compactMap { nodes[$0].text }.joined()))
+                sheets.append(StyleSheet(children[index].compactMap { nodes[$0].text }.joined(), colorScheme: colorScheme))
             } else if let text = linked[index],
                       (attributes["rel"] ?? "").lowercased().split(separator: " ").contains("stylesheet") {
-                sheets.append(StyleSheet(text))
+                sheets.append(StyleSheet(text, colorScheme: colorScheme))
             }
         }
         return sheets
@@ -438,7 +442,10 @@ struct Builder {
     /// The size an image that can't be read, and has no size of its own, takes.
     static let placeholderSide: Float = 16
 
-    init(nodes: [RenderRequest.Node], linked: [Int: String], images: [Int: ImageSize], viewport: Viewport, fonts: any Fonts) {
+    init(
+        nodes: [RenderRequest.Node], linked: [Int: String], colorScheme: ColorScheme, images: [Int: ImageSize],
+        viewport: Viewport, fonts: any Fonts
+    ) {
         self.nodes = nodes
         self.images = images
         self.fonts = fonts
@@ -455,7 +462,10 @@ struct Builder {
         self.children = children
         self.roots = roots
         texts = nodes.map { $0.text.map { Array($0.utf16) } ?? [] }
-        cascade = Cascade(sheets: PageLayout.sheets(nodes: nodes, children: children, linked: linked), viewport: viewport)
+        cascade = Cascade(
+            sheets: PageLayout.sheets(nodes: nodes, children: children, linked: linked, colorScheme: colorScheme),
+            viewport: viewport
+        )
         infos = [ElementInfo?](repeating: nil, count: nodes.count)
         styles = [Style?](repeating: nil, count: nodes.count)
         kindOf = [Int](repeating: -1, count: nodes.count)

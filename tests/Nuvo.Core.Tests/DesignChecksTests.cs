@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Nuvo.Core.Rendering;
 using Nuvo.Core.Structure;
+using Nuvo.Core.Styles;
 
 namespace Nuvo.Core.Tests;
 
@@ -132,8 +133,8 @@ public sealed class DesignChecksTests
     {
         var page = await DesignPage.PrepareAsync(PageStructure.Read(Page), null, TestContext.Current.CancellationToken);
 
-        var asking = JsonSerializer.Serialize(page.Request(800, 0, 600, "/tmp/x.png", 1, looks: true), RenderJson.Options);
-        var plain = JsonSerializer.Serialize(page.Request(800, 0, 600, "/tmp/x.png", 2), RenderJson.Options);
+        var asking = JsonSerializer.Serialize(page.Request(800, 0, 600, "/tmp/x.png", 1, ColorScheme.Light, looks: true), RenderJson.Options);
+        var plain = JsonSerializer.Serialize(page.Request(800, 0, 600, "/tmp/x.png", 2, ColorScheme.Light), RenderJson.Options);
 
         Assert.Contains("\"looks\":true", asking, StringComparison.Ordinal);
         Assert.DoesNotContain("looks", plain, StringComparison.Ordinal);

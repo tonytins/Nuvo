@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Nuvo.Core.Rendering;
 using Nuvo.Core.Structure;
+using Nuvo.Core.Styles;
 
 namespace Nuvo.Core.Tests;
 
@@ -40,7 +42,7 @@ public sealed class DesignPageTests
 
         Assert.Empty(page.Stylesheets);
         Assert.Empty(page.Images);
-        Assert.Null(page.Request(800, 0, 600, "/tmp/x.png", 1).Images);
+        Assert.Null(page.Request(800, 0, 600, "/tmp/x.png", 1, ColorScheme.Light).Images);
     }
 
     [Fact]
@@ -66,7 +68,7 @@ public sealed class DesignPageTests
             "q { background: url(http://example.com/a.png) }",
             page.Stylesheets[NodeNamed(page.Tree, "link")]);
         Assert.Equal(new Dictionary<string, string> { [written] = logo }, page.BackgroundImages);
-        Assert.Same(page.BackgroundImages, page.Request(800, 0, 600, "/tmp/x.png", 1).BackgroundImages);
+        Assert.Same(page.BackgroundImages, page.Request(800, 0, 600, "/tmp/x.png", 1, ColorScheme.Light).BackgroundImages);
     }
 
     [Fact]
@@ -97,7 +99,7 @@ public sealed class DesignPageTests
             PageStructure.Read("<p style=\"background: url(a.png)\">Hi</p>"), null, TestContext.Current.CancellationToken);
 
         Assert.Empty(page.BackgroundImages);
-        Assert.Null(page.Request(800, 0, 600, "/tmp/x.png", 1).BackgroundImages);
+        Assert.Null(page.Request(800, 0, 600, "/tmp/x.png", 1, ColorScheme.Light).BackgroundImages);
     }
 
     [Fact]
@@ -105,10 +107,22 @@ public sealed class DesignPageTests
     {
         var page = await DesignPage.PrepareAsync(PageStructure.Read("<p>Hi</p>"), null, TestContext.Current.CancellationToken);
 
-        var request = page.Request(640, 120, 480, "/tmp/x.png", 7);
+        var request = page.Request(640, 120, 480, "/tmp/x.png", 7, ColorScheme.Dark);
 
         Assert.Same(page.Tree.Nodes, request.Nodes);
         Assert.Equal((640f, 120f, 480f, 7), (request.Width, request.Top, request.Height, request.Ticket));
+    }
+
+    [Theory]
+    [InlineData(ColorScheme.Light, "\"colorScheme\":\"light\"")]
+    [InlineData(ColorScheme.Dark, "\"colorScheme\":\"dark\"")]
+    public async Task ARequestSaysTheLookAsPgmkReadsIt(ColorScheme colorScheme, string written)
+    {
+        var page = await DesignPage.PrepareAsync(PageStructure.Read("<p>Hi</p>"), null, TestContext.Current.CancellationToken);
+
+        var json = JsonSerializer.Serialize(page.Request(640, 0, 480, "/tmp/x.png", 1, colorScheme), RenderJson.Options);
+
+        Assert.Contains(written, json, StringComparison.Ordinal);
     }
 
     // html(0) > head(1), body(2) > div(3) > b(4); body > p(5), drawn over the div. Nodes and elements differ by the text

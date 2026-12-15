@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Nuvo.Core.Styles;
 
 namespace Nuvo.Core.Rendering;
 
@@ -51,6 +52,9 @@ public sealed record RenderRequest
     /// each version of a page rather than at every scroll; <see langword="null"/>, and left out, when not.
     /// </summary>
     public bool? Looks { get; init; }
+
+    /// <summary>The look the page is drawn in. A pgmk too old to know of it draws every look's styles.</summary>
+    public ColorScheme ColorScheme { get; init; }
 
     /// <summary>
     /// Which drawing the request is for, so a picture that arrives after the page has changed isn't shown over it.

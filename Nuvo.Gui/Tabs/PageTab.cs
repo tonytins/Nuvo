@@ -1,6 +1,7 @@
 using AvaloniaEdit.Document;
 using Nuvo.Core.Pages;
 using Nuvo.Core.Structure;
+using Nuvo.Core.Styles;
 
 namespace Nuvo.Gui.Tabs;
 
@@ -57,10 +58,11 @@ internal sealed class PageTab
     public Dictionary<(PageWarningKind Kind, string Source), int> LoggedWarnings { get; } = [];
 
     /// <summary>
-    /// The design warnings from the page's last drawing, and the structure it was drawn from. They stand until it's
-    /// drawn again, so the count doesn't fall and rise between a reading and the drawing that follows it.
+    /// The design warnings from the page's last drawing, and the structure and look it was drawn from. They stand until
+    /// it's drawn again, so the count doesn't fall and rise between a reading and the drawing that follows it.
     /// </summary>
-    public (IReadOnlyList<PageWarning> Warnings, PageStructure? Structure) DesignWarnings { get; set; } = ([], null);
+    public (IReadOnlyList<PageWarning> Warnings, PageStructure? Structure, ColorScheme ColorScheme) DesignWarnings { get; set; } =
+        ([], null, ColorScheme.Light);
 
     /// <summary>Whether it's the Start tab, showing the start page rather than a page.</summary>
     public bool IsStart { get; private init; }

@@ -38,6 +38,50 @@ struct StyleSheetTests {
         #expect(sheet.rules[0].declarations[0].value == "blue")
     }
 
+    // The same queries as Nuvo.Core's StylesTests, with the same answers.
+    @Test(arguments: [
+        ("(prefers-color-scheme: light)", true, false),
+        ("(prefers-color-scheme:dark)", false, true),
+        ("screen and (PREFERS-COLOR-SCHEME: Dark)", false, true),
+        ("screen\n  and\t( prefers-color-scheme : dark )", false, true),
+        ("(min-width: 1px) and (prefers-color-scheme: dark)", false, true),
+        ("print and (prefers-color-scheme: light)", false, false),
+        ("print, (prefers-color-scheme: dark)", false, true),
+        ("(prefers-color-scheme: light), (prefers-color-scheme: dark)", true, true),
+        ("(prefers-color-scheme)", true, true),
+        ("(prefers-color-scheme) and (min-width: 1px)", true, true),
+        ("(prefers-color-scheme: no-preference)", false, false),
+        ("(prefers-color-scheme: dark) or (min-width: 1px)", true, true),
+        ("(min-width: 1px)", true, true),
+    ])
+    func mediaForOneLookAppliesOnlyInIt(query: String, light: Bool, dark: Bool) {
+        let css = "@media \(query) { a { color: red } } p { color: blue }"
+
+        #expect(StyleSheet(css, colorScheme: .light).rules.count == (light ? 2 : 1))
+        #expect(StyleSheet(css, colorScheme: .dark).rules.count == (dark ? 2 : 1))
+    }
+
+    @Test func aPageIsStyledForTheLookItsDrawnIn() {
+        let nodes: [Node] = [
+            Node(name: "html"), Node(name: "head", parent: 0),
+            Node(name: "style", parent: 1), Node(text: "p { color: black } @media (prefers-color-scheme: dark) { p { color: white } }", parent: 2),
+            Node(name: "style", attributes: ["media": "(prefers-color-scheme: dark)"], parent: 1), Node(text: "b { color: red }", parent: 4),
+            Node(name: "link", attributes: ["rel": "stylesheet"], parent: 1),
+            Node(name: "body", parent: 0),
+            Node(name: "p", parent: 7), Node(text: "a", parent: 8),
+            Node(name: "b", parent: 7), Node(text: "b", parent: 10),
+            Node(name: "i", parent: 7), Node(text: "c", parent: 12),
+        ]
+        let linked = [6: "i { color: blue } @media (prefers-color-scheme: dark) { i { color: lime } }"]
+        func colors(_ colorScheme: ColorScheme) -> [Color?] {
+            let result = layout(nodes, linked: linked, colorScheme: colorScheme)
+            return [9, 11, 13].map { node in result.pieces.first { $0.node == node }?.style.color }
+        }
+
+        #expect(colors(.light) == [.black, .black, Color(red: 0, green: 0, blue: 255)])
+        #expect(colors(.dark) == [Color(red: 255, green: 255, blue: 255), Color(red: 255, green: 0, blue: 0), Color(red: 0, green: 255, blue: 0)])
+    }
+
     @Test func aSelectorListWithOneItCantMatchIsDropped() {
         let sheet = StyleSheet("p, a[href] { color: red } p:hover { color: blue } p + p { color: green } em { color: gray }")
 

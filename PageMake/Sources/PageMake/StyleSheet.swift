@@ -1,9 +1,14 @@
+/// The look a page is drawn in, which its stylesheets ask for with `prefers-color-scheme`.
+public enum ColorScheme: String, Codable, Sendable {
+    case light, dark
+}
+
 /// A stylesheet's rules, read as browsers read CSS: what can't be read is skipped, never refused, so a stylesheet
 /// with mistakes still applies everything else in it.
 ///
 /// Selectors may be made of type, class, id, and universal selectors, `:link`, and descendant and child combinators.
 /// A selector with anything else, such as an attribute selector, `:hover`, or a sibling combinator, is dropped, since
-/// it can't be matched yet. `@media` rules apply when they're for screens; other at-rules are skipped.
+/// it can't be matched yet. `@media` rules apply when they may be for a screen in the page's look; other at-rules are skipped.
 public struct StyleSheet: Sendable {
     public struct Rule: Sendable {
         public var selectors: [Selector]
@@ -13,7 +18,8 @@ public struct StyleSheet: Sendable {
     public var rules: [Rule] = []
 
     /// Reads `css`. Shorthands, such as `margin`, are expanded to their longhands as they're read.
-    public init(_ css: String) {
+    /// `@media` blocks for the other look than `colorScheme` are left out.
+    public init(_ css: String, colorScheme: ColorScheme = .light) {
         let bytes = Self.withoutComments(Array(css.utf8))
         var at = 0
         // How many @media blocks that apply are open, so their closing braces are known.
@@ -37,7 +43,7 @@ public struct StyleSheet: Sendable {
                 let prelude = Self.text(bytes, preludeStart..<stop).lowercased()
                 at = stop + 1
                 if bytes[stop] == UInt8(ascii: "{") {
-                    if prelude.hasPrefix("@media"), Self.isForScreens(String(prelude.dropFirst(6))) {
+                    if prelude.hasPrefix("@media"), Self.isForScreens(String(prelude.dropFirst(6)), in: colorScheme) {
                         openMedia += 1
                     } else {
                         at = Self.endOfBlock(bytes, from: at)
@@ -65,20 +71,37 @@ public struct StyleSheet: Sendable {
         }
     }
 
-    /// Whether a media query list, such as `screen and (min-width: 600px)`, may be for a screen. Features aren't
-    /// checked; a type of `print` or `speech` alone is all that rules a query out.
-    static func isForScreens(_ query: String) -> Bool {
+    /// Whether a media query list in lower case, such as `screen and (min-width: 600px)`, may be for a screen in the
+    /// look given. Only a type such as `print`, or a `prefers-color-scheme` for the other look, rules a query out;
+    /// other features aren't checked.
+    static func isForScreens(_ query: String, in colorScheme: ColorScheme) -> Bool {
         let queries = query.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         guard !queries.isEmpty else {
             return true
         }
         return queries.contains { part in
-            let words = part.split(whereSeparator: { $0 == " " || $0 == "(" }).map(String.init)
+            let words = part.split(whereSeparator: { $0.isWhitespace || "():".contains($0) }).map(String.init)
             if words.first == "not" {
                 return false
             }
             let type = words.first == "only" ? words.dropFirst().first : words.first
-            return type == nil || type == "screen" || type == "all" || type == "and" || part.hasPrefix("(")
+            guard type == nil || type == "screen" || type == "all" || type == "and" || part.hasPrefix("(") else {
+                return false
+            }
+            return suits(words, colorScheme)
+        }
+    }
+
+    // Whether a query's words may ask for the look given. One joined with `or`, or with a `not` inside, may apply in
+    // either look, so it isn't ruled out.
+    private static func suits(_ words: [String], _ colorScheme: ColorScheme) -> Bool {
+        guard !words.contains("or"), !words.contains("not") else {
+            return true
+        }
+        return words.indices.filter { words[$0] == "prefers-color-scheme" }.allSatisfy { at in
+            // Without a value, it asks only whether there's a look at all.
+            let value = at + 1 < words.count ? words[at + 1] : "and"
+            return value == "and" || value == colorScheme.rawValue
         }
     }
 

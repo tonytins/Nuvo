@@ -19,7 +19,7 @@ public sealed record AppliedRule(StyleSource? Source, string Selector, IReadOnly
 /// <summary>
 /// A page's stylesheets, for the Styles group: the rules that apply to an element, as the design view applies them.
 /// Like the design view, it reads only files beside the page, never the web, and skips stylesheets whose
-/// <c>media</c> isn't for screens.
+/// <c>media</c> isn't for screens in the page's look.
 /// </summary>
 public sealed class PageStyles
 {
@@ -40,29 +40,30 @@ public sealed class PageStyles
 
     /// <summary>
     /// Finds <paramref name="structure"/>'s stylesheets and reads the linked ones in <paramref name="folder"/>, the
-    /// page's folder, or none for an untitled page. It reads files, so call it off the window's thread.
+    /// page's folder, or none for an untitled page, for a page in <paramref name="colorScheme"/>. It reads files, so call it off the window's thread.
     /// </summary>
-    public static async Task<PageStyles> ReadAsync(PageStructure structure, string? folder, CancellationToken cancellation = default)
+    public static async Task<PageStyles> ReadAsync(PageStructure structure, string? folder, ColorScheme colorScheme,
+        CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(structure);
         List<StyleSource> sources = [];
         for (var index = 0; index < structure.Elements.Count; index++)
         {
             var element = structure.Elements[index];
-            if (element.Attribute("media") is { } media && !CssRules.IsForScreens(media))
+            if (element.Attribute("media") is { } media && !CssRules.IsForScreens(media, colorScheme))
                 continue;
             if (element.Name.Equals("style", StringComparison.OrdinalIgnoreCase))
             {
                 var end = Math.Min(Markup.ContentEnd(structure.Text, element), structure.Text.Length);
                 var css = end > element.StartTagEnd ? structure.Text[element.StartTagEnd..end] : "";
-                sources.Add(new StyleSource(index, null, CssRules.Read(css)));
+                sources.Add(new StyleSource(index, null, CssRules.Read(css, colorScheme)));
             }
             else if (element.Name.Equals("link", StringComparison.OrdinalIgnoreCase) && IsStylesheet(element)
                      && element.Attribute("href") is { } href)
             {
                 var path = PageResources.Find(folder, href);
                 var css = path is null ? null : await PageResources.ReadStylesheetAsync(path, cancellation).ConfigureAwait(false);
-                sources.Add(new StyleSource(index, href, css is null ? null : CssRules.Read(css)));
+                sources.Add(new StyleSource(index, href, css is null ? null : CssRules.Read(css, colorScheme)));
             }
         }
 

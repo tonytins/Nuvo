@@ -124,7 +124,12 @@ public sealed partial class MainWindow : Window
         RegistryOptions highlightOptions = new(HighlightTheme());
         var highlighting = Editor.InstallTextMate(highlightOptions);
         highlighting.SetGrammar(highlightOptions.GetScopeByLanguageId(highlightOptions.GetLanguageByExtension(".html").Id));
-        ActualThemeVariantChanged += (_, _) => highlighting.SetTheme(highlightOptions.LoadTheme(HighlightTheme()));
+        ActualThemeVariantChanged += (_, _) =>
+        {
+            highlighting.SetTheme(highlightOptions.LoadTheme(HighlightTheme()));
+            // The page's stylesheets may have other rules for this look. The design draws itself again.
+            ReadStyles(structure);
+        };
         // Highlighting tokenizes on a thread pool thread of its own, which it holds until it's disposed.
         Closed += (_, _) => highlighting.Dispose();
         Editor.TextChanged += (_, _) =>
@@ -172,7 +177,8 @@ public sealed partial class MainWindow : Window
         }));
         Design.RenderFailed += problem => ShowStatus(problem, isProblem: true);
         Design.PageDrawn += CheckDesign;
-        Design.WantsLooks = drawing => tab.DesignWarnings.Structure != drawing;
+        Design.WantsLooks = (drawing, colorScheme) =>
+            tab.DesignWarnings.Structure != drawing || tab.DesignWarnings.ColorScheme != colorScheme;
         Inspector.SetAttribute = (attribute, value) =>
             EditChosen((text, element) => AttributeEdits.SetValue(text, element, attribute, value));
         Inspector.AddAttribute = (name, value) =>
@@ -1120,16 +1126,20 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // A drawing of the page that's current is checked for design warnings, once for each structure drawn. The design
-    // asks for looks until then; a drawing without them, as when scrolled, or from a pgmk too old to give them, has
+    // A drawing of the page that's current is checked for design warnings, once for each structure and look drawn. The
+    // design asks for looks until then; a drawing without them, as when scrolled, or from a pgmk too old to give them, has
     // nothing to check.
-    private void CheckDesign(DrawnPage drawn)
+    private void CheckDesign(DrawnPage drawn, ColorScheme colorScheme)
     {
-        if (tab.IsStart || !StructureIsCurrent || drawn.Tree.Structure != structure || tab.DesignWarnings.Structure == structure
-            || drawn.Map.Looks is null)
+        if (tab.IsStart || !StructureIsCurrent || drawn.Tree.Structure != structure || drawn.Map.Looks is null)
+            return;
+        // A drawing asked for before the look changed; the one that follows is checked.
+        if (colorScheme != PageColorScheme)
+            return;
+        if (tab.DesignWarnings.Structure == structure && tab.DesignWarnings.ColorScheme == colorScheme)
             return;
         var found = DesignChecks.Find(drawn);
-        tab.DesignWarnings = (found, structure);
+        tab.DesignWarnings = (found, structure, colorScheme);
         ShowWarningCount();
         LogNewWarnings(found);
     }
@@ -1182,8 +1192,7 @@ public sealed partial class MainWindow : Window
         var chosen = this.chosen is { } index && index < structure.Elements.Count ? this.chosen : null;
         var shown = chosen is { } element ? structure.Elements[element] : null;
         Inspector.Show(shown);
-        // Until this structure's stylesheets are read, the last ones would name the wrong elements.
-        StyleRules.Show(styles.Structure == structure ? styles : PageStyles.Empty, styles.Structure == structure ? chosen : null);
+        ShowStyles(chosen);
         InspectorGroup.Detail = shown is null ? "" : Words.Get(TextKeys.InspectorElement, shown.Name);
         var (anchor, caret) = EditorSelection();
         Properties.Show(shown, structure, BlockEdits.PropertiesOf(structure, anchor, caret));
@@ -1191,19 +1200,24 @@ public sealed partial class MainWindow : Window
         ShowTagPath(chosen);
     }
 
+    // Until this structure's stylesheets are read, the last ones would name the wrong elements.
+    private void ShowStyles(int? chosen) =>
+        StyleRules.Show(styles.Structure == structure ? styles : PageStyles.Empty, styles.Structure == structure ? chosen : null);
+
     // Reads the stylesheets of a structure off the window's thread, and shows them once they're read, unless the page
-    // was read again meanwhile. A failure is reported and leaves the group as it was.
+    // was read again, or Nuvo's look changed, meanwhile. A failure is reported and leaves the group as it was.
     private void ReadStyles(PageStructure read)
     {
         var reading = tab;
+        var colorScheme = PageColorScheme;
         var folder = reading.Page.Path is { } path ? Path.GetDirectoryName(path) : null;
         Fire(async () =>
         {
-            var found = await Task.Run(() => PageStyles.ReadAsync(read, folder));
-            if (read != structure || reading != tab)
+            var found = await Task.Run(() => PageStyles.ReadAsync(read, folder, colorScheme));
+            if (read != structure || reading != tab || colorScheme != PageColorScheme)
                 return;
             styles = found;
-            ShowChosen();
+            ShowStyles(chosen);
         });
     }
 
@@ -1906,6 +1920,9 @@ public sealed partial class MainWindow : Window
         Status.Text = message;
         Status.Classes.Set("problem", isProblem);
     }
+
+    // The look pages are drawn in and their stylesheets read for: Nuvo's own.
+    private ColorScheme PageColorScheme => DesignView.ColorSchemeFor(ActualThemeVariant);
 
     private ThemeName HighlightTheme() => ActualThemeVariant == ThemeVariant.Dark ? ThemeName.DarkPlus : ThemeName.LightPlus;
 

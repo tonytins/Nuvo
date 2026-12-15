@@ -5,9 +5,11 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Nuvo.Core.Rendering;
 using Nuvo.Core.Structure;
+using Nuvo.Core.Styles;
 using Nuvo.Gui.Logging;
 
 namespace Nuvo.Gui.Design;
@@ -113,6 +115,7 @@ public sealed class DesignView : Grid
         Children.Add(message);
 
         page.SizeChanged += (_, _) => Ask();
+        ActualThemeVariantChanged += (_, _) => Ask();
         scroll.ValueChanged += (_, _) =>
         {
             Place();
@@ -155,11 +158,14 @@ public sealed class DesignView : Grid
     /// <summary>The page couldn't be drawn, or pgmk stopped; the words say which, for the status bar.</summary>
     public event Action<string>? RenderFailed;
 
-    /// <summary>A drawing of the page was shown: <see cref="Drawn"/>, now.</summary>
-    public event Action<DrawnPage>? PageDrawn;
+    /// <summary>A drawing of the page was shown: <see cref="Drawn"/>, now, and the look it's drawn in.</summary>
+    public event Action<DrawnPage, ColorScheme>? PageDrawn;
 
-    /// <summary>Whether a drawing of the structure given should come with how its text looks, for design warnings.</summary>
-    public Func<PageStructure, bool>? WantsLooks { get; set; }
+    /// <summary>
+    /// Whether a drawing of the structure given, in the look given, should come with how its text looks, for design
+    /// warnings.
+    /// </summary>
+    public Func<PageStructure, ColorScheme, bool>? WantsLooks { get; set; }
 
     /// <summary>The page drawn, with its map, or <see langword="null"/> when none is.</summary>
     public DrawnPage? Drawn { get; private set; }
@@ -276,10 +282,13 @@ public sealed class DesignView : Grid
         return new Rect(area.X, area.Y - scroll.Value, area.Width, area.Height).Translate(origin);
     }
 
+    /// <summary>The look a page is drawn in when Nuvo's own is <paramref name="theme"/>.</summary>
+    internal static ColorScheme ColorSchemeFor(ThemeVariant theme) => theme == ThemeVariant.Dark ? ColorScheme.Dark : ColorScheme.Light;
+
     // The first place on the page below the tabs, which what's scrolled to has to clear.
     private double ClearTop => scroll.Value + Tokens.TabInset;
 
-    // Asks for the part of the newest page that shows, as wide and tall as the view.
+    // Asks for the part of the newest page that shows, as wide and tall as the view, in Nuvo's look.
     private void Ask()
     {
         if (queue is null || output is null || ready is null)
@@ -302,7 +311,9 @@ public sealed class DesignView : Grid
 
         var ticket = ++tickets;
         asked[ticket] = ready;
-        queue.Request(ready.Request(width, (float)Math.Max(0, scroll.Value), height, output, ticket, WantsLooks?.Invoke(ready.Tree.Structure) == true));
+        var colorScheme = ColorSchemeFor(ActualThemeVariant);
+        var looks = WantsLooks?.Invoke(ready.Tree.Structure, colorScheme) == true;
+        queue.Request(ready.Request(width, (float)Math.Max(0, scroll.Value), height, output, ticket, colorScheme, looks));
     }
 
     private void OnAnswered(RenderRequest request, RenderReply reply)
@@ -357,7 +368,7 @@ public sealed class DesignView : Grid
         Place();
         RevealCaret();
         GoToPendingLine();
-        PageDrawn?.Invoke(shown);
+        PageDrawn?.Invoke(shown, request.ColorScheme);
     }
 
     private void OnFailed(RenderRequest request, Exception exception)

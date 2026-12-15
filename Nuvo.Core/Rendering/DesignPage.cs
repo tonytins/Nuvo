@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Nuvo.Core.Design;
 using Nuvo.Core.Structure;
+using Nuvo.Core.Styles;
 
 namespace Nuvo.Core.Rendering;
 
@@ -78,10 +79,12 @@ public sealed partial class DesignPage
     }
 
     /// <summary>
-    /// A request for the part of the page <paramref name="top"/> pixels down, as big as the view; with
+    /// A request for the part of the page <paramref name="top"/> pixels down, as big as the view, in
+    /// <paramref name="colorScheme"/>; with
     /// <paramref name="looks"/>, asking how its text looks too.
     /// </summary>
-    public RenderRequest Request(float width, float top, float height, string output, int ticket, bool looks = false) => new()
+    public RenderRequest Request(float width, float top, float height, string output, int ticket, ColorScheme colorScheme,
+        bool looks = false) => new()
     {
         Nodes = Tree.Nodes,
         Stylesheets = Stylesheets.Count > 0 ? Stylesheets : null,
@@ -93,6 +96,7 @@ public sealed partial class DesignPage
         Output = output,
         Ticket = ticket,
         Looks = looks ? true : null,
+        ColorScheme = colorScheme,
     };
 
     private static bool IsStylesheet(IReadOnlyDictionary<string, string> attributes) =>

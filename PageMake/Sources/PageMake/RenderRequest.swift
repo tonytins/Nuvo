@@ -46,11 +46,14 @@ public struct RenderRequest: Codable, Sendable, Equatable {
     /// Whether to answer with ``PageLayout/looks``, which Nuvo asks for once for each version of a page, not for
     /// every scroll. Without it, the map has none.
     public var looks: Bool?
+    /// The look the page is drawn in, for its stylesheets' `prefers-color-scheme`. Without it, it's light, as in a
+    /// browser whose reader has no preference.
+    public var colorScheme: ColorScheme?
 
     public init(
         nodes: [Node], stylesheets: [String: String]? = nil, images: [String: String]? = nil,
         backgroundImages: [String: String]? = nil, width: Float, top: Float? = nil, height: Float, output: String,
-        looks: Bool? = nil
+        looks: Bool? = nil, colorScheme: ColorScheme? = nil
     ) {
         self.nodes = nodes
         self.stylesheets = stylesheets
@@ -61,6 +64,7 @@ public struct RenderRequest: Codable, Sendable, Equatable {
         self.height = height
         self.output = output
         self.looks = looks
+        self.colorScheme = colorScheme
     }
 
     /// The largest side of a picture, in pixels.

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import PageMake
 
@@ -11,8 +12,8 @@ struct FixedFonts: Fonts {
     func metrics(of face: Face) -> FontMetrics { FontMetrics(ascent: 1.0, descent: 0.2) }
 }
 
-func layout(_ nodes: [Node], width: Float = 800, height: Float = 0, linked: [Int: String] = [:], images: [Int: ImageSize] = [:]) -> PageLayout {
-    PageLayout(nodes: nodes, width: width, viewportHeight: height, linked: linked, images: images, fonts: FixedFonts())
+func layout(_ nodes: [Node], width: Float = 800, height: Float = 0, linked: [Int: String] = [:], colorScheme: ColorScheme = .light, images: [Int: ImageSize] = [:]) -> PageLayout {
+    PageLayout(nodes: nodes, width: width, viewportHeight: height, linked: linked, colorScheme: colorScheme, images: images, fonts: FixedFonts())
 }
 
 /// html > body > the nodes given, whose parents count from body as 0.
@@ -49,6 +50,17 @@ struct RequestTests {
     func sizesMustBeDrawable(side: Float) {
         #expect(throws: RenderError.self) { try request([], width: side).validate() }
         #expect(throws: RenderError.self) { try request([], height: side).validate() }
+    }
+
+    @Test func theLookIsReadByNameAndMayBeLeftOut() throws {
+        func read(_ field: String) throws -> RenderRequest {
+            let line = #"{"nodes": [], "width": 1, "height": 1, "output": "/tmp/x.png"\#(field)}"#
+            return try JSONDecoder().decode(RenderRequest.self, from: Data(line.utf8))
+        }
+        #expect(try read("").colorScheme == nil)
+        #expect(try read(#", "colorScheme": "light""#).colorScheme == .light)
+        #expect(try read(#", "colorScheme": "dark""#).colorScheme == .dark)
+        #expect(throws: DecodingError.self) { try read(#", "colorScheme": "sepia""#) }
     }
 
     @Test func topCantBeNegative() {

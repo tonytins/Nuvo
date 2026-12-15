@@ -50,6 +50,7 @@ accepted, and is what it always does.
 | `height` | How tall the picture is, from 1 to 8192: the part of the page that shows, which `vh` is a share of. Required. |
 | `output` | Where to write the PNG. Required. |
 | `looks` | `true` to have the map say how the text looks (`looks` in the map). Nuvo asks once for each version of a page, not at every scroll, since they're work to find and add to every answer. Defaults to `false`. |
+| `colorScheme` | The look the page is drawn in, `"light"` or `"dark"`, for its stylesheets' `prefers-color-scheme`. Nuvo sends its own. Defaults to `"light"`. |
 
 Each node is an element, `{"name": "p", "attributes": {"class": "note"}}`, or a run of text, `{"text": "Café"}`, with
 character references already worked out in both. An element's attributes are named in lower case, the first of two
@@ -73,7 +74,9 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
 - **Selectors:** type, class, id, `*`, and `:link`, joined by descendant and child combinators. A selector with
   anything else, such as `[href]`, `:hover`, `::before`, or `+`, is dropped, and with it its whole list, as browsers
   drop a list with a selector they can't read. Classes and ids match whatever their case, as in quirks mode.
-- **At-rules:** `@media` applies when it may be for screens; `media` on a `<style>` or `<link>` is read the same way.
+- **At-rules:** `@media` applies when it may be for a screen: `prefers-color-scheme` is checked against the request's
+  look, and other features, such as `min-width`, are taken as true. A query that starts with `not` doesn't apply.
+  `media` on a `<style>` or `<link>` is read the same way.
   `@import`, `@font-face`, and the rest are skipped.
 - **Properties:** `display` (`none`, block, inline, `list-item`, and the table values); `color`,
   `background-color`, `background-image` (a `url()`), `background-repeat`, and `background`'s color, image, and

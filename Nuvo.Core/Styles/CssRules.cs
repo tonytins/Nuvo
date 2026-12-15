@@ -11,13 +11,13 @@ public sealed record CssRule(string SelectorText, IReadOnlyList<CssSelector> Sel
 /// <summary>
 /// Reads CSS as pgmk does (PageMake's <c>StyleSheet</c>), so the Styles group lists what the design view applies:
 /// what can't be read is skipped, never refused; a selector list with a selector that can't be matched is dropped
-/// whole, as browsers drop it; <c>@media</c> rules apply when they may be for screens; other at-rules are skipped.
+/// whole, as browsers drop it; <c>@media</c> rules apply when they may be for a screen in the page's look; other at-rules are skipped.
 /// Unlike pgmk, it keeps declarations as written, shorthands and all, since they're shown, not applied.
 /// </summary>
 public static class CssRules
 {
-    /// <summary>The rules in <paramref name="css"/>, in the order they're written.</summary>
-    public static IReadOnlyList<CssRule> Read(string css)
+    /// <summary>The rules in <paramref name="css"/> for a page in <paramref name="colorScheme"/>, in the order they're written.</summary>
+    public static IReadOnlyList<CssRule> Read(string css, ColorScheme colorScheme)
     {
         ArgumentNullException.ThrowIfNull(css);
         var text = WithoutComments(css);
@@ -43,7 +43,7 @@ public static class CssRules
                 var prelude = text[at..stop].ToLowerInvariant();
                 at = stop + 1;
                 // An @media block that applies is read on as if its braces weren't there; others are skipped.
-                if (text[stop] == '{' && !(prelude.StartsWith("@media", StringComparison.Ordinal) && IsForScreens(prelude[6..])))
+                if (text[stop] == '{' && !(prelude.StartsWith("@media", StringComparison.Ordinal) && IsForScreens(prelude[6..], colorScheme)))
                     at = EndOfBlock(text, at);
                 continue;
             }
@@ -94,10 +94,11 @@ public static class CssRules
     }
 
     /// <summary>
-    /// Whether a media query list, such as <c>screen and (min-width: 600px)</c>, may be for a screen. Features aren't
-    /// checked; only a type such as <c>print</c> rules a query out.
+    /// Whether a media query list, such as <c>screen and (min-width: 600px)</c>, may be for a screen in the
+    /// look given. Only a type such as <c>print</c>, or a <c>prefers-color-scheme</c> for the other look, rules a query
+    /// out; other features aren't checked.
     /// </summary>
-    public static bool IsForScreens(string query)
+    public static bool IsForScreens(string query, ColorScheme colorScheme)
     {
         ArgumentNullException.ThrowIfNull(query);
         var queries = query.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -105,12 +106,24 @@ public static class CssRules
             return true;
         return queries.Any(part =>
         {
-            var words = part.ToLowerInvariant().Split([' ', '('], StringSplitOptions.RemoveEmptyEntries);
+            var words = part.ToLowerInvariant().Split([' ', '\t', '\n', '\f', '\r', '(', ')', ':'], StringSplitOptions.RemoveEmptyEntries);
             if (words.FirstOrDefault() == "not")
                 return false;
             var type = words.FirstOrDefault() == "only" ? words.Skip(1).FirstOrDefault() : words.FirstOrDefault();
-            return type is null or "screen" or "all" or "and" || part.StartsWith('(');
+            return (type is null or "screen" or "all" or "and" || part.StartsWith('(')) && Suits(words, colorScheme);
         });
+    }
+
+    // Whether a query's words may ask for the look given. One joined with "or", or with a "not" inside, may apply in
+    // either look, so it isn't ruled out.
+    private static bool Suits(string[] words, ColorScheme colorScheme)
+    {
+        if (words.Contains("or") || words.Contains("not"))
+            return true;
+        var look = colorScheme == ColorScheme.Dark ? "dark" : "light";
+        // Without a value, the feature asks only whether there's a look at all.
+        return !words.Where((word, at) => word == "prefers-color-scheme"
+            && words.ElementAtOrDefault(at + 1) is { } value && value != "and" && value != look).Any();
     }
 
     internal static bool IsWhitespace(char character) => character is ' ' or '\t' or '\n' or '\f' or '\r';
