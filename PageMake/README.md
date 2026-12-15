@@ -47,7 +47,7 @@ accepted, and is what it always does.
 | `backgroundImages` | The full path of each file a `background-image`'s `url()` names, by the address as it's written between the parentheses, without quotes: `{"img/sky.png": "/site/img/sky.png"}`. Nuvo finds them beside the page, and writes a linked stylesheet's addresses, which are relative to the sheet, as full paths in the text it sends. A background image without one isn't drawn. |
 | `width` | How wide to lay the page out, in pixels, from 1 to 8192. Required. |
 | `top` | How far down the page the picture starts: how far it's scrolled. Defaults to 0. |
-| `height` | How tall the picture is, from 1 to 8192: the part of the page that shows. Required. |
+| `height` | How tall the picture is, from 1 to 8192: the part of the page that shows, which `vh` is a share of. Required. |
 | `output` | Where to write the PNG. Required. |
 | `looks` | `true` to have the map say how the text looks (`looks` in the map). Nuvo asks once for each version of a page, not at every scroll, since they're work to find and add to every answer. Defaults to `false`. |
 
@@ -80,9 +80,13 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
   repeat; `font-family`, `font-size`, `font-weight`, `font-style`, `font`, and
   `line-height`; `text-decoration`; `text-align`, with browsers' `-webkit-center` and its kin, which move blocks too;
   `white-space`; `list-style-type` and `list-style`'s type; `margin`, `padding`, and `border` and their sides;
-  `width`, `min-width`, `max-width`, and `height` in pixels; `float` and `clear`;
+  `width`, `min-width`, `max-width`, and `height` and `min-height` in pixels, and an image's `max-height`; `float` and
+  `clear`;
   `position`, `top`, `right`, `bottom`, `left`, and `z-index`; `box-shadow`; `border-spacing`; and `vertical-align` on cells. Anything else is
   skipped.
+- **Units:** CSS's absolute units, `em`, `rem`, `%`, and shares of the part of the page that shows, the request's
+  `width` and `height`: `vh`, `vw`, `vmin`, `vmax`, and the small, large, and dynamic ones, such as `dvh`. A height
+  given as a share of its block's holds nothing, and neither does `calc()`.
 - **Fonts:** the Liberation fonts (SIL OFL 1.1), Serif, Sans, and Mono, each regular, bold, italic, and bold italic.
   They match the widths of Times New Roman, Arial, and Courier New. A `font-family` is drawn in the first family in
   it that's known, such as Verdana as Sans; one with
@@ -157,6 +161,8 @@ answers, go the same way. Set `PGMK_TIMING=1` to have it say how long each part 
 - `box-shadow` is drawn outside a block's box, its blur as layers that fade as a Gaussian blur does, with corners
   as round as the blur makes them. `inset` shadows, and shadows on inline elements, aren't drawn; nor is
   `border-radius`, so every box is square.
+- Nothing is cut off at its box's edge, whatever its `overflow`, so a block's `max-height` isn't kept to: the rest of
+  it would be drawn over what comes after.
 - A background image is drawn at its own size from the top left of the padding box, repeated or not, but not
   positioned, sized, or fixed, and only on the element that has it: the root's and body's don't fill the canvas
   as their color does. Gradients aren't drawn.

@@ -42,9 +42,8 @@ does not copy the template into a new file format.
 Blue Ribbon is also a pgmk benchmark. It exercises sticky and relative positioning, viewport units, flexbox,
 system-dependent colors, hover and active states, `rgba()` shadows, and legacy `align` and `width` attributes.
 
-pgmk currently draws the sticky menu as relative, does not apply `vh` units or flexbox as a browser does, and applies
-every screen media block. As a result, it stacks the footer columns, may place the footer over content, and may show
-the light theme. Open the page in Nuvo and compare it with a browser at the same width.
+pgmk currently draws the sticky menu as relative, does not apply flexbox as a browser does, and applies every screen
+media block. As a result, it stacks the footer columns and shows the light theme. Open the page in Nuvo and compare it with a browser at the same width.
 
 ## License
 

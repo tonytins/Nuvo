@@ -11,8 +11,8 @@ struct FixedFonts: Fonts {
     func metrics(of face: Face) -> FontMetrics { FontMetrics(ascent: 1.0, descent: 0.2) }
 }
 
-func layout(_ nodes: [Node], width: Float = 800, linked: [Int: String] = [:], images: [Int: ImageSize] = [:]) -> PageLayout {
-    PageLayout(nodes: nodes, width: width, linked: linked, images: images, fonts: FixedFonts())
+func layout(_ nodes: [Node], width: Float = 800, height: Float = 0, linked: [Int: String] = [:], images: [Int: ImageSize] = [:]) -> PageLayout {
+    PageLayout(nodes: nodes, width: width, viewportHeight: height, linked: linked, images: images, fonts: FixedFonts())
 }
 
 /// html > body > the nodes given, whose parents count from body as 0.

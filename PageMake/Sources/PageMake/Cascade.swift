@@ -24,6 +24,7 @@ public struct Cascade: Sendable {
     private var byClass: [String: [Entry]] = [:]
     private var byTag: [String: [Entry]] = [:]
     private var anything: [Entry] = []
+    private let viewport: Viewport
 
     /// The stylesheet browsers share, simplified to what pgmk draws.
     public static let builtIn = StyleSheet("""
@@ -69,8 +70,10 @@ public struct Cascade: Sendable {
         hr { border: 1px inset gray; margin: 0.5em auto }
         """)
 
-    /// A cascade of the built-in stylesheet and `sheets`, the page's, in the order the page has them.
-    public init(sheets: [StyleSheet]) {
+    /// A cascade of the built-in stylesheet and `sheets`, the page's, in the order the page has them, for a page seen
+    /// through `viewport`.
+    public init(sheets: [StyleSheet], viewport: Viewport) {
+        self.viewport = viewport
         var order = 0
         for (page, sheet) in [(false, Self.builtIn)] + sheets.map({ (true, $0) }) {
             for rule in sheet.rules {
@@ -162,7 +165,7 @@ public struct Cascade: Sendable {
         for item in ordered {
             values[item.element.declaration.property] = item.element.declaration.value
         }
-        return Self.compute(values, name: details.name, inside: outer)
+        return Self.compute(values, name: details.name, inside: outer, viewport: viewport)
     }
 
     // MARK: Attributes
@@ -328,7 +331,7 @@ public struct Cascade: Sendable {
 
     /// The style `values` give an element named `name` inside one styled `outer`. A value that can't be read is
     /// skipped, leaving what's inherited or initial.
-    static func compute(_ values: [String: String], name: String, inside outer: Style) -> Style {
+    static func compute(_ values: [String: String], name: String, inside outer: Style, viewport: Viewport) -> Style {
         var style = Style(inheriting: outer)
         func value(_ property: String) -> String? {
             guard let raw = values[property]?.trimmingCharacters(in: .whitespaces) else {
@@ -340,6 +343,10 @@ public struct Cascade: Sendable {
             values[property]?.trimmingCharacters(in: .whitespaces).lowercased() == "inherit"
         }
 
+        func length(_ text: String, em: Float) -> Length? {
+            Length.parse(text, em: em, viewport: viewport)
+        }
+
         // The size first, since ems in everything else are measured against it.
         if let size = value("font-size")?.lowercased() {
             if let keyword = keywordSizes[size] {
@@ -348,7 +355,7 @@ public struct Cascade: Sendable {
                 style.size = outer.size / 1.2
             } else if size == "larger" {
                 style.size = outer.size * 1.2
-            } else if let length = Length.parse(size, em: outer.size), length != .auto {
+            } else if let length = length(size, em: outer.size), length != .auto {
                 let pixels = length.resolve(outer.size)
                 if pixels >= 0 {
                     style.size = min(pixels, 1000)
@@ -382,7 +389,7 @@ public struct Cascade: Sendable {
                 style.lineHeight = .normal
             } else if let factor = Float(line), factor >= 0 {
                 style.lineHeight = .factor(factor)
-            } else if let length = Length.parse(line, em: em), length != .auto {
+            } else if let length = length(line, em: em), length != .auto {
                 style.lineHeight = .px(max(0, length.resolve(em)))
             }
         }
@@ -436,7 +443,7 @@ public struct Cascade: Sendable {
             }
         }
         if let spacing = value("border-spacing").flatMap({ Shorthands.words($0).first }),
-           let length = Length.parse(spacing, em: em), case let .px(pixels) = length {
+           let length = length(spacing, em: em), case let .px(pixels) = length {
             style.borderSpacing = max(0, pixels)
         }
 
@@ -466,12 +473,12 @@ public struct Cascade: Sendable {
             style.background = outer.background
         }
         for (index, side) in Shorthands.sides.enumerated() {
-            if let margin = value("margin-\(side)").flatMap({ Length.parse($0, em: em) }) {
+            if let margin = value("margin-\(side)").flatMap({ length($0, em: em) }) {
                 style.margin[index] = margin
             } else if inherits("margin-\(side)") {
                 style.margin[index] = outer.margin[index]
             }
-            if let padding = value("padding-\(side)").flatMap({ Length.parse($0, em: em) }), padding != .auto {
+            if let padding = value("padding-\(side)").flatMap({ length($0, em: em) }), padding != .auto {
                 if padding.resolve(0) >= 0 {
                     style.padding[index] = padding
                 }
@@ -486,7 +493,7 @@ public struct Cascade: Sendable {
                 case "medium": style.borderWidth[index] = 3
                 case "thick": style.borderWidth[index] = 5
                 default:
-                    if let length = Length.parse(width, em: em), case let .px(pixels) = length {
+                    if let length = length(width, em: em), case let .px(pixels) = length {
                         style.borderWidth[index] = max(0, pixels)
                     }
                 }
@@ -494,10 +501,10 @@ public struct Cascade: Sendable {
                 style.borderColor[index] = color ?? style.color
             }
         }
-        if let width = value("width").flatMap({ Length.parse($0, em: em) }), width.resolve(0) >= 0 {
+        if let width = value("width").flatMap({ length($0, em: em) }), width.resolve(0) >= 0 {
             style.width = width
         }
-        if let height = value("height").flatMap({ Length.parse($0, em: em) }), height.resolve(0) >= 0 {
+        if let height = value("height").flatMap({ length($0, em: em) }), height.resolve(0) >= 0 {
             style.height = height
         }
         if let align = value("vertical-align")?.lowercased() {
@@ -512,11 +519,11 @@ public struct Cascade: Sendable {
             style.verticalAlign = outer.verticalAlign
         }
         if let maximum = value("max-width")?.lowercased(), maximum != "none",
-           let length = Length.parse(maximum, em: em), length != .auto {
+           let length = length(maximum, em: em), length != .auto {
             style.maxWidth = length
         }
         if let shadows = value("box-shadow") {
-            style.shadows = Self.shadows(shadows, em: em, current: style.color)
+            style.shadows = Self.shadows(shadows, em: em, viewport: viewport, current: style.color)
         }
         switch value("float")?.lowercased() {
         case "left": style.floating = .left
@@ -530,7 +537,7 @@ public struct Cascade: Sendable {
         default: break
         }
         for (index, side) in Shorthands.sides.enumerated() {
-            if let offset = value(side).flatMap({ Length.parse($0, em: em) }), offset != .auto {
+            if let offset = value(side).flatMap({ length($0, em: em) }), offset != .auto {
                 style.offsets[index] = offset
             }
         }
@@ -554,9 +561,16 @@ public struct Cascade: Sendable {
         case "both", "all": style.clear = .both
         default: break
         }
-        if let minimum = value("min-width")?.lowercased(), let length = Length.parse(minimum, em: em),
+        if let minimum = value("min-width")?.lowercased(), let length = length(minimum, em: em),
            length != .auto, length.resolve(0) >= 0 {
             style.minWidth = length
+        }
+        // A share of a height isn't known until it's laid out, so it holds nothing, as `auto` would.
+        if let minimum = value("min-height").flatMap({ length($0, em: em) }), case let .px(pixels) = minimum, pixels > 0 {
+            style.minHeight = pixels
+        }
+        if let maximum = value("max-height").flatMap({ length($0, em: em) }), case let .px(pixels) = maximum, pixels >= 0 {
+            style.maxHeight = pixels
         }
         if let image = value("background-image") {
             style.backgroundImage = Self.address(image)
@@ -572,14 +586,14 @@ public struct Cascade: Sendable {
 
     /// The shadows `box-shadow` lists: two to four lengths and a color each. An `inset` shadow, drawn inside the box,
     /// is left out, and so is one that can't be read.
-    static func shadows(_ value: String, em: Float, current: Color) -> [Style.Shadow] {
+    static func shadows(_ value: String, em: Float, viewport: Viewport? = nil, current: Color) -> [Style.Shadow] {
         StyleSheet.split(value, on: UInt8(ascii: ",")).compactMap { part in
             var lengths: [Float] = []
             var color: Color?
             for word in Shorthands.words(part) {
                 if word.lowercased() == "inset" {
                     return nil
-                } else if let length = Length.parse(word, em: em), case let .px(pixels) = length {
+                } else if let length = Length.parse(word, em: em, viewport: viewport), case let .px(pixels) = length {
                     lengths.append(pixels)
                 } else if let parsed = Color.parse(word, current: current) {
                     color = parsed

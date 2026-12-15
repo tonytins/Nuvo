@@ -184,6 +184,11 @@ public struct Style: Sendable, Equatable {
     public var minWidth: Length?
     /// The content's height; `auto` takes what the content needs. A share of a height that isn't set is `auto`.
     public var height: Length = .auto
+    /// The least height of a block's content, in pixels, which wins over `height`.
+    public var minHeight: Float = 0
+    /// The most height an image takes, in pixels. A block's isn't held to one: what wouldn't fit can't be cut off
+    /// yet, and would be drawn over what comes after it.
+    public var maxHeight: Float?
     public var verticalAlign: VerticalAlign = .middle
     /// CSS's `float`; `nil` for none. A floating box is a block, whatever its `display`.
     public var floating: Side?

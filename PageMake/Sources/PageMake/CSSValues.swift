@@ -1,5 +1,16 @@
 import Foundation
 
+/// The part of the page that shows, in pixels, which CSS's `vh`, `vw`, and their kin are shares of.
+public struct Viewport: Sendable, Equatable {
+    public var width: Float
+    public var height: Float
+
+    public init(width: Float, height: Float) {
+        self.width = width
+        self.height = height
+    }
+}
+
 /// A length as written: pixels, a share of what it's measured against, or `auto`.
 public enum Length: Sendable, Equatable {
     case px(Float)
@@ -16,8 +27,11 @@ public enum Length: Sendable, Equatable {
     }
 
     /// Reads a CSS length, `em` measured against `em` and `rem` against `rem`; a plain number is pixels only when
-    /// `bareNumbers` allows, as HTML's own attributes write them, or when it's 0.
-    public static func parse(_ text: String, em: Float, rem: Float = 16, bareNumbers: Bool = false) -> Length? {
+    /// `bareNumbers` allows, as HTML's own attributes write them, or when it's 0. Without a `viewport`, the units that
+    /// are shares of one can't be read.
+    public static func parse(
+        _ text: String, em: Float, rem: Float = 16, viewport: Viewport? = nil, bareNumbers: Bool = false
+    ) -> Length? {
         let value = text.trimmingCharacters(in: .whitespaces).lowercased()
         if value == "auto" {
             return .auto
@@ -30,12 +44,23 @@ public enum Length: Sendable, Equatable {
         guard let number = Float(digits), number.isFinite else {
             return nil
         }
+        func share(of side: Float?) -> Length? {
+            guard let side, (number * side).isFinite else {
+                return nil
+            }
+            return .px(number * side / 100)
+        }
         let unit = value.dropFirst(digits.count).trimmingCharacters(in: .whitespaces)
         switch unit {
         case "px": return .px(number)
         case "%": return .percent(number)
         case "em": return .px(number * em)
         case "rem": return .px(number * rem)
+        // The small, large, and dynamic viewports are one here, since no browser bars come and go.
+        case "vh", "svh", "lvh", "dvh": return share(of: viewport?.height)
+        case "vw", "svw", "lvw", "dvw": return share(of: viewport?.width)
+        case "vmin": return share(of: viewport.map { min($0.width, $0.height) })
+        case "vmax": return share(of: viewport.map { max($0.width, $0.height) })
         case "ex", "ch": return .px(number * em / 2)
         case "pt": return .px(number * 4 / 3)
         case "pc": return .px(number * 16)
@@ -268,7 +293,7 @@ enum Shorthands {
             let lower = part.lowercased()
             if borderStyles.contains(lower) {
                 style = lower
-            } else if ["thin", "medium", "thick"].contains(lower) || Length.parse(lower, em: 16) != nil {
+            } else if ["thin", "medium", "thick"].contains(lower) || Length.parse(lower, em: 16, viewport: Viewport(width: 0, height: 0)) != nil {
                 width = lower
             } else {
                 color = part

@@ -459,6 +459,15 @@ struct Flow {
             settle()
             y = (blocks[last].contentTop ?? y) + height
         }
+        if blocks[last].style.minHeight > 0 {
+            // With something under it in its block, the last margin inside is part of the content; without, it isn't.
+            let end = blocks[last].bottomInset > 0 ? y + positive + negative : y
+            let content = blocks[last].contentTop.map { end - $0 } ?? 0
+            if content < blocks[last].style.minHeight {
+                settle()
+                y = (blocks[last].contentTop ?? y) + blocks[last].style.minHeight
+            }
+        }
         if blocks[last].bottomInset > 0 {
             settle()
             y += blocks[last].bottomInset

@@ -40,7 +40,7 @@ What it tests:
 
 | Template | Draws close to a browser? | What's off |
 | --- | --- | --- |
-| Blue Ribbon | Partly | pgmk doesn't read `vh` units or flexbox, so the footer's columns stack, and the footer sits over the content instead of below it. It applies every `@media` block that may be for screens, so it draws the light colors. `sticky` is drawn as `relative`. |
+| Blue Ribbon | Partly | pgmk doesn't read flexbox, so the footer's columns stack. It applies every `@media` block that may be for screens, so it draws the light colors. `sticky` is drawn as `relative`. |
 
 To draw one, open it in Nuvo's Design view, or send it to pgmk as [PageMake's README](../PageMake/README.md)
 describes. To compare, open the same page in Firefox and Safari at the same width.

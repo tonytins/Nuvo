@@ -134,14 +134,17 @@ public struct PageLayout: Encodable, Sendable {
     /// Lays out `nodes`, which a ``RenderRequest`` has validated, `width` pixels wide. `linked` holds the text of the
     /// stylesheets the page links to, by their `link` element's node, and `images` the sizes of the images it could
     /// read, by their `img` element's node; an image without one is drawn as a placeholder.
-    /// `viewportHeight` is how tall the part of the page that shows is, which a fixed box's `bottom` is measured from.
+    /// `viewportHeight` is how tall the part of the page that shows is, which a fixed box's `bottom` is measured from, and
+    /// `vh` units are shares of.
     /// `findsLooks` says whether to work out ``looks``, and `backgrounds` holds the addresses of the background images
     /// that can be drawn, for them; `nil` takes every one as drawn.
     public init(
         nodes: [RenderRequest.Node], width: Float, viewportHeight: Float = 0, linked: [Int: String] = [:],
         images: [Int: ImageSize] = [:], findsLooks: Bool = true, backgrounds: Set<String>? = nil, fonts: any Fonts
     ) {
-        var builder = Builder(nodes: nodes, linked: linked, images: images, fonts: fonts)
+        var builder = Builder(
+            nodes: nodes, linked: linked, images: images, viewport: Viewport(width: width, height: viewportHeight), fonts: fonts
+        )
         builder.pageWidth = width
         var flow = Flow(width: width, fonts: fonts)
         builder.lay(builder.roots, into: &flow, depth: 0)
@@ -435,7 +438,7 @@ struct Builder {
     /// The size an image that can't be read, and has no size of its own, takes.
     static let placeholderSide: Float = 16
 
-    init(nodes: [RenderRequest.Node], linked: [Int: String], images: [Int: ImageSize], fonts: any Fonts) {
+    init(nodes: [RenderRequest.Node], linked: [Int: String], images: [Int: ImageSize], viewport: Viewport, fonts: any Fonts) {
         self.nodes = nodes
         self.images = images
         self.fonts = fonts
@@ -452,7 +455,7 @@ struct Builder {
         self.children = children
         self.roots = roots
         texts = nodes.map { $0.text.map { Array($0.utf16) } ?? [] }
-        cascade = Cascade(sheets: PageLayout.sheets(nodes: nodes, children: children, linked: linked))
+        cascade = Cascade(sheets: PageLayout.sheets(nodes: nodes, children: children, linked: linked), viewport: viewport)
         infos = [ElementInfo?](repeating: nil, count: nodes.count)
         styles = [Style?](repeating: nil, count: nodes.count)
         kindOf = [Int](repeating: -1, count: nodes.count)
@@ -727,7 +730,7 @@ struct Builder {
     }
 
     // An image takes the size its style or attributes give it, keeping its own shape where only one side is given,
-    // then is held to its `max-width`.
+    // then is held to its `max-width` and `max-height`.
     private func image(_ index: Int, style: Style, into flow: inout Flow) {
         let containing = flow.containingWidth
         let own = images[index].flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil }
@@ -749,6 +752,10 @@ struct Builder {
         if let maximum = style.maxWidth?.resolve(containing), drawnWidth > maximum, drawnWidth > 0 {
             drawnHeight *= max(0, maximum) / drawnWidth
             drawnWidth = max(0, maximum)
+        }
+        if let maximum = style.maxHeight, drawnHeight > maximum, drawnHeight > 0 {
+            drawnWidth *= maximum / drawnHeight
+            drawnHeight = maximum
         }
         drawnWidth = min(max(0, drawnWidth), RenderRequest.maximumSide * 4)
         drawnHeight = min(max(0, drawnHeight), RenderRequest.maximumSide * 4)
