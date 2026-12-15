@@ -41,8 +41,13 @@ public static class NuvoLog
     /// Where Nuvo keeps its log: <c>Nuvo/logs</c> in the person's local application data, such as
     /// <c>~/.local/share/Nuvo/logs</c> on Linux. Local rather than beside the settings, which may roam.
     /// </summary>
-    public static string DefaultFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Nuvo", "logs");
+    /// <remarks>
+    /// Not verified, as <see cref="Nuvo.Core.Settings.NuvoSettings.DefaultPath"/> isn't: a folder that isn't there yet
+    /// would come back empty. <see cref="Configure"/> makes it.
+    /// </remarks>
+    public static string DefaultFolder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+        "Nuvo", "logs");
 
     /// <summary>
     /// Starts the log: always to <see cref="Buffer"/>, and to a file a day in <paramref name="folder"/> when one is

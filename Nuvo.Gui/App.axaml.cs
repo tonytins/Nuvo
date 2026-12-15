@@ -14,6 +14,8 @@ public sealed partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        // What macOS calls the app in its menu bar.
+        Name = Words.Get(TextKeys.AppName);
         ThemeRoles.Apply((ResourceDictionary)Resources);
     }
 

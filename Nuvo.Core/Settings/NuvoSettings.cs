@@ -65,8 +65,13 @@ public sealed class NuvoSettings
     private readonly List<XElement> otherElements = [];
 
     /// <summary>Where the settings live: Nuvo's folder among the user's application data, such as <c>~/.config/Nuvo</c>.</summary>
-    public static string DefaultPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Nuvo", "settings.xml");
+    /// <remarks>
+    /// Not verified: a new account may have no <c>~/.config</c> yet, and asked to verify, .NET answers with an empty
+    /// path, which would put the settings in whatever folder Nuvo was started from. <see cref="Save"/> makes it.
+    /// </remarks>
+    public static string DefaultPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+        "Nuvo", "settings.xml");
 
     /// <summary>Whether the start page shows when Nuvo starts with no page named.</summary>
     public bool ShowStartPage { get; set; } = true;

@@ -7,6 +7,11 @@ namespace Nuvo.Gui.Tests;
 /// <summary><see cref="MainWindow"/>: its views, menus, and how it carries on after something goes wrong.</summary>
 public sealed class MainWindowTests
 {
+    // macOS's menu bar shows it; left out, it says "Avalonia Application".
+    [Fact]
+    public void TheAppIsNamedForTheMenuBar() => TestApp.Run(() =>
+        Assert.Equal(Words.Get(TextKeys.AppName), Avalonia.Application.Current?.Name));
+
     [Fact]
     public void ItStartsInDesignViewOnANewPage() => TestApp.Run(() =>
     {
