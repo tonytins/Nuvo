@@ -9,10 +9,10 @@
       ],
       "rollForward": false
     },
-    "kuiperzone.pupnet": {
-      "version": "1.10.0",
+    "vpk": {
+      "version": "1.2.161",
       "commands": [
-        "pupnet"
+        "vpk"
       ],
       "rollForward": false
     }

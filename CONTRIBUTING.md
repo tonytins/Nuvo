@@ -63,27 +63,39 @@ with the mistake made.
 
 ## Packaging
 
-[PupNet Deploy](https://github.com/kuiperzone/PupNet-Deploy), a local tool, makes Nuvo's packages for Linux and
-Windows from `deploy/nuvo.pupnet.conf`. Run it through `deploy/package.sh` (or `deploy\package.ps1` on Windows),
-which gives it the version GitInfo gives the commit, and name the kind of package with `-k`:
+vpk, [Velopack](https://docs.velopack.io)'s tool, makes Nuvo's packages. Run the script for the system you're on:
 
 ```sh
-deploy/package.sh -k deb        # also appimage, rpm, flatpak, zip, or gz
-deploy\package.ps1 -k setup     # Windows, with Inno Setup's iscc on the PATH
+deploy/package.sh      # macOS and Linux
+deploy\package.ps1     # Windows
 ```
 
-Packages land in `artifacts/packages`. Each kind needs its own tool on the machine: `dpkg-deb` for a `.deb`,
-`rpmbuild` for an RPM, `appimagetool` for an AppImage, `flatpak-builder` for a Flatpak. PupNet's README lists
-them.
+| System | Packages | Also needs |
+| --- | --- | --- |
+| macOS | `-Setup.pkg`, an installer, and `-Portable.zip`, the app | |
+| Linux | `.AppImage` | `mksquashfs`, from `squashfs-tools` |
+| Windows | `-Setup.exe`, an installer, and `-Portable.zip` | |
 
-After publishing Nuvo, PupNet runs `deploy/pgmk-publish.sh` (`pgmk-publish.bat` on Windows), which builds pgmk with
-Swift and puts it beside Nuvo with its bundle of fonts, so packaging needs the Swift toolchain too. pgmk is built for
-the machine's own architecture, so package on the architecture you're packaging for; asking for another with `-r`
-fails. On Linux, Swift's standard library is linked into pgmk, so the package needs no Swift runtime.
+They land in `artifacts/packages`, in a folder named for the system, such as `osx-arm64`, which each run replaces.
+The version is the one GitInfo gives the commit. The `.nupkg` and the `RELEASES` and JSON files beside the packages
+are for updates, which Nuvo doesn't look for, so there's no need to publish them.
 
-In a container without FUSE, set `APPIMAGE_EXTRACT_AND_RUN=1` for `appimagetool` to run.
+Each script builds pgmk and puts it in the package, so packaging needs the Swift toolchain too. pgmk is built only
+for the machine it's built on, so package each system and architecture on its own machine.
 
-macOS isn't packaged yet: PupNet doesn't make macOS apps.
+### Signing
+
+Arguments go on to `vpk pack`, which signs when it's given an identity. On macOS:
+
+```sh
+deploy/package.sh --signAppIdentity "Developer ID Application: …" \
+    --signInstallIdentity "Developer ID Installer: …" --notaryProfile <profile>
+```
+
+Without one, the app has an ad-hoc signature, and macOS refuses a downloaded copy until it's allowed in System
+Settings ▸ Privacy & Security.
+
+The `Velopack` package in `Nuvo.Gui.csproj` and vpk in `dotnet-tools.json` go together: keep them at one version.
 
 ## What a change needs
 

@@ -22,9 +22,9 @@ hand rather than all of them.
 - `PageMake`: `pgmk`, the Swift renderer the Design view draws with, in a process of its own.
 - `templates/`: Blue Ribbon, the site template under the Unlicense that doubles as pgmk's benchmark.
 - `tests/`: one test project per project it covers, named after it.
-- `deploy/`: the packages, made with PupNet Deploy. `Nuvo.Gui/Assets/icons/`: the icon, drawn from `nuvo.svg`.
+- `deploy/`: the packages, made with Velopack. `Nuvo.Gui/Assets/icons/`: the icon, drawn from `nuvo.svg`.
 - `docs/`: the explanations. `GitInfo.txt`: the base version. `dotnet-tools.json`: the local tools, Stryker.NET
-  and PupNet Deploy.
+  and vpk.
 
 Never commit build output (`bin/`, `obj/`, `TestResults/`, `artifacts/`, `StrykerOutput/`).
 
@@ -169,9 +169,9 @@ Where Nuvo differs on purpose, Nuvo's rules come first, and the difference is wr
 
 Approved: Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent2, Avalonia.Fonts.Inter, and
 AvaloniaUI.DiagnosticsSupport (debug builds only); Avalonia.AvaloniaEdit and AvaloniaEdit.TextMate; CSTNet; Html
-Agility Pack (HtmlAgilityPack); FluentIcons.Avalonia; GitInfo; NLog (in `Nuvo.Gui` only); xunit.v3,
+Agility Pack (HtmlAgilityPack); FluentIcons.Avalonia; GitInfo; NLog and Velopack (in `Nuvo.Gui` only); xunit.v3,
 Avalonia.Headless, and Avalonia.Skia for tests; Stryker.NET (dotnet-stryker), a local tool for mutation
-testing; and PupNet Deploy (KuiperZone.PupNet), a local tool for packaging. For `PageMake`: raylib-swift, swift-log, and the Liberation fonts (SIL OFL 1.1), whose license sits beside
+testing; and vpk, Velopack's local tool for packaging. For `PageMake`: raylib-swift, swift-log, and the Liberation fonts (SIL OFL 1.1), whose license sits beside
 them.
 Tony Bark's packages (published by `tonytins`) are approved too. The maintainer approves anything else and
 sets roadmap scope. Package version bumps belong in a change of their own and must be called out in the summary

@@ -1,6 +1,7 @@
 using Avalonia;
 using Nuvo.Gui.Logging;
 using Nuvo.Gui.Tabs;
+using Velopack;
 
 namespace Nuvo.Gui;
 
@@ -11,6 +12,10 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // First, since Windows' installer and uninstaller start Nuvo to tell it what they did, and wait for it to
+        // end: this answers them and ends, before there's a log or a window. Nuvo doesn't look for updates.
+        VelopackApp.Build().Run();
+
         if (NuvoLog.Configure(NuvoLog.DefaultFolder) is { } problem)
         {
             Console.Error.WriteLine($"Nuvo: {problem}");

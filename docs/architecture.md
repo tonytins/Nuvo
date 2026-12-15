@@ -158,9 +158,10 @@ A new test project goes under `tests/`, named after the project it covers.
   changing the file to its first number, such as `0.1.200`.
 - `dotnet-tools.json` pins the local .NET tools: Stryker.NET, for mutation testing `Nuvo.Core`, set up by
   `tests/Nuvo.Core.Tests/stryker-config.json`. See [Contributing](../CONTRIBUTING.md#mutation-testing). And
-  [PupNet Deploy](https://github.com/kuiperzone/PupNet-Deploy), which makes the packages.
-- `deploy/` holds what packaging needs: `nuvo.pupnet.conf`, the desktop entry and AppStream metainfo it fills in,
-  `pgmk-publish.sh` and `pgmk-publish.bat`, which build pgmk into the package beside Nuvo, and `package.sh` and
-  `package.ps1`, which run PupNet at GitInfo's version. See [Contributing](../CONTRIBUTING.md#packaging).
-- `Nuvo.Gui/Assets/icons/` holds the icon, a placeholder until Nuvo has a logo: `nuvo.svg`, and the PNGs and ICO
-  `render.sh` draws from it. The ICO is the window's icon and Windows' `Nuvo.exe`'s; packages take the rest.
+  vpk, [Velopack](https://github.com/velopack/velopack)'s tool, which makes the packages.
+- `deploy/` holds what makes them: `package.sh` for macOS and Linux and `package.ps1` for Windows. Each publishes
+  Nuvo, builds pgmk into it, and runs vpk at GitInfo's version. `Program.Main` starts with Velopack's own start-up
+  call, which answers Windows' installer; Nuvo doesn't look for updates. See
+  [Contributing](../CONTRIBUTING.md#packaging).
+- `Nuvo.Gui/Assets/icons/` holds the icon, a placeholder until Nuvo has a logo: `nuvo.svg`, and what `render.sh`
+  draws from it, an ICO for Windows and the window, an ICNS for macOS, and a PNG for Linux.

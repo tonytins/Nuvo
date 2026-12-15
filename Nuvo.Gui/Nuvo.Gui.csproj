@@ -34,6 +34,8 @@
     <PackageReference Include="FluentIcons.Avalonia" Version="2.1.345" />
     <!-- The log: a file a day, as Roundhouse and Depot keep theirs. -->
     <PackageReference Include="NLog" Version="6.2.2" />
+    <!-- Answers the installer vpk makes. Keep it at the version of vpk in dotnet-tools.json. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <!-- The version: GitInfo.txt's, its patch counting up with each commit since the file last changed. -->
     <PackageReference Include="GitInfo" Version="3.6.1">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
