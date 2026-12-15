@@ -30,6 +30,8 @@ menu file ^File^
 menu edit ^Edit^
 menu view ^View^
 menu format ^Format^
+// Not on macOS.
+menu help ^Help^
 item new page ^New Page^
 item open ^Open…^
 item open recent ^Open Recent^
@@ -51,7 +53,7 @@ item emphasis ^Emphasis^
 item make link ^Make Link^
 item remove link ^Remove Link^
 
-// About Nuvo, from the app's own menu on macOS
+// About Nuvo, in the app's own menu on macOS and the Help menu elsewhere
 item about ^About Nuvo^
 about title ^About Nuvo^
 about license ^Open source, under the MPL 2.0.^

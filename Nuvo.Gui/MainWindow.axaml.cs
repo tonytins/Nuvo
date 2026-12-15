@@ -1859,8 +1859,14 @@ public sealed partial class MainWindow : Window
                 new MenuCommand(Words.Get(TextKeys.ItemLog), () => ToggleBottomPage(LogPage),
                     IsEnabled: OnPage, IsChecked: () => ShowsBottomPage(LogPage)),
             ]),
+            .. HelpMenu(),
         ];
     }
+
+    // About Nuvo, except on macOS, which has it in the menu under the app's name.
+    private IEnumerable<AppMenuGroup> HelpMenu() => OperatingSystem.IsMacOS()
+        ? []
+        : [new(Words.Get(TextKeys.MenuHelp), [new MenuCommand(Words.Get(TextKeys.ItemAbout), ShowAbout)])];
 
     // The recent pages, then Clear Recent. Each is named by its file, then its folder, since many sites have an
     // index.html; a menu too narrow for the whole of it cuts the folder, not the name.

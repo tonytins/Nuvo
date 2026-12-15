@@ -24,6 +24,25 @@ public sealed class MainWindowTests
         Assert.NotNull(item.Command);
     });
 
+    // macOS has About under the app's name instead, so run this on both to check each side.
+    [Fact]
+    public void HelpHasAboutExceptOnMacOS() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+        window.Show();
+        var about = AppMenu.Find(window.Menus, Words.Get(TextKeys.MenuHelp), Words.Get(TextKeys.ItemAbout));
+
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.DoesNotContain(window.Menus, menu => menu.Title == Words.Get(TextKeys.MenuHelp));
+            return;
+        }
+
+        Assert.NotNull(about);
+        about.Run();
+        Assert.IsType<AboutDialog>(Assert.Single(window.OwnedWindows));
+    });
+
     [Fact]
     public void AboutShowsOnceHoweverOftenItsAskedFor() => TestApp.Run(() =>
     {

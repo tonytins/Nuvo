@@ -33,6 +33,7 @@ public static class TextKeys
     public const string MenuEdit = "menu edit";
     public const string MenuView = "menu view";
     public const string MenuFormat = "menu format";
+    public const string MenuHelp = "menu help";
     public const string ItemNewPage = "item new page";
     public const string ItemOpen = "item open";
     public const string ItemOpenRecent = "item open recent";
@@ -53,7 +54,7 @@ public static class TextKeys
     public const string ItemMakeLink = "item make link";
     public const string ItemRemoveLink = "item remove link";
 
-    // About Nuvo, from the app's own menu on macOS
+    // About Nuvo, in the app's own menu on macOS and the Help menu elsewhere
     public const string ItemAbout = "item about";
     public const string AboutTitle = "about title";
     public const string AboutLicense = "about license";
