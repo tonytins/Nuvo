@@ -5,25 +5,45 @@
              x:Class="Nuvo.Gui.App"
              RequestedThemeVariant="Default">
   <!--
-    Nuvo draws with color roles borrowed from the Venture Design Language (Foundations ▸ Color roles), keyed by
-    the role's name, so a control asks for secondaryText, not a color. The surfaces are neutral, so the blue title bar is
-    the app's one strong colour.
+    Nuvo draws with the Hudson Design Language's color roles (https://github.com/tonytins/hudson-design-language), keyed
+    by the role's name, so a control asks for secondaryText, not a color. Its fixed sizes are in Tokens. The accent is
+    Hudson's own blue rather than the system's, so the colors over it are known to read.
   -->
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="text" Color="#FFFFFF"/>
-          <!-- 55% of text, so it's quieter on whatever surface it's over. -->
-          <SolidColorBrush x:Key="secondaryText" Color="#8CFFFFFF"/>
+          <!-- The three surfaces: the shell around the page, what's worked in, and what's grouped on that. -->
+          <SolidColorBrush x:Key="window" Color="#171719"/>
+          <SolidColorBrush x:Key="view" Color="#1E1E21"/>
+          <SolidColorBrush x:Key="card" Color="#27272B"/>
+          <SolidColorBrush x:Key="border" Color="#303036"/>
+          <SolidColorBrush x:Key="borderStrong" Color="#48484F"/>
+          <!-- The bar, and its controls' fills: barFg at 8, 14, and 20%. -->
+          <SolidColorBrush x:Key="barBg" Color="#131315"/>
+          <SolidColorBrush x:Key="barFg" Color="#F2F2F4"/>
+          <SolidColorBrush x:Key="barHover" Color="#14F2F2F4"/>
+          <SolidColorBrush x:Key="barActive" Color="#24F2F2F4"/>
+          <SolidColorBrush x:Key="barDivider" Color="#33F2F2F4"/>
+          <SolidColorBrush x:Key="text" Color="#F2F2F4"/>
+          <SolidColorBrush x:Key="secondaryText" Color="#A8A8AF"/>
+          <SolidColorBrush x:Key="disabledText" Color="#6E6E75"/>
           <SolidColorBrush x:Key="errorText" Color="#FF7B63"/>
-          <SolidColorBrush x:Key="panel" Color="#242424"/>
-          <SolidColorBrush x:Key="inputBackground" Color="#1E1E1E"/>
-          <SolidColorBrush x:Key="border" Color="#26FFFFFF"/>
-          <!-- Nuvo's own: the status bar, and what's behind the page in the design view. -->
-          <SolidColorBrush x:Key="statusBar" Color="#2E2E32"/>
+          <!-- accent is for fills, outlines, and marks; words in the accent's color use accentText. -->
+          <SolidColorBrush x:Key="accent" Color="#2F7BE0"/>
+          <SolidColorBrush x:Key="accentHover" Color="#2568C7"/>
+          <SolidColorBrush x:Key="accentActive" Color="#1D57AB"/>
+          <SolidColorBrush x:Key="accentFg" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="accentText" Color="#7DB2F5"/>
+          <SolidColorBrush x:Key="accentTint" Color="#382F7BE0"/>
+          <SolidColorBrush x:Key="control" Color="#2C2C31"/>
+          <SolidColorBrush x:Key="controlHover" Color="#36363C"/>
+          <SolidColorBrush x:Key="controlActive" Color="#404047"/>
+          <SolidColorBrush x:Key="controlDisabled" Color="#222226"/>
+          <SolidColorBrush x:Key="rowHover" Color="#2A2A2F"/>
+          <SolidColorBrush x:Key="warning" Color="#CD9309"/>
+          <!-- Nuvo's own: what's behind the page in the design view, and its chosen element's outline. -->
           <SolidColorBrush x:Key="canvasBackground" Color="#303030"/>
-          <!-- The chosen element's outline in the design view: a strong blue, drawn over the page, which is usually light. -->
           <SolidColorBrush x:Key="chosenOutline" Color="#3584E4"/>
           <!--
             Selected text in the Code view, which keeps its Dark+ or Light+ syntax colors. AvaloniaEdit's default, the
@@ -31,28 +51,53 @@
             to 1 or better when selected, except Dark+'s grey punctuation (2.9, and 4.2 unselected).
           -->
           <SolidColorBrush x:Key="codeSelection" Color="#2B3A4E"/>
-          <!--
-            A panel group's title row, a step off the panel so it reads as a bar, and under the pointer. Its title is
-            secondaryText, which reaches 4.5 to 1 on groupTitle in both looks, just (4.6 light, 5.3 dark); darker
-            light ones fail.
-          -->
-          <SolidColorBrush x:Key="groupTitle" Color="#2C2C30"/>
-          <SolidColorBrush x:Key="groupTitleHover" Color="#36363B"/>
+          <!-- The theme's controls draw their accent with these. -->
+          <StaticResource x:Key="AccentFillColorDefaultBrush" ResourceKey="accent"/>
+          <StaticResource x:Key="AccentFillColorSecondaryBrush" ResourceKey="accentHover"/>
+          <StaticResource x:Key="AccentFillColorTertiaryBrush" ResourceKey="accentActive"/>
+          <StaticResource x:Key="TextOnAccentFillColorPrimaryBrush" ResourceKey="accentFg"/>
+          <StaticResource x:Key="AccentTextFillColorPrimaryBrush" ResourceKey="accentText"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="text" Color="#333338"/>
-          <!-- 70% of text, not the system's 55%, so small text reaches 4.5 to 1 on canvasBackground. -->
-          <SolidColorBrush x:Key="secondaryText" Color="#B3333338"/>
-          <SolidColorBrush x:Key="errorText" Color="#C01C28"/>
-          <SolidColorBrush x:Key="panel" Color="#FAFAFB"/>
-          <SolidColorBrush x:Key="inputBackground" Color="#FFFFFF"/>
-          <SolidColorBrush x:Key="border" Color="#26333338"/>
-          <SolidColorBrush x:Key="statusBar" Color="#EBEBED"/>
+          <!-- The three surfaces: the shell around the page, what's worked in, and what's grouped on that. -->
+          <SolidColorBrush x:Key="window" Color="#EFEFF1"/>
+          <SolidColorBrush x:Key="view" Color="#FAFAFB"/>
+          <SolidColorBrush x:Key="card" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="border" Color="#DCDCE0"/>
+          <SolidColorBrush x:Key="borderStrong" Color="#B9B9BF"/>
+          <!-- The bar, and its controls' fills: barFg at 8, 14, and 20%. -->
+          <SolidColorBrush x:Key="barBg" Color="#E4E4E8"/>
+          <SolidColorBrush x:Key="barFg" Color="#1C1C1E"/>
+          <SolidColorBrush x:Key="barHover" Color="#141C1C1E"/>
+          <SolidColorBrush x:Key="barActive" Color="#241C1C1E"/>
+          <SolidColorBrush x:Key="barDivider" Color="#331C1C1E"/>
+          <SolidColorBrush x:Key="text" Color="#1C1C1E"/>
+          <SolidColorBrush x:Key="secondaryText" Color="#5C5C61"/>
+          <SolidColorBrush x:Key="disabledText" Color="#9A9AA0"/>
+          <SolidColorBrush x:Key="errorText" Color="#B01822"/>
+          <!-- accent is for fills, outlines, and marks; words in the accent's color use accentText. -->
+          <SolidColorBrush x:Key="accent" Color="#2F7BE0"/>
+          <SolidColorBrush x:Key="accentHover" Color="#2568C7"/>
+          <SolidColorBrush x:Key="accentActive" Color="#1D57AB"/>
+          <SolidColorBrush x:Key="accentFg" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="accentText" Color="#1D57AB"/>
+          <SolidColorBrush x:Key="accentTint" Color="#1F2F7BE0"/>
+          <SolidColorBrush x:Key="control" Color="#E7E7EA"/>
+          <SolidColorBrush x:Key="controlHover" Color="#DDDDE1"/>
+          <SolidColorBrush x:Key="controlActive" Color="#D1D1D6"/>
+          <SolidColorBrush x:Key="controlDisabled" Color="#F1F1F3"/>
+          <SolidColorBrush x:Key="rowHover" Color="#E8E8EB"/>
+          <SolidColorBrush x:Key="warning" Color="#E5A50A"/>
+          <!-- Nuvo's own: what's behind the page in the design view, and its chosen element's outline. -->
           <SolidColorBrush x:Key="canvasBackground" Color="#F2F2F3"/>
           <SolidColorBrush x:Key="chosenOutline" Color="#3584E4"/>
           <SolidColorBrush x:Key="codeSelection" Color="#CCE4FF"/>
-          <SolidColorBrush x:Key="groupTitle" Color="#EEEEF0"/>
-          <SolidColorBrush x:Key="groupTitleHover" Color="#E4E4E7"/>
+          <!-- The theme's controls draw their accent with these. -->
+          <StaticResource x:Key="AccentFillColorDefaultBrush" ResourceKey="accent"/>
+          <StaticResource x:Key="AccentFillColorSecondaryBrush" ResourceKey="accentHover"/>
+          <StaticResource x:Key="AccentFillColorTertiaryBrush" ResourceKey="accentActive"/>
+          <StaticResource x:Key="TextOnAccentFillColorPrimaryBrush" ResourceKey="accentFg"/>
+          <StaticResource x:Key="AccentTextFillColorPrimaryBrush" ResourceKey="accentText"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <!--
@@ -67,16 +112,21 @@
   </Application.Resources>
 
   <Application.Styles>
-    <Fluent2Theme />
+    <Fluent2Theme>
+      <Fluent2Theme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#2F7BE0"/>
+        <ColorPaletteResources x:Key="Dark" Accent="#2F7BE0"/>
+      </Fluent2Theme.Palettes>
+    </Fluent2Theme>
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"/>
     <!-- The coloured title bar. -->
     <StyleInclude Source="avares://Nuvo/TitleBarStyles.axaml"/>
 
     <Style Selector="Window">
-      <Setter Property="Background" Value="{DynamicResource panel}"/>
+      <Setter Property="Background" Value="{DynamicResource window}"/>
     </Style>
     <Style Selector="Border.statusBar">
-      <Setter Property="Background" Value="{DynamicResource statusBar}"/>
+      <Setter Property="Background" Value="{DynamicResource window}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
       <Setter Property="BorderThickness" Value="0,1,0,0"/>
     </Style>
@@ -183,16 +233,16 @@
       <Setter Property="CornerRadius" Value="0"/>
       <Setter Property="BorderThickness" Value="0,0,0,1"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
-      <Setter Property="Background" Value="{DynamicResource groupTitle}"/>
+      <Setter Property="Background" Value="{DynamicResource window}"/>
       <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
     </Style>
     <Style Selector="Button.groupTitle:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource groupTitleHover}"/>
+      <Setter Property="Background" Value="{DynamicResource rowHover}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
       <Setter Property="Foreground" Value="{DynamicResource text}"/>
     </Style>
     <Style Selector="Button.groupTitle:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource groupTitleHover}"/>
+      <Setter Property="Background" Value="{DynamicResource rowHover}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
     </Style>
     <Style Selector="Button.groupTitle ic|SymbolIcon">
@@ -222,11 +272,12 @@
       <Setter Property="Cursor" Value="SizeNorthSouth"/>
     </Style>
     <!--
-      The tabs over the page: a strip in the status bar's color, each tab flat until it's under the pointer, and the
-      one shown edged and in the input background, so it stands out and reads as joined to the page below.
+      The tabs over the page: a strip in the view's color, each tab flat until it's under the pointer, and the
+      one shown edged and in the card's, so it stands out and reads as joined to the page below.
     -->
-    <Style Selector="Border.tabBar">
-      <Setter Property="Background" Value="{DynamicResource statusBar}"/>
+    <!-- :is(), since the strip is a TabBar, and a type named plainly leaves out those made from it. -->
+    <Style Selector=":is(Border).tabBar">
+      <Setter Property="Background" Value="{DynamicResource view}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
       <Setter Property="BorderThickness" Value="0,0,0,1"/>
       <Setter Property="Padding" Value="4,4,4,0"/>
@@ -245,10 +296,10 @@
       <Setter Property="FontSize" Value="12"/>
     </Style>
     <Style Selector="Border.pageTab:pointerover">
-      <Setter Property="Background" Value="{DynamicResource groupTitleHover}"/>
+      <Setter Property="Background" Value="{DynamicResource rowHover}"/>
     </Style>
     <Style Selector="Border.pageTab.active">
-      <Setter Property="Background" Value="{DynamicResource inputBackground}"/>
+      <Setter Property="Background" Value="{DynamicResource card}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
     </Style>
     <Style Selector="Border.pageTab.active TextBlock">
@@ -258,7 +309,7 @@
       <Setter Property="Width" Value="7"/>
       <Setter Property="Height" Value="7"/>
       <Setter Property="CornerRadius" Value="4"/>
-      <Setter Property="Background" Value="{DynamicResource chosenOutline}"/>
+      <Setter Property="Background" Value="{DynamicResource accent}"/>
     </Style>
     <Style Selector="Button.tabClose">
       <Setter Property="Padding" Value="4"/>
@@ -272,11 +323,11 @@
       The start page: a card on the canvas, headed in the bar's blue. Its items are quiet rows that
       light up under the pointer, with the icon in the accent so they read as things to click.
     -->
-    <Style Selector="Border.startArea">
-      <Setter Property="Background" Value="{DynamicResource canvasBackground}"/>
+    <Style Selector=":is(Border).startArea">
+      <Setter Property="Background" Value="{DynamicResource view}"/>
     </Style>
     <Style Selector="Border.startCard">
-      <Setter Property="Background" Value="{DynamicResource inputBackground}"/>
+      <Setter Property="Background" Value="{DynamicResource card}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="8"/>
@@ -310,10 +361,10 @@
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
     </Style>
     <Style Selector="Button.startItem:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource groupTitleHover}"/>
+      <Setter Property="Background" Value="{DynamicResource rowHover}"/>
     </Style>
     <Style Selector="Button.startItem ic|SymbolIcon.startIcon">
-      <Setter Property="Foreground" Value="{DynamicResource chosenOutline}"/>
+      <Setter Property="Foreground" Value="{DynamicResource accent}"/>
     </Style>
     <Style Selector="Button.startItem.missing">
       <Setter Property="Opacity" Value="0.5"/>
@@ -324,7 +375,7 @@
       <Setter Property="Padding" Value="16,6"/>
     </Style>
     <Style Selector="Border.sidebar">
-      <Setter Property="Background" Value="{DynamicResource panel}"/>
+      <Setter Property="Background" Value="{DynamicResource window}"/>
     </Style>
     <!--
       The bottom panel's tabs, Properties and Log: a strip in a group's title-row colors, so it reads as the panel's
@@ -333,7 +384,7 @@
     <Style Selector="TabControl.bottomTabs">
       <Setter Property="Padding" Value="0"/>
       <!-- The strip's color; each tab's content covers it with its own. -->
-      <Setter Property="Background" Value="{DynamicResource groupTitle}"/>
+      <Setter Property="Background" Value="{DynamicResource window}"/>
     </Style>
     <Style Selector="TabControl.bottomTabs TabItem">
       <Setter Property="FontSize" Value="12"/>

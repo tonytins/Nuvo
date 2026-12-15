@@ -63,7 +63,7 @@
         <Grid x:Name="PageColumn" RowDefinitions="*,8,120">
           <!-- The design over its code; MainWindow sets the rows for the view in use. -->
           <Grid x:Name="Panes" Grid.Row="0" RowDefinitions="*,4,*">
-            <Panel x:Name="CodePane" Grid.Row="2" Background="{DynamicResource inputBackground}">
+            <Panel x:Name="CodePane" Grid.Row="2" Background="{DynamicResource view}">
               <ae:TextEditor x:Name="Editor"
                              FontFamily="Cascadia Code,Fira Code,JetBrains Mono,DejaVu Sans Mono,Menlo,Consolas,monospace"
                              FontSize="13"
@@ -91,7 +91,7 @@
                 </Border>
               </TabItem>
               <TabItem x:Name="LogPage" Header="{local:Words 'pane log'}">
-                <logging:LogPane x:Name="Log" Background="{DynamicResource inputBackground}"/>
+                <logging:LogPane x:Name="Log" Background="{DynamicResource view}"/>
               </TabItem>
             </TabControl>
           </Border>

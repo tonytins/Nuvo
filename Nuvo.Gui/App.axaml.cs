@@ -10,7 +10,13 @@ namespace Nuvo.Gui;
 /// <summary>Nuvo's application: its look, its main window, and its last resort against crashing.</summary>
 public sealed partial class App : Application
 {
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        // The theme's controls take their font and size from these; XAML can't name a static as a resource.
+        Resources["ContentControlThemeFontFamily"] = Tokens.Font;
+        Resources["ControlContentThemeFontSize"] = Tokens.Body;
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {

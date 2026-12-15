@@ -42,11 +42,21 @@ The status bar ends in the page's warning count, shown only when there are any, 
 selector: the chosen element and those it's inside. The count holds the markup's warnings, and, while the design
 shows, the design's: text low in contrast or small, as it's drawn.
 
-## Color roles
+## Color roles and tokens
 
-Nuvo draws with named roles, defined once in `Nuvo.Gui/App.axaml`, in a dark and a light set. Code and XAML use a
-role, such as `text`, `secondaryText`, `errorText`, `panel`, `border`, or `chosenOutline`, never a color of their
-own. A hex color is only for something that must be exactly that color, with a comment saying why.
+The colors and sizes are the [Hudson Design Language](https://github.com/tonytins/hudson-design-language)'s, which
+says what each is for. Nuvo writes its names in camel case, so `secondary_text` is `secondaryText`.
+
+- **Colors** are roles, defined once in `Nuvo.Gui/App.axaml`, in a dark and a light set. Code and XAML use a role,
+  never a color of their own. A hex color is only for something that must be exactly that color, with a comment
+  saying why. Nuvo adds `canvasBackground`, `chosenOutline`, and `codeSelection`, and the design view's caret and
+  selection.
+- **Sizes** are in `Nuvo.Gui/Tokens.cs`: type, corners, and heights. The font is the platform's own, with Inter on
+  a Linux desktop without Adwaita Sans.
+
+`window` is the shell around the page, `view` what's worked in, and `card` what's grouped on that. `accent` is for
+fills, outlines, and marks; words in its color use `accentText`. The accent is Hudson's blue, not the system's, so
+what's drawn over it is known to read. `RolesTests` holds each pair that words are drawn in to 4.5 to 1 in both looks.
 
 ## The words table
 
