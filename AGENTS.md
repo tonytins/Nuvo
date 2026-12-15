@@ -50,16 +50,6 @@ When verification is relevant, report each level separately:
 - A pgmk check shows that the renderer worked for the tested page.
 - An unchecked desktop, platform, or interaction is not reported as verified.
 
-pgmk needs a display, even though its window stays hidden. Without a desktop, run Nuvo on a virtual one, on a
-display number that's free:
-
-```sh
-Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
-export DISPLAY=:99
-```
-
-`import -window root shot.png` (ImageMagick) captures the screen, and `xdotool` clicks and types.
-
 The version comes from GitInfo: `GitInfo.txt`'s version, its patch counting up with each commit since the file last
 changed. Patches go in feature bands (`1xx`, `2xx`, ...); start a band by changing the file to its first number.
 
@@ -134,6 +124,17 @@ that inspired it.
 - Do not repeat that credit throughout documentation or code unless it remains necessary for context.
 - Credit directly derived code at the relevant place, such as beside the implementation in a comment.
 - Credit a comparison or adaptation separately when it is useful for understanding an edge case or a direct relationship to the larger work.
+
+### Visual Checks
+
+If DistroBox, Docker, or Apple Container are available, run visual checks on ``pgmk`` (which needs a display, even though its window stays hidden) or Nuvo within a container, on a display number that's free.
+
+```sh
+Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
+export DISPLAY=:99
+```
+
+If none of these environments are available, stop and say so.
 
 ## Design Language
 
