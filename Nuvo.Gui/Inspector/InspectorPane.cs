@@ -1,8 +1,11 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using FluentIcons.Avalonia;
+using FluentIcons.Common;
 using Nuvo.Core.Structure;
 
 namespace Nuvo.Gui.Inspector;
@@ -22,7 +25,7 @@ public sealed class InspectorPane : Border
 
     private readonly TextBlock hint = Note(Words.Get(TextKeys.InspectorHint));
     private readonly TextBlock noAttributes = Note(Words.Get(TextKeys.InspectorNoAttributes));
-    private readonly StackPanel rowsPanel = new() { Spacing = 4, Margin = new Thickness(10, 0, 10, 0) };
+    private readonly StackPanel rowsPanel = new() { Spacing = 6, Margin = new Thickness(12, 4, 12, 0) };
     private readonly StackPanel addPanel;
     private readonly List<AttributeRow> rows = [];
     // What's shown: the element's name, where it starts, and its attributes' names, which decide whether showing an
@@ -33,18 +36,18 @@ public sealed class InspectorPane : Border
     {
         AddNameBox = new TextBox { PlaceholderText = Words.Get(TextKeys.InspectorName), Width = NameWidth };
         AddValueBox = new TextBox { PlaceholderText = Words.Get(TextKeys.InspectorValue) };
-        AddButton = new Button { Content = Words.Get(TextKeys.InspectorAdd), Margin = new Thickness(0, 4, 0, 0) };
+        AddButton = new Button { Content = Words.Get(TextKeys.InspectorAdd), Margin = new Thickness(0, 8, 0, 0) };
         AddButton.Click += (_, _) => AddFromBoxes();
         AddNameBox.KeyDown += OnAddKey;
         AddValueBox.KeyDown += OnAddKey;
 
         var addFields = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(AddNameBox, Dock.Left);
-        AddValueBox.Margin = new Thickness(4, 0, 0, 0);
+        AddValueBox.Margin = new Thickness(6, 0, 0, 0);
         addFields.Children.Add(AddNameBox);
         addFields.Children.Add(AddValueBox);
-        addPanel = new StackPanel { Margin = new Thickness(10, 0, 10, 10) };
-        addPanel.Children.Add(new TextBlock { Classes = { "heading" }, Text = Words.Get(TextKeys.InspectorAddHeading), Margin = new Thickness(0, 14, 0, 4) });
+        addPanel = new StackPanel { Margin = new Thickness(12, 0, 12, 12) };
+        addPanel.Children.Add(new TextBlock { Classes = { "heading" }, Text = Words.Get(TextKeys.InspectorAddHeading), Margin = new Thickness(0, 12, 0, 6) });
         addPanel.Children.Add(addFields);
         addPanel.Children.Add(AddButton);
 
@@ -149,8 +152,7 @@ public sealed class InspectorPane : Border
         Classes = { "secondary" },
         Text = text,
         TextWrapping = TextWrapping.Wrap,
-        FontSize = 12,
-        Margin = new Thickness(10, 0, 10, 6),
+        Margin = new Thickness(12, 4, 12, 6),
     };
 
     // An attribute's name, its value's box, and a button that removes it.
@@ -172,14 +174,14 @@ public sealed class InspectorPane : Border
                 Width = NameWidth,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                FontSize = 12,
             };
             ToolTip.SetTip(name, attribute.Name);
-            Value = new TextBox { Text = attribute.Value, Margin = new Thickness(4, 0) };
+            Value = new TextBox { Text = attribute.Value, Margin = new Thickness(6, 0, 2, 0) };
             ToolTip.SetTip(Value, Words.Get(TextKeys.InspectorValueTip));
             Value.KeyDown += OnKey;
             Value.LostFocus += (_, _) => Commit();
-            RemoveButton = new Button { Content = "×", Padding = new Thickness(8, 2) };
+            RemoveButton = new Button { Classes = { "quiet", "iconOnly" }, Content = new SymbolIcon { Symbol = Symbol.Dismiss, FontSize = 12 } };
+            AutomationProperties.SetName(RemoveButton, Words.Get(TextKeys.InspectorRemoveTip, attribute.Name));
             ToolTip.SetTip(RemoveButton, Words.Get(TextKeys.InspectorRemoveTip, attribute.Name));
             RemoveButton.Click += (_, _) => pane.RemoveAttribute?.Invoke(this.attribute);
 

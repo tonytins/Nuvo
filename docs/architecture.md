@@ -61,6 +61,7 @@ there's one of each, whichever view moves them.
 | `StartupArguments` | Reads the command line: `Nuvo [page.html]`. With no page named, `App` starts on the start page. |
 | `App.axaml`, `App` | The color roles, and the last-resort handler for exceptions nothing else caught. |
 | `Tokens` | The type, corner, and height sizes. |
+| `ThemeRoles` | Which role each of the theme's own color keys gets, so its buttons, boxes, menus, and scroll bars draw with Nuvo's colors. |
 | `uitext/english.dir/_100_nuvo.cst`, `Words`, `TextKeys` | The words people read, looked up by key. See [The words table](#the-words-table). |
 
 The panels sit as follows: Inspector, Styles, and Snippets at the right; under the page, the bottom panel's two tabs,

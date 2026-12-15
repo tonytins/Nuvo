@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -13,9 +14,7 @@ public sealed partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        // The theme's controls take their font and size from these; XAML can't name a static as a resource.
-        Resources["ContentControlThemeFontFamily"] = Tokens.Font;
-        Resources["ControlContentThemeFontSize"] = Tokens.Body;
+        ThemeRoles.Apply((ResourceDictionary)Resources);
     }
 
     public override void OnFrameworkInitializationCompleted()

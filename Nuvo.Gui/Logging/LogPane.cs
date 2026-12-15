@@ -19,8 +19,8 @@ public sealed class LogPane : Border
         WordWrap = false,
         ShowLineNumbers = false,
         FontFamily = "Cascadia Code,Fira Code,JetBrains Mono,DejaVu Sans Mono,Menlo,Consolas,monospace",
-        FontSize = 12,
-        Padding = new Avalonia.Thickness(6, 4, 0, 0),
+        FontSize = Tokens.Mono,
+        Padding = new Avalonia.Thickness(12, 4, 0, 0),
     };
 
     // The entries shown, oldest first, with how many lines each takes.

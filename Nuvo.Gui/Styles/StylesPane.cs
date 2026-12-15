@@ -15,7 +15,7 @@ namespace Nuvo.Gui.Styles;
 /// </summary>
 public sealed class StylesPane : Border
 {
-    private readonly StackPanel content = new() { Margin = new Thickness(10, 4, 10, 10), Spacing = 8 };
+    private readonly StackPanel content = new() { Margin = new Thickness(12, 4, 12, 12), Spacing = 8 };
 
     public StylesPane()
     {
@@ -61,14 +61,13 @@ public sealed class StylesPane : Border
             { Name: null } => Words.Get(TextKeys.StylesInPage),
             { Name: var name } => Path.GetFileName(name.Split('?', '#')[0]) is { Length: > 0 } file ? file : name,
         };
-        var source = new TextBlock { Text = from, Classes = { "secondary" }, FontSize = 11, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var source = new TextBlock { Text = from, Classes = { "secondary" }, FontSize = Tokens.Caption, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(source, Dock.Right);
         heading.Children.Add(source);
         heading.Children.Add(new TextBlock
         {
             Text = rule.Selector.Length > 0 ? rule.Selector : Words.Get(TextKeys.StylesAttributeSelector),
             FontWeight = FontWeight.SemiBold,
-            FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
         });
         panel.Children.Add(heading);
@@ -77,7 +76,6 @@ public sealed class StylesPane : Border
             panel.Children.Add(new TextBlock
             {
                 Text = Words.Get(declaration.Important ? TextKeys.StylesDeclarationImportant : TextKeys.StylesDeclaration, declaration.Property, declaration.Value),
-                FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(10, 0, 0, 0),
             });
@@ -90,7 +88,6 @@ public sealed class StylesPane : Border
     {
         Text = words,
         Classes = { problem ? "problem" : "secondary" },
-        FontSize = 12,
         TextWrapping = TextWrapping.Wrap,
     };
 }

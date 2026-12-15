@@ -4,6 +4,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.Themes.Fluent2;
 using Nuvo.Core.Rendering;
 
 namespace Nuvo.Gui.Tests;
@@ -66,14 +67,14 @@ public class RolesTests
     [Theory]
     [InlineData("Light")]
     [InlineData("Dark")]
-    public void TheThemesControlsDrawTheirAccentWithTheRoles(string look) => TestApp.Run(() =>
+    public void TheThemesControlsDrawWithTheRoles(string look) => TestApp.Run(() =>
     {
         var variant = Look(look);
-        Assert.Equal(Role("accent", variant), Role("AccentFillColorDefaultBrush", variant));
-        Assert.Equal(Role("accentHover", variant), Role("AccentFillColorSecondaryBrush", variant));
-        Assert.Equal(Role("accentActive", variant), Role("AccentFillColorTertiaryBrush", variant));
-        Assert.Equal(Role("accentFg", variant), Role("TextOnAccentFillColorPrimaryBrush", variant));
-        Assert.Equal(Role("accentText", variant), Role("AccentTextFillColorPrimaryBrush", variant));
+        Assert.All(ThemeRoles.Table, entry =>
+            Assert.Equal(entry.Role.Length == 0 ? Colors.Transparent : Role(entry.Role, variant), Role(entry.Key, variant)));
+        // The keys are the theme's own, not misspelled ones nothing looks up.
+        Fluent2Theme theme = new();
+        Assert.Empty(ThemeRoles.Table.Where(entry => !theme.TryGetResource(entry.Key, variant, out _)).Select(entry => entry.Key));
     });
 
     [Fact]

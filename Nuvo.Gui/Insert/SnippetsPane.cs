@@ -19,7 +19,7 @@ public sealed class SnippetsPane : DockPanel
         InsertButton = new Button
         {
             Content = Words.Get(TextKeys.SnippetsInsert),
-            Margin = new Thickness(10, 4, 10, 10),
+            Margin = new Thickness(12, 6, 12, 10),
             HorizontalAlignment = HorizontalAlignment.Left,
             IsEnabled = false,
         };
@@ -29,8 +29,7 @@ public sealed class SnippetsPane : DockPanel
 
         List = new ListBox
         {
-            Classes = { "compact" },
-            Background = Avalonia.Media.Brushes.Transparent,
+            Classes = { "rows" },
             ItemsSource = Pieces.Snippets,
             ItemTemplate = new FuncDataTemplate<Snippet>((snippet, _) =>
             {

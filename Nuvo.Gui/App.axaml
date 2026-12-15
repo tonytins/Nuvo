@@ -3,11 +3,13 @@
              xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
              xmlns:ic="using:FluentIcons.Avalonia"
              xmlns:local="using:Nuvo.Gui"
+             xmlns:panels="using:Nuvo.Gui.Panels"
              x:Class="Nuvo.Gui.App"
              RequestedThemeVariant="Default">
   <!--
     Nuvo draws with the Hudson Design Language's color roles (https://github.com/tonytins/hudson-design-language), keyed
-    by the role's name, so a control asks for secondaryText, not a color. Its fixed sizes are in Tokens. The accent is
+    by the role's name, so a control asks for secondaryText, not a color. Its fixed sizes are in Tokens, and ThemeRoles
+    gives the theme's own controls both. The accent is
     Hudson's own blue rather than the system's, so the colors over it are known to read.
   -->
   <Application.Resources>
@@ -44,6 +46,8 @@
           <SolidColorBrush x:Key="controlSelected" Color="#45454D"/>
           <SolidColorBrush x:Key="rowHover" Color="#2A2A2F"/>
           <SolidColorBrush x:Key="warning" Color="#CD9309"/>
+          <!-- Around a box being typed in: accent, with window between. -->
+          <BoxShadows x:Key="focusRing">0 0 0 3 #2F7BE0, 0 0 0 1 #171719</BoxShadows>
           <!-- Nuvo's own: what's behind the page in the design view, and its chosen element's outline. -->
           <SolidColorBrush x:Key="canvasBackground" Color="#303030"/>
           <SolidColorBrush x:Key="chosenOutline" Color="#3584E4"/>
@@ -53,12 +57,6 @@
             to 1 or better when selected, except Dark+'s grey punctuation (2.9, and 4.2 unselected).
           -->
           <SolidColorBrush x:Key="codeSelection" Color="#2B3A4E"/>
-          <!-- The theme's controls draw their accent with these. -->
-          <StaticResource x:Key="AccentFillColorDefaultBrush" ResourceKey="accent"/>
-          <StaticResource x:Key="AccentFillColorSecondaryBrush" ResourceKey="accentHover"/>
-          <StaticResource x:Key="AccentFillColorTertiaryBrush" ResourceKey="accentActive"/>
-          <StaticResource x:Key="TextOnAccentFillColorPrimaryBrush" ResourceKey="accentFg"/>
-          <StaticResource x:Key="AccentTextFillColorPrimaryBrush" ResourceKey="accentText"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
           <!-- The three surfaces: the shell around the page, what's worked in, and what's grouped on that. -->
@@ -91,16 +89,11 @@
           <SolidColorBrush x:Key="controlSelected" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="rowHover" Color="#E8E8EB"/>
           <SolidColorBrush x:Key="warning" Color="#E5A50A"/>
+          <BoxShadows x:Key="focusRing">0 0 0 3 #2F7BE0, 0 0 0 1 #EFEFF1</BoxShadows>
           <!-- Nuvo's own: what's behind the page in the design view, and its chosen element's outline. -->
           <SolidColorBrush x:Key="canvasBackground" Color="#F2F2F3"/>
           <SolidColorBrush x:Key="chosenOutline" Color="#3584E4"/>
           <SolidColorBrush x:Key="codeSelection" Color="#CCE4FF"/>
-          <!-- The theme's controls draw their accent with these. -->
-          <StaticResource x:Key="AccentFillColorDefaultBrush" ResourceKey="accent"/>
-          <StaticResource x:Key="AccentFillColorSecondaryBrush" ResourceKey="accentHover"/>
-          <StaticResource x:Key="AccentFillColorTertiaryBrush" ResourceKey="accentActive"/>
-          <StaticResource x:Key="TextOnAccentFillColorPrimaryBrush" ResourceKey="accentFg"/>
-          <StaticResource x:Key="AccentTextFillColorPrimaryBrush" ResourceKey="accentText"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <!--
@@ -122,6 +115,38 @@
       </Fluent2Theme.Palettes>
     </Fluent2Theme>
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"/>
+    <!-- The theme's controls, in Hudson's shapes; ThemeRoles gives them their colors. First, since a later style
+         wins whatever it names. -->
+    <Style Selector="Button, ToggleButton, ComboBox, TextBox">
+      <Setter Property="MinHeight" Value="{x:Static local:Tokens.Control}"/>
+    </Style>
+    <Style Selector=":is(Button)">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusSmall}"/>
+    </Style>
+    <!-- The ring is drawn outside the box, which would otherwise cut it off. -->
+    <Style Selector="TextBox, TextBox /template/ DataValidationErrors">
+      <Setter Property="ClipToBounds" Value="False"/>
+    </Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BoxShadow" Value="{DynamicResource focusRing}"/>
+      <!-- Avalonia leaves out the shadow of a border sized any other way, as the theme's is. -->
+      <Setter Property="BackgroundSizing" Value="CenterBorder"/>
+    </Style>
+    <Style Selector="ToolTip">
+      <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusSmall}"/>
+    </Style>
+    <Style Selector="MenuFlyoutPresenter MenuItem, ContextMenu MenuItem, MenuItem MenuItem">
+      <Setter Property="MinHeight" Value="{x:Static local:Tokens.Row}"/>
+    </Style>
     <!-- The title bar. -->
     <StyleInclude Source="avares://Nuvo/TitleBarStyles.axaml"/>
 
@@ -149,7 +174,12 @@
       hides or shows the pane. The bar draws the edge, so the splitter over it needn't.
     -->
     <Style Selector="Border.paneEdge">
-      <Setter Property="Background" Value="{DynamicResource border}"/>
+      <Setter Property="Background" Value="{DynamicResource window}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
+      <Setter Property="BorderThickness" Value="1,0,0,0"/>
+    </Style>
+    <Style Selector="Border.paneEdge.across">
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
     </Style>
     <Style Selector="GridSplitter.paneEdge">
       <Setter Property="Background" Value="Transparent"/>
@@ -165,7 +195,7 @@
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="Background" Value="{DynamicResource border}"/>
+      <Setter Property="Background" Value="{DynamicResource control}"/>
       <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
       <Setter Property="ClipToBounds" Value="True"/>
     </Style>
@@ -240,30 +270,99 @@
     <Style Selector="TextBlock.problem">
       <Setter Property="Foreground" Value="{DynamicResource errorText}"/>
     </Style>
-    <!-- A pane's heading: quieter than what it heads, so the eye goes to the content. -->
+    <!-- A heading inside a pane. -->
     <Style Selector="TextBlock.heading">
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
-      <Setter Property="Margin" Value="10,8,10,4"/>
     </Style>
-    <!-- The snippets' rows: compact, as an IDE's are, so more fits. -->
-    <Style Selector="ListBox.compact ListBoxItem">
-      <Setter Property="Padding" Value="8,3"/>
+    <!-- Where there's less room, as in Properties. -->
+    <Style Selector="Button.compact, ToggleButton.compact, ComboBox.compact, TextBox.compact">
+      <Setter Property="MinHeight" Value="{x:Static local:Tokens.ControlCompact}"/>
+    </Style>
+    <!-- A square button or toggle with an icon alone. -->
+    <Style Selector=":is(Button).iconOnly">
+      <Setter Property="Width" Value="{x:Static local:Tokens.ControlCompact}"/>
+      <Setter Property="Height" Value="{x:Static local:Tokens.ControlCompact}"/>
       <Setter Property="MinHeight" Value="0"/>
-      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
     </Style>
-    <!-- A panel group's title row, which minimizes or opens the group. -->
+    <!-- A button that's flat until it's under the pointer. -->
+    <Style Selector="Button.quiet">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+    </Style>
+    <Style Selector="Button.quiet:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource rowHover}"/>
+    </Style>
+    <Style Selector="Button.quiet:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource controlActive}"/>
+    </Style>
+    <!-- Toggles of which at most one is on, as alignment: a track, and the one that's on filled. -->
+    <Style Selector="Border.segments">
+      <Setter Property="Height" Value="{x:Static local:Tokens.ControlCompact}"/>
+      <Setter Property="Padding" Value="2"/>
+      <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusPill}"/>
+      <Setter Property="Background" Value="{DynamicResource control}"/>
+    </Style>
+    <Style Selector="Border.segments ToggleButton">
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="{x:Static local:Tokens.HitMinimum}"/>
+      <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusPill}"/>
+      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+    </Style>
+    <Style Selector="Border.segments ToggleButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource controlHover}"/>
+    </Style>
+    <Style Selector="Border.segments ToggleButton:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource controlSelected}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
+    </Style>
+
+    <!-- The snippets' rows: round-ended, and the chosen one in the accent. -->
+    <Style Selector="ListBox.rows">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="12,0"/>
+    </Style>
+    <Style Selector="ListBox.rows ListBoxItem">
+      <Setter Property="Height" Value="{x:Static local:Tokens.Row}"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="Padding" Value="12,0"/>
+      <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusPill}"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ListBox.rows ListBoxItem /template/ Panel">
+      <Setter Property="Margin" Value="0"/>
+    </Style>
+    <!-- The theme draws a chosen row in the color of one the pointer is over, so it has no key to give the accent. -->
+    <Style Selector="ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource accent}"/>
+    </Style>
+    <Style Selector="ListBox.rows ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource accentHover}"/>
+    </Style>
+    <Style Selector="ListBox.rows ListBoxItem:selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource accentFg}"/>
+    </Style>
+    <Style Selector="ListBox.rows ListBoxItem /template/ Rectangle#SelectionIndicator">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+
+    <!-- A panel group's title row, which minimizes or opens the group, with a line above all but the first. -->
     <Style Selector="Button.groupTitle">
+      <Setter Property="Height" Value="{x:Static local:Tokens.PaneHeader}"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
-      <Setter Property="Padding" Value="8,4"/>
-      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Padding" Value="8,0"/>
       <Setter Property="CornerRadius" Value="0"/>
-      <Setter Property="BorderThickness" Value="0,0,0,1"/>
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
       <Setter Property="Background" Value="{DynamicResource window}"/>
       <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+    </Style>
+    <Style Selector="panels|PanelGroup:nth-child(1) Button.groupTitle">
+      <Setter Property="BorderThickness" Value="0"/>
     </Style>
     <Style Selector="Button.groupTitle:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource rowHover}"/>
@@ -271,7 +370,7 @@
       <Setter Property="Foreground" Value="{DynamicResource text}"/>
     </Style>
     <Style Selector="Button.groupTitle:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource rowHover}"/>
+      <Setter Property="Background" Value="{DynamicResource controlActive}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
     </Style>
     <Style Selector="Button.groupTitle ic|SymbolIcon">
@@ -279,21 +378,16 @@
     </Style>
     <Style Selector="TextBlock.groupTitle">
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
     </Style>
-    <Style Selector="Button.groupTitle:pointerover TextBlock.groupTitle">
-      <Setter Property="Foreground" Value="{DynamicResource text}"/>
-    </Style>
-    <!-- What a title row says at its right, such as a count: as quiet as the title, and not bold. -->
+    <!-- What a title row says at its right, such as the element shown. -->
     <Style Selector="TextBlock.groupDetail">
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Margin" Value="8,0,0,0"/>
+      <Setter Property="FontSize" Value="{x:Static local:Tokens.Caption}"/>
+      <Setter Property="Margin" Value="8,0,4,0"/>
       <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
     </Style>
     <!--
-      The edge between two open groups, over the top of the lower one's title row. It's clear, since the row above
-      already ends in a border; the pointer says it can be dragged.
+      The edge between two open groups, over the top of the lower one's title row. It's clear, since the row starts
+      with a line; the pointer says it can be dragged.
     -->
     <Style Selector="Border.groupGrip">
       <Setter Property="Height" Value="5"/>
@@ -441,23 +535,60 @@
       <Setter Property="Background" Value="{DynamicResource window}"/>
     </Style>
     <!--
-      The bottom panel's tabs, Properties and Log: a strip in a group's title-row colors, so it reads as the panel's
-      title, with the tab shown in text and the others quieter.
+      The bottom panel's tabs, Properties and Log: the same track as the page's, but set in the panel, since it heads
+      it rather than floating. The theme's own template has no place for a track.
     -->
     <Style Selector="TabControl.bottomTabs">
-      <Setter Property="Padding" Value="0"/>
-      <!-- The strip's color; each tab's content covers it with its own. -->
       <Setter Property="Background" Value="{DynamicResource window}"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <DockPanel Background="{TemplateBinding Background}">
+            <Border DockPanel.Dock="Top" Height="{x:Static local:Tokens.TabTrack}" Margin="12,2" Padding="4"
+                    HorizontalAlignment="Left" CornerRadius="{x:Static local:Tokens.RadiusCard}"
+                    Background="{DynamicResource control}">
+              <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
+            </Border>
+            <ContentPresenter Name="PART_SelectedContentHost" Content="{TemplateBinding SelectedContent}"
+                              ContentTemplate="{TemplateBinding SelectedContentTemplate}"/>
+          </DockPanel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TabControl.bottomTabs /template/ ItemsPresenter#PART_ItemsPresenter">
+      <Setter Property="Margin" Value="0"/>
+    </Style>
+    <Style Selector="TabControl.bottomTabs TabItem /template/ Border#PART_LayoutRoot > Grid">
+      <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="TabControl.bottomTabs TabItem">
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="MinHeight" Value="26"/>
-      <Setter Property="Padding" Value="10,2"/>
+      <Setter Property="Height" Value="{x:Static local:Tokens.ControlCompact}"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Margin" Value="0,0,2,0"/>
+      <Setter Property="Padding" Value="13,0"/>
+      <Setter Property="FontSize" Value="{x:Static local:Tokens.Body}"/>
+      <Setter Property="FontWeight" Value="Normal"/>
       <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+    </Style>
+    <Style Selector="TabControl.bottomTabs TabItem /template/ Border#PART_LayoutRoot">
+      <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusControl}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="TabControl.bottomTabs TabItem:pointerover /template/ Border#PART_LayoutRoot">
+      <Setter Property="Background" Value="{DynamicResource controlHover}"/>
     </Style>
     <Style Selector="TabControl.bottomTabs TabItem:selected">
       <Setter Property="Foreground" Value="{DynamicResource text}"/>
+    </Style>
+    <Style Selector="TabControl.bottomTabs TabItem:selected /template/ Border#PART_LayoutRoot">
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource text}"/>
+      <Setter Property="Background" Value="{DynamicResource controlSelected}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
+    </Style>
+    <Style Selector="TabControl.bottomTabs TabItem /template/ Rectangle#PART_SelectedPipe">
+      <Setter Property="IsVisible" Value="False"/>
     </Style>
   </Application.Styles>
 </Application>

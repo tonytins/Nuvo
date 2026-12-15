@@ -54,7 +54,7 @@ public sealed class PropertiesPane : Border
 
     public PropertiesPane()
     {
-        FormatBox = new ComboBox { Width = 140, ItemsSource = Formats.Select(format => format.Words).ToList() };
+        FormatBox = new ComboBox { Classes = { "compact" }, Width = 150, ItemsSource = Formats.Select(format => format.Words).ToList() };
         FormatBox.SelectionChanged += (_, _) => ChooseFormat();
 
         StrongButton = Toggle(Symbol.TextBold, Words.Get(TextKeys.ItemStrong), () => Strong?.Invoke());
@@ -72,7 +72,7 @@ public sealed class PropertiesPane : Border
                 () => Align?.Invoke(properties?.Alignment == alignment ? null : alignment));
         }
 
-        LinkBox = new TextBox { Width = 160, Margin = new Thickness(0, 0, 0, 4) };
+        LinkBox = new TextBox { Classes = { "compact" }, Width = 170, Margin = new Thickness(0, 0, 0, 8) };
         ToolTip.SetTip(LinkBox, Words.Get(TextKeys.PropertiesLinkTip));
         LinkBox.KeyDown += OnLinkKey;
         LinkBox.LostFocus += (_, _) => CommitLink();
@@ -80,16 +80,16 @@ public sealed class PropertiesPane : Border
         BulletedButton = Toggle(Symbol.TextBulletList, Words.Get(TextKeys.PropertiesBulletedList), () => List?.Invoke("ul"));
         NumberedButton = Toggle(Symbol.TextNumberList, Words.Get(TextKeys.PropertiesNumberedList), () => List?.Invoke("ol"));
 
-        TargetBox = new ComboBox { Width = 160, Margin = new Thickness(0, 0, 0, 4) };
+        TargetBox = new ComboBox { Classes = { "compact" }, Width = 170, Margin = new Thickness(0, 0, 0, 8) };
         TargetBox.SelectionChanged += (_, _) => ChooseTarget();
 
-        moreButton = new Button { Content = moreIcon, Padding = new Thickness(6, 4), VerticalAlignment = VerticalAlignment.Top };
+        moreButton = new Button { Classes = { "quiet", "iconOnly" }, Content = moreIcon, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
         moreButton.Click += (_, _) => ShowsMore = !ShowsMore;
 
         // Link at the right of the first row and Target under it, their boxes lined up, since Target belongs to the link; what's
         // at the left wraps in its own column when the window is narrow.
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto") };
-        Place(grid, Row(Field(Words.Get(TextKeys.PropertiesFormat), FormatBox), Group(StrongButton, EmphasisButton), Group([.. alignButtons.Values])), 0, 0);
+        Place(grid, Row(Field(Words.Get(TextKeys.PropertiesFormat), FormatBox), Group(StrongButton, EmphasisButton), Segments([.. alignButtons.Values])), 0, 0);
         Place(grid, Label(Words.Get(TextKeys.PropertiesLink)), 0, 1);
         Place(grid, LinkBox, 0, 2);
         var targetLabel = Label(Words.Get(TextKeys.PropertiesTarget));
@@ -102,7 +102,7 @@ public sealed class PropertiesPane : Border
         Place(grid, moreRow, 1, 0);
         Place(grid, targetLabel, 1, 1);
         Place(grid, TargetBox, 1, 2);
-        fields = new DockPanel { Margin = new Thickness(10, 6, 6, 2) };
+        fields = new DockPanel { Margin = new Thickness(12, 6, 12, 0) };
         DockPanel.SetDock(moreButton, Dock.Right);
         fields.Children.Add(moreButton);
         fields.Children.Add(grid);
@@ -317,8 +317,8 @@ public sealed class PropertiesPane : Border
     {
         ToggleButton button = new()
         {
+            Classes = { "iconOnly" },
             Content = new SymbolIcon { Symbol = symbol, FontSize = 16 },
-            Padding = new Thickness(6, 4),
             Focusable = false,
         };
         ToolTip.SetTip(button, words);
@@ -344,10 +344,18 @@ public sealed class PropertiesPane : Border
 
     private static StackPanel Group(params Control[] buttons)
     {
-        StackPanel group = new() { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 0, 12, 4) };
+        StackPanel group = new() { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 0, 12, 8) };
         foreach (var button in buttons)
             group.Children.Add(button);
         return group;
+    }
+
+    // Buttons of which at most one is on, in a track of their own.
+    private static Border Segments(params Control[] buttons)
+    {
+        StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+        row.Children.AddRange(buttons);
+        return new Border { Classes = { "segments" }, Margin = new Thickness(0, 0, 12, 8), Child = row };
     }
 
     // A label and its control, side by side, so a row of fields stays one line high.
@@ -355,17 +363,17 @@ public sealed class PropertiesPane : Border
     {
         Orientation = Orientation.Horizontal,
         Spacing = 6,
-        Margin = new Thickness(0, 0, 12, 4),
-        Children = { new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center }, control },
+        Margin = new Thickness(0, 0, 12, 8),
+        Children = { new TextBlock { Classes = { "secondary" }, Text = label, VerticalAlignment = VerticalAlignment.Center }, control },
     };
 
     // A label in the column before Link's and Target's boxes, set against them.
     private static TextBlock Label(string label) => new()
     {
+        Classes = { "secondary" },
         Text = label,
-        FontSize = 12,
         HorizontalAlignment = HorizontalAlignment.Right,
         VerticalAlignment = VerticalAlignment.Center,
-        Margin = new Thickness(0, 0, 6, 4),
+        Margin = new Thickness(0, 0, 6, 8),
     };
 }
