@@ -1,6 +1,6 @@
 /// Flexbox, simplified: what's in a flex container is laid out in rows, which may wrap, or in one column, and shares the
 /// room left over, or gives up what's missing, as `flex` says. Each item is as tall as its row. `align-items`,
-/// `justify-content`, `gap`, and `order` aren't read, so items are stretched, packed at the start, and in the order
+/// `justify-content`, and `order` aren't read, so items are stretched, packed at the start, and in the order
 /// they're written.
 extension Builder {
     /// What's laid out as one item: an element, or a run of text between elements.
@@ -181,6 +181,11 @@ extension Builder {
                 widest = max(widest, most)
             }
         }
+        if style.flexDirection.isRow {
+            let gaps = gap(style.columnGap, of: 0) * Float(max(0, items.count - 1))
+            narrowest += style.flexWraps ? 0 : gaps
+            widest += gaps
+        }
         return purpose == .narrowest ? narrowest : max(narrowest, min(widest, width))
     }
 
@@ -217,12 +222,16 @@ extension Builder {
             ))
         }
 
+        let gap = gap(style.columnGap, of: width)
         var lines: [Range<Int>] = []
         var start = 0
         var taken: Float = 0
         for at in items.indices {
             let size = sizes[at].held + sizes[at].outside
             // Shares that add up to the whole, such as three of 33.333%, may come out a hair over it.
+            if at > start {
+                taken += gap
+            }
             if style.flexWraps, at > start, taken + size > width + 0.01 {
                 lines.append(start..<at)
                 start = at
@@ -244,8 +253,9 @@ extension Builder {
         var laid: [[Laid]] = []
         var heights: [Float] = []
         for line in lines {
-            let widths = Self.flexed(Array(sizes[line]), into: width)
-            var free = width
+            let room = width - gap * Float(line.count - 1)
+            let widths = Self.flexed(Array(sizes[line]), into: room)
+            var free = room
             for (at, content) in zip(line, widths) {
                 free -= content + sizes[at].outside
             }
@@ -268,16 +278,17 @@ extension Builder {
                     item: item, output: output, x: style.flexDirection.isReversed ? width - x - outerWidth : x,
                     width: outerWidth, height: height
                 ))
-                x += outerWidth + auto * Float(autoMargins(of: item, [1]))
+                x += outerWidth + auto * Float(autoMargins(of: item, [1])) + gap
             }
             laid.append(row)
             heights.append(row.map(\.height).max() ?? 0)
         }
 
+        let rowGap = self.gap(style.rowGap, of: pixels(style.height))
         // Rows share out the height the container asks for; one that doesn't wrap takes all of it.
         if !lines.isEmpty, let asked = height(of: style) {
             if style.flexWraps {
-                let more = max(0, asked - heights.reduce(0, +)) / Float(heights.count)
+                let more = max(0, asked - heights.reduce(0, +) - rowGap * Float(heights.count - 1)) / Float(heights.count)
                 heights = heights.map { $0 + more }
             } else {
                 heights[0] = style.height == .auto ? max(asked, heights[0]) : asked
@@ -300,9 +311,10 @@ extension Builder {
                 output.shift(right: placed.x, down: down)
                 all.append(output)
             }
-            y += height
+            y += height + rowGap
         }
-        return (all, y)
+        // There's none after the last.
+        return (all, laid.isEmpty ? 0 : y - rowGap)
     }
 
     // MARK: Columns
@@ -357,9 +369,11 @@ extension Builder {
             ))
         }
 
-        let needed = sizes.reduce(0) { $0 + $1.held }
+        let gap = gap(style.rowGap, of: pixels(style.height))
+        let gaps = gap * Float(max(0, items.count - 1))
+        let needed = sizes.reduce(gaps) { $0 + $1.held }
         let room = style.height == .auto ? max(asked ?? 0, needed) : asked ?? needed
-        let heights = Self.flexed(sizes, into: room)
+        let heights = Self.flexed(sizes, into: room - gaps)
         var all = Flow.Output()
         var y: Float = 0
         for at in items.indices {
@@ -370,9 +384,9 @@ extension Builder {
             output = sticking(output, items[at])
             output.shift(right: lefts[at], down: style.flexDirection.isReversed ? room - y - heights[at] : y)
             all.append(output)
-            y += heights[at]
+            y += heights[at] + gap
         }
-        return (all, max(room, y))
+        return (all, max(room, items.isEmpty ? 0 : y - gap))
     }
 
     // MARK: Working it out
@@ -418,6 +432,15 @@ extension Builder {
             return 0
         }
         return sides.reduce(0) { $0 + (style.margin[$1] == .auto ? 1 : 0) }
+    }
+
+    // A gap in pixels, held to a number far beyond any page's, so many of them still add up to one.
+    private func gap(_ gap: Length, of whole: Float?) -> Float {
+        min(gap.resolve(whole ?? 0), Self.unbounded)
+    }
+
+    private func pixels(_ length: Length) -> Float? {
+        if case let .px(pixels) = length { pixels } else { nil }
     }
 
     // The height a container's style asks of its content, in pixels, if it does.

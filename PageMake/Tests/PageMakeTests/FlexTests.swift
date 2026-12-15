@@ -155,6 +155,66 @@ struct FlexTests {
         #expect(across(result, 3...3) == [[288, 40]])
     }
 
+    // MARK: Gaps
+
+    @Test(arguments: [
+        ("gap: 10px", Length.px(10), Length.px(10)), ("gap: 5px 10%", .px(5), .percent(10)), ("grid-gap: 1em 0", .px(16), .px(0)),
+        ("row-gap: 3px", .px(3), .px(0)), ("grid-column-gap: 4px", .px(0), .px(4)), ("gap: 9px; gap: normal", .px(0), .px(0)),
+        // What can't be read is no gap, or leaves the one before.
+        ("gap: -5px", .px(0), .px(0)), ("gap: auto", .px(0), .px(0)), ("gap: 9px; gap: 1px 2px 3px", .px(9), .px(9)),
+    ])
+    func gapsAreRead(css: String, row: Length, column: Length) {
+        let style = box(2, in: flexed(css, []))?.style
+        #expect(style?.rowGap == row)
+        #expect(style?.columnGap == column)
+    }
+
+    @Test func aGapGoesBetweenItemsAndIsLeftOutOfWhatsShared() {
+        #expect(across(flexed("gap: 30px", ["flex: 1", "flex: 1", "flex: 1"]), 3...5) == [[8, 180], [218, 180], [428, 180]])
+        #expect(across(flexed("column-gap: 10%", ["width: 600px", "width: 600px"]), 3...4) == [[8, 270], [338, 270]])
+        #expect(across(flexed("gap: 30px", ["width: 100px", "margin-left: auto; width: 100px"]), 3...4) == [[8, 100], [508, 100]])
+        #expect(across(flexed("gap: 30px; flex-direction: row-reverse", ["width: 100px", "width: 50px"]), 3...4) == [[508, 100], [428, 50]])
+    }
+
+    @Test func aGapCountsTowardWhatFitsOnARow() {
+        let halves = ["width: 50%; height: 10px", "width: 50%; height: 10px"]
+        #expect(down(flexed("flex-wrap: wrap", halves), 3...4) == [[8, 10], [8, 10]])
+        let wrapped = flexed("flex-wrap: wrap; gap: 20px 1px", halves)
+        #expect(across(wrapped, 3...4) == [[8, 300], [8, 300]])
+        #expect(down(wrapped, 2...4) == [[8, 40], [8, 10], [38, 10]])
+
+        // Rows share what's left of a height once the gaps are taken.
+        let tall = flexed("flex-wrap: wrap; height: 100px; row-gap: 20%", ["width: 100%", "width: 100%"])
+        #expect(down(tall, 3...4) == [[8, 40], [68, 40]])
+    }
+
+    @Test func aColumnsGapsAreDownIt() {
+        let fixed = flexed("flex-direction: column; height: 200px; gap: 20px 99px", ["height: 30px", "flex: 1", "height: 10px"])
+        #expect(down(fixed, 3...5) == [[8, 30], [58, 120], [198, 10]])
+        #expect(down(flexed("flex-direction: column; gap: 20px", ["height: 30px", "height: 10px"]), 2...4) == [[8, 60], [8, 30], [58, 10]])
+        // A share of a height that isn't set is none.
+        #expect(down(flexed("flex-direction: column; gap: 50%", ["height: 30px", "height: 10px"]), 2...4) == [[8, 40], [8, 30], [38, 10]])
+        #expect(down(flexed("flex-direction: column-reverse; height: 100px; gap: 5px", ["height: 10px", "height: 20px"]), 3...4) == [[98, 10], [73, 20]])
+    }
+
+    @Test func aContainerShrunkToItsItemsHasRoomForTheirGaps() {
+        func width(_ css: String, page width: Float = 800) -> Float? {
+            let items = [styled("display: flex; float: left; \(css)")] + [30, 40, 50].map { styled("width: \($0)px", parent: 0) }
+            return box(2, in: layout(page(items), width: width))?.width
+        }
+        #expect(width("gap: 10px") == 140)
+        #expect(width("gap: 10px", page: 20) == 140)
+        #expect(width("gap: 10px; flex-wrap: wrap") == 140)
+        #expect(width("gap: 10px; flex-wrap: wrap", page: 20) == 50)
+        #expect(width("gap: 10px; flex-direction: column") == 50)
+    }
+
+    @Test func oneItemOrNoneHasNoGap() {
+        #expect(down(flexed("gap: 30px; flex-wrap: wrap", []), 2...2) == [[8, 0]])
+        #expect(down(flexed("gap: 30px; flex-direction: column", []), 2...2) == [[8, 0]])
+        #expect(down(flexed("gap: 30px; flex-direction: column", ["height: 10px"]), 2...3) == [[8, 10], [8, 10]])
+    }
+
     // MARK: What's in them
 
     @Test func textBetweenElementsIsAnItemAndWhitespaceIsnt() {
@@ -253,8 +313,8 @@ struct FlexTests {
     @Test func absurdNumbersStayFinite() {
         let huge = String(repeating: "9", count: 38)
         for item in ["flex: \(huge) \(huge) \(huge)px", "width: \(huge)px; flex-shrink: \(huge)", "flex: 1; max-width: -5px", "flex: 0.000001 0.000001 0%"] {
-            for container in ["", "flex-direction: column; height: 10px", "flex-wrap: wrap"] {
-                let result = flexed(container, [item, item, "flex: 1"])
+            for container in ["", "flex-direction: column; height: 10px", "flex-wrap: wrap", "gap: \(huge)px", "flex-wrap: wrap; gap: \(huge)px \(huge)%"] {
+                let result = flexed(container, [item, item] + [String](repeating: "flex: 1", count: 6))
                 #expect(result.boxes.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.width.isFinite && $0.height.isFinite })
             }
         }

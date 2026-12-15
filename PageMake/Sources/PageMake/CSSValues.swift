@@ -254,6 +254,14 @@ enum Shorthands {
             // What it leaves out goes back to its initial value.
             let wraps = parts.first { $0.lowercased().contains("wrap") }
             return [("flex-direction", parts.first { $0 != wraps } ?? "row"), ("flex-wrap", wraps ?? "nowrap")]
+        case "gap", "grid-gap":
+            // Between rows, then between columns; one is both.
+            guard (1...2).contains(parts.count) else {
+                return []
+            }
+            return [("row-gap", parts[0]), ("column-gap", parts[parts.count - 1])]
+        case "grid-row-gap", "grid-column-gap":
+            return [(String(property.dropFirst("grid-".count)), value)]
         case "font":
             return font(value)
         case "text-decoration":

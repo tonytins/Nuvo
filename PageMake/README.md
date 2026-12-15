@@ -80,7 +80,8 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
   `media` on a `<style>` or `<link>` is read the same way.
   `@import`, `@font-face`, and the rest are skipped.
 - **Properties:** `display` (`none`, block, inline, `list-item`, `flex`, and the table values); `flex`, `flex-grow`,
-  `flex-shrink`, `flex-basis`, `flex-flow`, `flex-direction`, and `flex-wrap`; `color`,
+  `flex-shrink`, `flex-basis`, `flex-flow`, `flex-direction`, and `flex-wrap`; `gap`, `row-gap`, and `column-gap`, and
+  their old `grid-` names, in flex containers; `color`,
   `background-color`, `background-image` (a `url()`), `background-repeat`, and `background`'s color, image, and
   repeat; `font-family`, `font-size`, `font-weight`, `font-style`, `font`, and
   `line-height`; `text-decoration`; `text-align`, with browsers' `-webkit-center` and its kin, which move blocks too;
@@ -112,7 +113,7 @@ images; `color`, `noshade`, and `size` on rules; `type` on lists and their items
 - **Flexbox:** items go in rows, which wrap if the container says so, or in one column, either way round. They grow
   into the room left over or give up what's missing, held to their `min-width` and `max-width`, and stretch to their
   row's height, though what's inside a stretched item doesn't grow with it. `auto` margins take what room is left, in a
-  row both ways and in a column across it. `justify-content`, `align-items`, `gap`, and `order` aren't read; a column
+  row both ways and in a column across it. `justify-content`, `align-items`, and `order` aren't read; a column
   doesn't wrap, and its items never get shorter than they start; `wrap-reverse` is drawn as `wrap`, and `inline-flex` as
   inline. Containers nested more than 16 deep, counting tables and floats, are laid out as blocks.
 - **Images:** the PNG, GIF, BMP, and QOI files Nuvo names are drawn. An image takes its own size, or what its

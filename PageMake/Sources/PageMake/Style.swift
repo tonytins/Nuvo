@@ -217,6 +217,10 @@ public struct Style: Sendable, Equatable {
     public var flexDirection: FlexDirection = .row
     /// Whether a flex container's row goes on to another when it's full.
     public var flexWraps = false
+    /// The room between a flex container's rows, and between its items side by side. A share of a height that isn't set
+    /// is none.
+    public var rowGap: Length = .px(0)
+    public var columnGap: Length = .px(0)
     /// An item's share of the room left over in its flex container, and of what's missing.
     public var flexGrow: Float = 0
     public var flexShrink: Float = 1

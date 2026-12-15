@@ -588,6 +588,12 @@ public struct Cascade: Sendable {
         default: break
         }
         style.flexWraps = ["wrap", "wrap-reverse"].contains(value("flex-wrap")?.lowercased())
+        // `normal` is none in a flex container.
+        func gap(_ property: String) -> Length? {
+            value(property).flatMap { length($0, em: em) }.flatMap { $0 != .auto && $0.resolve(1) >= 0 ? $0 : nil }
+        }
+        style.rowGap = gap("row-gap") ?? .px(0)
+        style.columnGap = gap("column-gap") ?? .px(0)
         // Held to a number far beyond any page's, so shares of them stay finite.
         if let grow = value("flex-grow").flatMap(Float.init), grow.isFinite, grow >= 0 {
             style.flexGrow = min(grow, 1_000_000)
