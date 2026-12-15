@@ -10,7 +10,8 @@ struct Flow {
     }
 
     /// An absolutely positioned or fixed box, laid out in a flow of its own from 0, 0, and placed once the page is
-    /// laid out, when the box it's placed in has its final size.
+    /// laid out, when the box it's placed in has its final size; or a sticky box, taken out of the flow it keeps its
+    /// room in, whose place depends on how far the page is scrolled.
     struct Positioned {
         var node: Int
         var output: Output
@@ -21,8 +22,12 @@ struct Flow {
         var x: Float
         var y: Float
         var style: Style
-        /// The element whose padding box it's placed in; `nil` for the page.
+        /// The element whose padding box it's placed in; `nil` for the page, and for a sticky box, which is placed where
+        /// it would be in the flow.
         var containing: Int?
+        /// The `z-index` of each box placed apart that it's inside, outermost first, of those that order what's in them
+        /// among themselves: CSS's stacking contexts.
+        var stacking: [Int] = []
     }
 
     /// What a flow laid out, to be moved into another.
@@ -39,6 +44,11 @@ struct Flow {
             markers += other.markers
             pictures += other.pictures
             positioned += other.positioned
+        }
+
+        /// All of it as the sticky box `node`, styled `style`, which is placed once the page is laid out.
+        func sticking(_ node: Int, style: Style) -> Output {
+            Output(positioned: [Positioned(node: node, output: self, width: 0, height: 0, x: 0, y: 0, style: style)])
         }
 
         mutating func shift(right: Float = 0, down: Float) {
@@ -198,6 +208,10 @@ struct Flow {
     var waitingFloats: [FloatContent] = []
     /// Boxes placed apart, to be placed when the page is laid out.
     var positioned: [Positioned] = []
+    /// How many sticky blocks are open. What one holds is nested in it, so those deeper than ``maximumSticky`` are laid
+    /// out as blocks.
+    var openSticky = 0
+    static let maximumSticky = 16
     /// Where the line being filled starts, from its block's content left, and how wide it can be beside the floats;
     /// worked out when it's first needed.
     var room: (start: Float, width: Float)?
@@ -426,6 +440,10 @@ struct Flow {
             y += border[0] + padding[0]
         }
         boxes.append(PageLayout.Box(node: node, x: x, y: top ?? y, width: width, height: 0, style: style, drawsBorders: true))
+        let sticks = style.position == .sticky && purpose == .layout && openSticky < Self.maximumSticky
+        if sticks {
+            openSticky += 1
+        }
         let contentX = x + border[3] + padding[3]
         blocks.append(Block(
             style: style,
@@ -438,7 +456,7 @@ struct Flow {
             bottomInset: border[2] + padding[2],
             marginBottom: style.margin[2].resolve(containing),
             rightInset: outer.rightInset + marginRight + border[1] + padding[1],
-            start: style.position == .relative ? Marks(
+            start: style.position == .relative || sticks ? Marks(
                 boxes: boxes.count - 1, pieces: pieces.count, markers: markers.count, pictures: pictures.count,
                 floatBoxes: floatBoxes.count, positioned: positioned.count
             ) : nil
@@ -483,10 +501,30 @@ struct Flow {
             boxes[box].y = top
             boxes[box].height = max(0, y - top)
         }
-        if let start = block.start {
+        if let start = block.start, block.style.position == .sticky {
+            openSticky -= 1
+            takeOut(from: start, style: block.style)
+        } else if let start = block.start {
             moveRelatively(from: start, style: block.style, containing: blocks[blocks.count - 1].contentWidth)
         }
         collapse(block.marginBottom)
+    }
+
+    // A sticky block, and everything in it, leaves the flow for a layer of its own, keeping its room.
+    private mutating func takeOut(from start: Marks, style: Style) {
+        let node = boxes[start.boxes].node
+        let held = Output(
+            boxes: Array(boxes[start.boxes...]) + floatBoxes[start.floatBoxes...], pieces: Array(pieces[start.pieces...]),
+            markers: Array(markers[start.markers...]), pictures: Array(pictures[start.pictures...]),
+            positioned: Array(positioned[start.positioned...])
+        )
+        boxes.removeSubrange(start.boxes...)
+        floatBoxes.removeSubrange(start.floatBoxes...)
+        pieces.removeSubrange(start.pieces...)
+        markers.removeSubrange(start.markers...)
+        pictures.removeSubrange(start.pictures...)
+        positioned.removeSubrange(start.positioned...)
+        positioned += held.sticking(node, style: style).positioned
     }
 
     /// How far a relatively positioned block moves in one `containing` wide. A share of the height it's in is none,

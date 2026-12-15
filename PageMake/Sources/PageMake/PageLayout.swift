@@ -116,6 +116,24 @@ public struct PageLayout: Encodable, Sendable {
         public var pieces: Range<Int>
         public var markers: Range<Int>
         public var pictures: Range<Int>
+        /// How it sticks, when it's a box that sticks to the top.
+        public var sticky: Sticky? = nil
+    }
+
+    /// A box that sticks to the top as the page is scrolled: where it would be if it didn't, so Nuvo knows what it
+    /// will be drawn over.
+    public struct Sticky: Encodable, Sendable, Equatable {
+        /// Its top, in the flow.
+        public var y: Float
+        /// How far below the top of what shows it stops: CSS's `top`.
+        public var top: Float
+    }
+
+    /// A layer as the map has it: its boxes and pieces, each from the first to just past the last.
+    private struct MapLayer: Encodable {
+        var boxes: [Int]
+        var pieces: [Int]
+        var sticky: Sticky?
     }
 
     public var layers: [Layer]
@@ -128,7 +146,25 @@ public struct PageLayout: Encodable, Sendable {
     public let texts: [[UInt16]]
 
     enum CodingKeys: String, CodingKey {
-        case width, height, boxes, pieces, looks
+        case width, height, boxes, pieces, layers, looks
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(width, forKey: .width)
+        try container.encode(height, forKey: .height)
+        try container.encode(boxes, forKey: .boxes)
+        try container.encode(pieces, forKey: .pieces)
+        // Most pages are one layer, which says nothing.
+        if layers.count > 1 {
+            try container.encode(layers.map { layer in
+                MapLayer(
+                    boxes: [layer.boxes.lowerBound, layer.boxes.upperBound],
+                    pieces: [layer.pieces.lowerBound, layer.pieces.upperBound], sticky: layer.sticky
+                )
+            }, forKey: .layers)
+        }
+        try container.encodeIfPresent(looks, forKey: .looks)
     }
 
     /// Lays out `nodes`, which a ``RenderRequest`` has validated, `width` pixels wide. `linked` holds the text of the
@@ -137,10 +173,13 @@ public struct PageLayout: Encodable, Sendable {
     /// `colorScheme` is the look the stylesheets are read for.
     /// `viewportHeight` is how tall the part of the page that shows is, which a fixed box's `bottom` is measured from, and
     /// `vh` units are shares of.
+    /// `scrolled` is how far down the page what shows starts, and `coveredTop` how much of its top is covered, which
+    /// sticky boxes are placed by.
     /// `findsLooks` says whether to work out ``looks``, and `backgrounds` holds the addresses of the background images
     /// that can be drawn, for them; `nil` takes every one as drawn.
     public init(
-        nodes: [RenderRequest.Node], width: Float, viewportHeight: Float = 0, linked: [Int: String] = [:],
+        nodes: [RenderRequest.Node], width: Float, viewportHeight: Float = 0, scrolled: Float = 0,
+        coveredTop: Float = 0, linked: [Int: String] = [:],
         colorScheme: ColorScheme = .light, images: [Int: ImageSize] = [:], findsLooks: Bool = true, backgrounds: Set<String>? = nil, fonts: any Fonts
     ) {
         var builder = Builder(
@@ -155,9 +194,12 @@ public struct PageLayout: Encodable, Sendable {
         self.width = width
         texts = builder.texts
         var page = flow.output
-        let placed = Self.place(page.positioned, around: page.boxes, width: width, viewportHeight: viewportHeight)
+        let placed = Self.place(
+            page.positioned, around: page.boxes, nodes: nodes, width: width, viewportHeight: viewportHeight,
+            shown: (top: scrolled + coveredTop, bottom: scrolled + viewportHeight)
+        )
         page.positioned = []
-        let flowLayer = (z: 0, output: page)
+        let flowLayer = (z: 0, output: page, sticky: Sticky?.none)
         let ordered = placed.filter { $0.z < 0 } + [flowLayer] + placed.filter { $0.z >= 0 }
         boxes = []
         pieces = []
@@ -165,7 +207,7 @@ public struct PageLayout: Encodable, Sendable {
         pictures = []
         layers = []
         var bottom = flow.height
-        for (_, output) in ordered {
+        for (_, output, sticky) in ordered {
             let starts = (boxes.count, pieces.count, markers.count, pictures.count)
             boxes += output.boxes + Self.inlineBoxes(pieces: output.pieces, nodes: nodes, styles: builder.styles)
             pieces += output.pieces
@@ -173,7 +215,7 @@ public struct PageLayout: Encodable, Sendable {
             pictures += output.pictures
             layers.append(Layer(
                 boxes: starts.0..<boxes.count, pieces: starts.1..<pieces.count, markers: starts.2..<markers.count,
-                pictures: starts.3..<pictures.count
+                pictures: starts.3..<pictures.count, sticky: sticky
             ))
             bottom = output.boxes.reduce(bottom) { max($0, $1.y + $1.height) }
         }
@@ -264,17 +306,26 @@ public struct PageLayout: Encodable, Sendable {
     }
 
     /// Places the boxes laid out apart, each in the padding box of the element it's in, now that it has its size, or in
-    /// the page: by its offsets, or where it would have been in the flow for an offset that's `auto`. What's placed
+    /// the page; a sticky box goes where it would have been, or as far from there as keeps it in `shown`. Others go by
+    /// their offsets, or where it would have been in the flow for an offset that's `auto`. What's placed
     /// in one is placed after it. The layers come back in the order they're drawn, `z-index` first, then the page's.
     private static func place(
-        _ positioned: [Flow.Positioned], around boxes: [Box], width: Float, viewportHeight: Float
-    ) -> [(z: Int, output: Flow.Output)] {
+        _ positioned: [Flow.Positioned], around boxes: [Box], nodes: [RenderRequest.Node], width: Float,
+        viewportHeight: Float, shown: (top: Float, bottom: Float)
+    ) -> [(z: Int, output: Flow.Output, sticky: Sticky?)] {
         var found: [Int: Box] = [:]
         for box in boxes where found[box.node] == nil {
             found[box.node] = box
         }
         var queue = positioned
-        var placed: [(z: Int, output: Flow.Output)] = []
+        var placed: [(order: [Int], output: Flow.Output, sticky: Sticky?)] = []
+        func inside(_ output: Flow.Output, stacking: [Int]) -> [Flow.Positioned] {
+            output.positioned.map { item in
+                var item = item
+                item.stacking = stacking
+                return item
+            }
+        }
         var next = 0
         while next < queue.count {
             let item = queue[next]
@@ -283,6 +334,24 @@ public struct PageLayout: Encodable, Sendable {
             if let containing = item.containing, let box = found[containing] {
                 let border = box.style.borderWidth
                 area = (box.x + border[3], box.y + border[0], box.width - border[1] - border[3], box.height - border[0] - border[2])
+            }
+            if item.style.position == .sticky {
+                var output = item.output
+                output.shift(right: item.x, down: item.y)
+                var sticky: Sticky?
+                if let box = output.boxes.first(where: { $0.node == item.node }) {
+                    let holder = holder(of: item.node, nodes: nodes, in: found)
+                    output.shift(down: stuck(box, style: item.style, in: holder, shown: shown, viewportHeight: viewportHeight))
+                    sticky = item.style.offsets[0].map { Sticky(y: box.y, top: $0.resolve(viewportHeight)) }
+                }
+                let order = item.stacking + [item.style.zIndex ?? 0]
+                queue += inside(output, stacking: order)
+                output.positioned = []
+                for box in output.boxes where found[box.node] == nil {
+                    found[box.node] = box
+                }
+                placed.append((order, output, sticky))
+                continue
             }
             let offsets = item.style.offsets
             let x = offsets[3].map { area.x + $0.resolve(area.width) }
@@ -293,15 +362,59 @@ public struct PageLayout: Encodable, Sendable {
                 ?? item.y
             var output = item.output
             output.shift(right: x, down: y)
-            queue += output.positioned
+            let order = item.stacking + [item.style.zIndex ?? 0]
+            let ordersItsOwn = item.style.zIndex != nil || item.style.position == .fixed
+            queue += inside(output, stacking: ordersItsOwn ? order : item.stacking)
             output.positioned = []
             for box in output.boxes where found[box.node] == nil {
                 found[box.node] = box
             }
-            placed.append((item.style.zIndex ?? 0, output))
+            placed.append((order, output, nil))
         }
-        // Sorting keeps the order they're written in among those with one z-index.
-        return placed.enumerated().sorted { ($0.element.z, $0.offset) < ($1.element.z, $1.offset) }.map(\.element)
+        // What's inside a box that orders its own goes right after it. Sorting keeps the order they're written in among
+        // those with one z-index.
+        return placed.enumerated().sorted { first, second in
+            let (a, b) = (first.element.order, second.element.order)
+            return a == b ? first.offset < second.offset : a.lexicographicallyPrecedes(b)
+        }.map { (z: $0.element.order[0], output: $0.element.output, sticky: $0.element.sticky) }
+    }
+
+    // The box of the nearest block around a sticky one, which it never leaves.
+    private static func holder(of node: Int, nodes: [RenderRequest.Node], in found: [Int: Box]) -> Box? {
+        var at = nodes[node].parent
+        while let element = at {
+            if let box = found[element] {
+                return box
+            }
+            at = nodes[element].parent
+        }
+        return nil
+    }
+
+    // How far a sticky `box` moves to stay in `shown`: down to be under its top, or up to be over its bottom, but never
+    // out of the content of the block it's in, `holder`. Where both can't be had, the top wins.
+    private static func stuck(
+        _ box: Box, style: Style, in holder: Box?, shown: (top: Float, bottom: Float), viewportHeight: Float
+    ) -> Float {
+        var highest = -Float.infinity
+        var lowest = Float.infinity
+        if let holder {
+            let border = holder.style.borderWidth
+            let padding = holder.style.padding.map { $0.resolve(holder.width) }
+            // What room there is past its margins, or past its box when its margins hang out of the block.
+            let above = box.y - (holder.y + border[0] + padding[0])
+            let below = holder.y + holder.height - border[2] - padding[2] - (box.y + box.height)
+            highest = -max(0, above - max(0, style.margin[0].resolve(holder.width)))
+            lowest = max(0, below - max(0, style.margin[2].resolve(holder.width)))
+        }
+        var move: Float = 0
+        if let bottom = style.offsets[2] {
+            move = min(0, max(highest, shown.bottom - bottom.resolve(viewportHeight) - box.height - box.y))
+        }
+        if let top = style.offsets[0] {
+            move = max(move, min(lowest, shown.top + top.resolve(viewportHeight) - box.y))
+        }
+        return move.isFinite ? move : 0
     }
 
     /// Drops the advances of pieces outside `top` to `bottom`, so the map carries them only for what's drawn.
@@ -598,6 +711,11 @@ struct Builder {
         var inner = style
         inner.floating = nil
         inner.holdsMargins = true
+        if style.position == .sticky {
+            // It's placed once the page is laid out, but still holds what's placed in it.
+            inner.position = .static
+            placedApart.insert(index)
+        }
         inner.margin = style.margin.map { $0 == .auto ? .px(0) : .px($0.resolve(containing)) }
         inner.padding = style.padding.map { .px($0.resolve(containing)) }
         if case .percent = style.width {
@@ -641,7 +759,10 @@ struct Builder {
         styles[index] = laid
         // Its margin box, which is what's beside the flow; what overflows a height it sets is drawn, but takes no room.
         let height = own.boxes.first { $0.node == index }.map { $0.y + $0.height + inner.margin[2].resolve(0) } ?? own.height
-        flow.addFloat(Flow.FloatContent(side: side, clear: style.clear, width: width, height: height, output: own.output))
+        flow.addFloat(Flow.FloatContent(
+            side: side, clear: style.clear, width: width, height: height,
+            output: style.position == .sticky ? own.output.sticking(index, style: style) : own.output
+        ))
     }
 
     // MARK: Positioned boxes

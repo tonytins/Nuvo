@@ -80,11 +80,11 @@ public sealed partial class DesignPage
 
     /// <summary>
     /// A request for the part of the page <paramref name="top"/> pixels down, as big as the view, in
-    /// <paramref name="colorScheme"/>; with
+    /// <paramref name="colorScheme"/>, its top <paramref name="coveredTop"/> pixels covered; with
     /// <paramref name="looks"/>, asking how its text looks too.
     /// </summary>
     public RenderRequest Request(float width, float top, float height, string output, int ticket, ColorScheme colorScheme,
-        bool looks = false) => new()
+        bool looks = false, float coveredTop = 0) => new()
     {
         Nodes = Tree.Nodes,
         Stylesheets = Stylesheets.Count > 0 ? Stylesheets : null,
@@ -92,6 +92,7 @@ public sealed partial class DesignPage
         BackgroundImages = BackgroundImages.Count > 0 ? BackgroundImages : null,
         Width = width,
         Top = top,
+        CoveredTop = coveredTop,
         Height = height,
         Output = output,
         Ticket = ticket,

@@ -65,10 +65,12 @@ public struct Style: Sendable, Equatable {
         var wraps: Bool { self != .nowrap && self != .pre }
     }
 
-    /// CSS's `position`. `sticky` is drawn as `relative`, as on a page that isn't scrolled.
+    /// CSS's `position`.
     public enum Position: Sendable, Equatable {
         case `static`
         case relative
+        /// In the flow, but kept in sight as the page is scrolled, as far as the block it's in goes.
+        case sticky
         case absolute
         case fixed
 

@@ -41,6 +41,12 @@ public sealed record RenderRequest
     /// <summary>How far down the page the picture starts, in pixels; how far it's scrolled.</summary>
     public float Top { get; init; }
 
+    /// <summary>
+    /// How much of the picture's top is covered, in pixels, as by the tabs, which boxes that stick to the top as the
+    /// page is scrolled stop below.
+    /// </summary>
+    public float CoveredTop { get; init; }
+
     /// <summary>How tall the picture is, in pixels: the part of the page that shows.</summary>
     public required float Height { get; init; }
 
@@ -90,6 +96,20 @@ public sealed record MapPiece(int Node, int Start, int End, float X, float Y, fl
 /// <param name="Bold">Whether it's bold.</param>
 public sealed record MapLook(int Node, string? Color, string? Backdrop, float Size, bool Bold);
 
+/// <summary>
+/// What pgmk draws together, over the layers before it: the page's flow is one, and each box placed apart, such as a
+/// header that sticks to the top, is another.
+/// </summary>
+/// <param name="Boxes">The first of its boxes in <see cref="PageMap.Boxes"/>, and the place just past the last.</param>
+/// <param name="Pieces">The same, in <see cref="PageMap.Pieces"/>.</param>
+/// <param name="Sticky">How it sticks, when it's a box that sticks to the top as the page is scrolled.</param>
+public sealed record MapLayer(IReadOnlyList<int>? Boxes, IReadOnlyList<int>? Pieces, MapSticky? Sticky = null);
+
+/// <summary>A box that sticks to the top: where it would be if it didn't, and where it stops.</summary>
+/// <param name="Y">Its top, where the page's flow has it.</param>
+/// <param name="Top">How far below the top of what shows it stops.</param>
+public sealed record MapSticky(float Y, float Top);
+
 /// <summary>Where pgmk drew everything, in pixels from the page's top-left corner, as it reports it.</summary>
 /// <param name="Width">How wide the page is laid out.</param>
 /// <param name="Height">How tall the whole page is, drawn or not.</param>
@@ -97,8 +117,12 @@ public sealed record MapLook(int Node, string? Color, string? Backdrop, float Si
 /// How its text looks, for design warnings, when the request asked; <see langword="null"/> when it didn't, or from a
 /// pgmk too old to say.
 /// </param>
+/// <param name="Layers">
+/// What's drawn over what, first to last; <see langword="null"/> for a page that's all one layer, or from a pgmk too
+/// old to say.
+/// </param>
 public sealed record PageMap(float Width, float Height, IReadOnlyList<MapBox> Boxes, IReadOnlyList<MapPiece> Pieces,
-    IReadOnlyList<MapLook>? Looks = null);
+    IReadOnlyList<MapLook>? Looks = null, IReadOnlyList<MapLayer>? Layers = null);
 
 /// <summary>pgmk's answer to a request: where everything went, or why it couldn't draw.</summary>
 public sealed record RenderReply(PageMap? Map, string? Error)

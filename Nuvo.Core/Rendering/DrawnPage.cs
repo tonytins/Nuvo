@@ -6,6 +6,7 @@ public sealed class DrawnPage(PageTree tree, PageMap map)
     // Worked out the first time they're needed.
     private MapPiece[]? sortedPieces;
     private int[]? stops;
+    private Dictionary<MapPiece, int>? layerOfPiece;
 
     public PageTree Tree { get; } = tree ?? throw new ArgumentNullException(nameof(tree));
 
@@ -50,16 +51,27 @@ public sealed class DrawnPage(PageTree tree, PageMap map)
 
     /// <summary>
     /// The place in the page's text nearest a click at <paramref name="x"/>, <paramref name="y"/>, on the line drawn
-    /// there, or <see langword="null"/> when no line of text is drawn there, as between paragraphs.
+    /// there, or <see langword="null"/> when no line of text is drawn there, as between paragraphs. Where one layer is
+    /// drawn over another, such as a header stuck over the page, it's a line of the one on top, never one under it.
     /// </summary>
     /// <remarks>Only what's in the picture can be clicked, since only its pieces say where each character went.</remarks>
-    public int? PlaceAt(float x, float y)
+    public int? PlaceAt(float x, float y) => PlaceAt(x, y, LayerAt(x, y));
+
+    /// <summary>
+    /// The place nearest <paramref name="x"/> on the line drawn at <paramref name="y"/>, in the same layer as the caret at
+    /// <paramref name="caret"/>, even where another is over it: where Up and Down go.
+    /// </summary>
+    public int? PlaceBeside(int caret, float x, float y) =>
+        PlaceAt(x, y, PieceAt(caret) is var (piece, _) ? LayerOf(piece) : null);
+
+    private int? PlaceAt(float x, float y, int? layer)
     {
         MapPiece? nearest = null;
         var nearestDistance = float.PositiveInfinity;
         foreach (var piece in Map.Pieces)
         {
-            if (!HasAdvances(piece) || y < piece.Y || y >= piece.Y + piece.Height || TextIn(piece) is null)
+            if (!HasAdvances(piece) || y < piece.Y || y >= piece.Y + piece.Height || TextIn(piece) is null
+                || (layer is { } wanted && LayerOf(piece) != wanted))
                 continue;
             var distance = x < piece.X ? piece.X - x : Math.Max(0, x - (piece.X + piece.Width));
             if (distance < nearestDistance)
@@ -111,7 +123,8 @@ public sealed class DrawnPage(PageTree tree, PageMap map)
 
     /// <summary>
     /// The text drawn from <paramref name="start"/> to <paramref name="end"/> in the page's text, as a rectangle on
-    /// each line; a selection that covers tags covers what's drawn between them. Only what's in the picture.
+    /// each line; a selection that covers tags covers what's drawn between them. Only what's in the picture, and not under a box
+    /// stuck over it.
     /// </summary>
     public IReadOnlyList<PageArea> AreasBetween(int start, int end)
     {
@@ -132,8 +145,9 @@ public sealed class DrawnPage(PageTree tree, PageMap map)
             var width = 0f;
             for (var at = from; at < to; at++)
                 width += piece.Advances[at - piece.Start];
-            if (width > 0)
-                areas.Add(new PageArea(left, piece.Y, width, piece.Height));
+            PageArea area = new(left, piece.Y, width, piece.Height);
+            if (width > 0 && !IsUnderStuck(LayerOf(piece), area))
+                areas.Add(area);
         }
 
         return areas;
@@ -174,7 +188,8 @@ public sealed class DrawnPage(PageTree tree, PageMap map)
         var at = Array.IndexOf(pieces, piece);
         // A line is the pieces written one after another at the same height.
         var step = end ? 1 : -1;
-        while (at + step >= 0 && at + step < pieces.Length && pieces[at + step].Y == piece.Y && TextIn(pieces[at + step]) is not null)
+        while (at + step >= 0 && at + step < pieces.Length && pieces[at + step].Y == piece.Y
+               && LayerOf(pieces[at + step]) == LayerOf(piece) && TextIn(pieces[at + step]) is not null)
             at += step;
         var edge = pieces[at];
         if (TextIn(edge) is not { } text)
@@ -190,7 +205,8 @@ public sealed class DrawnPage(PageTree tree, PageMap map)
     /// <summary>
     /// The middle of the line drawn above or, with <paramref name="down"/>, below the caret at
     /// <paramref name="place"/>, in pixels from the page's top, whether it's in the picture or not; or
-    /// <see langword="null"/> when there's none, or the caret isn't drawn.
+    /// <see langword="null"/> when there's none, or the caret isn't drawn. The lines of what's drawn over it or under
+    /// it, such as a header stuck to the top, aren't beside it.
     /// </summary>
     public float? LineBeside(int place, bool down)
     {
@@ -200,7 +216,7 @@ public sealed class DrawnPage(PageTree tree, PageMap map)
         foreach (var other in Map.Pieces)
         {
             var beside = down ? other.Y >= piece.Y + piece.Height - 0.5f : other.Y + other.Height <= piece.Y + 0.5f;
-            if (!beside || TextIn(other) is null)
+            if (!beside || TextIn(other) is null || LayerOf(other) != LayerOf(piece))
                 continue;
             if (nearest is null || (down ? other.Y < nearest.Y : other.Y > nearest.Y))
                 nearest = other;
@@ -208,6 +224,118 @@ public sealed class DrawnPage(PageTree tree, PageMap map)
 
         return nearest is null ? null : nearest.Y + nearest.Height / 2;
     }
+
+    /// <summary>
+    /// The layer, in <see cref="PageMap.Layers"/>, that the text at <paramref name="place"/> is drawn in; the first when
+    /// the map doesn't say, or the text isn't drawn.
+    /// </summary>
+    public int LayerOfText(int place) => PieceAt(place) is var (piece, _) ? LayerOf(piece) : 0;
+
+    /// <summary>The layer the element at <paramref name="element"/> is drawn in, as <see cref="LayerOfText"/> has it.</summary>
+    public int LayerOfElement(int element)
+    {
+        var layers = Map.Layers ?? [];
+        for (var at = 0; at < layers.Count; at++)
+        {
+            if (RangeOf(layers[at]?.Boxes, Map.Boxes.Count) is not { } boxes)
+                continue;
+            for (var index = boxes.Start; index < boxes.End; index++)
+            {
+                if (Tree.ElementOf(Map.Boxes[index].Node) == element)
+                    return at;
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>
+    /// How much of the top of what shows is under boxes stuck there once the page is scrolled to show
+    /// <paramref name="x"/>, <paramref name="y"/> in <paramref name="layer"/>, so that can be scrolled clear of them.
+    /// None for what's drawn over them, above where they start sticking, or beside them.
+    /// </summary>
+    /// <param name="most">A box that covers more than this, such as a tall sidebar, isn't counted.</param>
+    public float StuckOver(int layer, float x, float y, float most)
+    {
+        var covered = 0f;
+        foreach (var (box, sticky) in StickyOver(layer))
+        {
+            var reach = sticky.Top + box.Height;
+            if (sticky.Y < y && x >= box.X && x < box.X + box.Width && reach <= most)
+                covered = Math.Max(covered, reach);
+        }
+
+        return covered;
+    }
+
+    /// <summary>
+    /// Whether a box that sticks is drawn over <paramref name="area"/> in <paramref name="layer"/>, so a caret or a
+    /// selection there isn't drawn over that box.
+    /// </summary>
+    public bool IsUnderStuck(int layer, PageArea area)
+    {
+        var middle = area.Y + area.Height / 2;
+        return StickyOver(layer).Any(over => middle >= over.Box.Y && middle < over.Box.Y + over.Box.Height
+            && area.X >= over.Box.X && area.X + area.Width <= over.Box.X + over.Box.Width);
+    }
+
+    // The boxes that stick, drawn over a layer. A layer's first box is the one that sticks; the rest are inside it.
+    private IEnumerable<(MapBox Box, MapSticky Sticky)> StickyOver(int layer)
+    {
+        var layers = Map.Layers ?? [];
+        for (var at = layer + 1; at < layers.Count; at++)
+        {
+            if (layers[at] is { Sticky: { } sticky } over && RangeOf(over.Boxes, Map.Boxes.Count) is { } boxes && boxes.Start < boxes.End)
+                yield return (Map.Boxes[boxes.Start], sticky);
+        }
+    }
+
+    // The layer drawn last with a box at a point, or null when no box is there or the page is one layer.
+    private int? LayerAt(float x, float y)
+    {
+        var layers = Map.Layers ?? [];
+        for (var at = layers.Count - 1; at >= 0; at--)
+        {
+            if (RangeOf(layers[at]?.Boxes, Map.Boxes.Count) is not { } boxes)
+                continue;
+            for (var index = boxes.Start; index < boxes.End; index++)
+            {
+                var box = Map.Boxes[index];
+                if (x >= box.X && x < box.X + box.Width && y >= box.Y && y < box.Y + box.Height)
+                    return at;
+            }
+        }
+
+        return null;
+    }
+
+    // The layer a piece is in; the first when the map doesn't say.
+    private int LayerOf(MapPiece piece)
+    {
+        if (Map.Layers is null)
+            return 0;
+        layerOfPiece ??= PieceLayers();
+        return layerOfPiece.GetValueOrDefault(piece);
+    }
+
+    private Dictionary<MapPiece, int> PieceLayers()
+    {
+        Dictionary<MapPiece, int> found = new(ReferenceEqualityComparer.Instance);
+        var layers = Map.Layers ?? [];
+        for (var at = 0; at < layers.Count; at++)
+        {
+            if (RangeOf(layers[at]?.Pieces, Map.Pieces.Count) is not { } pieces)
+                continue;
+            for (var index = pieces.Start; index < pieces.End; index++)
+                found[Map.Pieces[index]] = at;
+        }
+
+        return found;
+    }
+
+    // The map is another program's, so a range that isn't one, or reaches past the list, is passed over.
+    private static (int Start, int End)? RangeOf(IReadOnlyList<int>? range, int count) =>
+        range is [var start, var end] && start >= 0 && start <= end && end <= count ? (start, end) : null;
 
     // The run a piece is of, when the piece is one of its characters; the map is another program's, so a piece that
     // names characters the run hasn't is passed over rather than trusted.

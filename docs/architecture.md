@@ -81,7 +81,8 @@ What's Nuvo's own:
 - **The tabs float.** Hudson has a strip for them between the bar and the content. Nuvo's track lies over the top of
   the page, with nothing behind it, so a click beside it reaches the page. The Design view starts scrolled down by
   the track's room, showing the page's top row of pixels carried up, and what's scrolled to always clears the tabs.
-  Alone in Code view, the code starts below them.
+  A page's header that sticks to the top stops below them; what's scrolled to clears that too, and a click on it never
+  reaches the text underneath. Alone in Code view, the code starts below the tabs.
 - **The accent is Hudson's blue,** not the system's, so what's drawn over it is known to read.
 - **A few colors more:** `canvasBackground`, `chosenOutline`, `codeSelection`, and the design view's caret and
   selection. The start page's heading wears Nuvo's blue and teal.

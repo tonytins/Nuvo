@@ -296,8 +296,9 @@ extension Builder {
                 } else if placed.item.style.height == .auto, !placed.item.isImage {
                     stretch(&placed.output, of: placed.item, by: room)
                 }
-                placed.output.shift(right: placed.x, down: down)
-                all.append(placed.output)
+                var output = sticking(placed.output, placed.item)
+                output.shift(right: placed.x, down: down)
+                all.append(output)
             }
             y += height
         }
@@ -366,6 +367,7 @@ extension Builder {
             if !items[at].isImage {
                 stretch(&output, of: items[at], by: heights[at] - sizes[at].minimum)
             }
+            output = sticking(output, items[at])
             output.shift(right: lefts[at], down: style.flexDirection.isReversed ? room - y - heights[at] : y)
             all.append(output)
             y += heights[at]
@@ -389,7 +391,7 @@ extension Builder {
         }
         // It's laid out as a static block, but still holds what's placed in it.
         let offsetStyle = styles[index].flatMap { $0.position == .relative ? $0 : nil }
-        if offsetStyle != nil {
+        if styles[index]?.position != .static {
             placedApart.insert(index)
         }
         lay(item, into: &flow, depth: depth)
@@ -400,6 +402,14 @@ extension Builder {
             output.shift(right: offset.right, down: offset.down)
         }
         return (output, height)
+    }
+
+    // What a sticky item holds is placed once the page is laid out; any other's is as it was.
+    private func sticking(_ output: Flow.Output, _ item: Item) -> Flow.Output {
+        guard case let .element(index) = item.content, let style = styles[index], style.position == .sticky else {
+            return output
+        }
+        return output.sticking(index, style: style)
     }
 
     // How many of the item's margins on `sides` are `auto`; the style it's laid out with has them worked out.

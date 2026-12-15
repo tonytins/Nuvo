@@ -532,7 +532,8 @@ public struct Cascade: Sendable {
         default: break
         }
         switch value("position")?.lowercased() {
-        case "relative", "sticky", "-webkit-sticky": style.position = .relative
+        case "relative": style.position = .relative
+        case "sticky", "-webkit-sticky": style.position = .sticky
         case "absolute": style.position = .absolute
         case "fixed": style.position = .fixed
         default: break

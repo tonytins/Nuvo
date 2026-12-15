@@ -285,8 +285,10 @@ public sealed class DesignView : Grid
     /// <summary>The look a page is drawn in when Nuvo's own is <paramref name="theme"/>.</summary>
     internal static ColorScheme ColorSchemeFor(ThemeVariant theme) => theme == ThemeVariant.Dark ? ColorScheme.Dark : ColorScheme.Light;
 
-    // The first place on the page below the tabs, which what's scrolled to has to clear.
-    private double ClearTop => scroll.Value + Tokens.TabInset;
+    // How much of the view's top is over the place given once it's scrolled to: the tabs, and what's stuck below them.
+    // A box that would leave less than half the view isn't reckoned with, since there'd be nowhere clear to scroll to.
+    private double CoverOver(DrawnPage drawn, int layer, float x, float y) =>
+        Tokens.TabInset + drawn.StuckOver(layer, x, y, (float)(page.Bounds.Height / 2));
 
     // Asks for the part of the newest page that shows, as wide and tall as the view, in Nuvo's look.
     private void Ask()
@@ -313,7 +315,9 @@ public sealed class DesignView : Grid
         asked[ticket] = ready;
         var colorScheme = ColorSchemeFor(ActualThemeVariant);
         var looks = WantsLooks?.Invoke(ready.Tree.Structure, colorScheme) == true;
-        queue.Request(ready.Request(width, (float)Math.Max(0, scroll.Value), height, output, ticket, colorScheme, looks));
+        queue.Request(ready.Request(width, (float)Math.Max(0, scroll.Value), height, output, ticket, colorScheme, looks,
+            // The tabs float over the picture's top, less of it when the page is scrolled down to clear them.
+            coveredTop: (float)Math.Max(0, Tokens.TabInset + Math.Min(0, scroll.Value))));
     }
 
     private void OnAnswered(RenderRequest request, RenderReply reply)
@@ -514,7 +518,7 @@ public sealed class DesignView : Grid
         if (drawn.CaretAt(caret) is not { } at || drawn.LineBeside(caret, down) is not { } y)
             return;
         var x = goalX ??= at.X;
-        if (y >= pictureTop && y < pictureTop + page.Bounds.Height && drawn.PlaceAt(x, y) is { } place)
+        if (y >= pictureTop && y < pictureTop + page.Bounds.Height && drawn.PlaceBeside(caret, x, y) is { } place)
         {
             pendingLine = null;
             revealCaret = true;
@@ -522,7 +526,7 @@ public sealed class DesignView : Grid
             return;
         }
 
-        var top = Math.Clamp(down ? y - page.Bounds.Height + 24 : y - 24 - Tokens.TabInset, scroll.Minimum, scroll.Maximum);
+        var top = Math.Clamp(down ? y - page.Bounds.Height + 24 : y - 24 - CoverOver(drawn, drawn.LayerOfText(caret), x, y), scroll.Minimum, scroll.Maximum);
         // Already as far as it goes, no new picture is coming to go to the line in.
         if (top == scroll.Value)
             return;
@@ -535,7 +539,7 @@ public sealed class DesignView : Grid
         if (pendingLine is not { } line || Drawn is not { } drawn || caretIn != drawn.Tree.Structure)
             return;
         pendingLine = null;
-        if (drawn.PlaceAt(line.X, line.Y) is { } place)
+        if (drawn.PlaceBeside(caret, line.X, line.Y) is { } place)
             CaretPlaced?.Invoke(line.Extend ? anchor : place, place);
     }
 
@@ -549,8 +553,9 @@ public sealed class DesignView : Grid
         if (drawn.CaretAt(caret) is not { } at)
             return;
         var height = page.Bounds.Height;
-        if (at.Y < ClearTop)
-            scroll.Value = Math.Clamp(at.Y - 8 - Tokens.TabInset, scroll.Minimum, scroll.Maximum);
+        var cover = CoverOver(drawn, drawn.LayerOfText(caret), at.X, at.Y);
+        if (at.Y < scroll.Value + cover)
+            scroll.Value = Math.Clamp(at.Y - 8 - cover, scroll.Minimum, scroll.Maximum);
         else if (at.Y + at.Height > scroll.Value + height)
             scroll.Value = Math.Clamp(at.Y + at.Height - height + 8, scroll.Minimum, scroll.Maximum);
     }
@@ -576,7 +581,8 @@ public sealed class DesignView : Grid
             selection.Children.Add(shown);
         }
 
-        if (!IsFocused || drawn.CaretAt(caret) is not { Exact: true } at)
+        if (!IsFocused || drawn.CaretAt(caret) is not { Exact: true } at
+            || drawn.IsUnderStuck(drawn.LayerOfText(caret), new PageArea(at.X, at.Y, 0, at.Height)))
         {
             caretBox.IsVisible = false;
             blink.Stop();
@@ -604,8 +610,9 @@ public sealed class DesignView : Grid
         if (drawn.AreaOf(index) is not { } area)
             return;
         var height = page.Bounds.Height;
-        if (area.Y < ClearTop || area.Y > scroll.Value + height)
-            scroll.Value = Math.Clamp(area.Y - 16 - Tokens.TabInset, scroll.Minimum, scroll.Maximum);
+        var cover = CoverOver(drawn, drawn.LayerOfElement(index), area.X, area.Y);
+        if (area.Y < scroll.Value + cover || area.Y > scroll.Value + height)
+            scroll.Value = Math.Clamp(area.Y - 16 - cover, scroll.Minimum, scroll.Maximum);
     }
 
     // The picture where it was drawn, as the page is scrolled meanwhile, and the outline around the chosen element.

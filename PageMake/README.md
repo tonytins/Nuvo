@@ -47,6 +47,7 @@ accepted, and is what it always does.
 | `backgroundImages` | The full path of each file a `background-image`'s `url()` names, by the address as it's written between the parentheses, without quotes: `{"img/sky.png": "/site/img/sky.png"}`. Nuvo finds them beside the page, and writes a linked stylesheet's addresses, which are relative to the sheet, as full paths in the text it sends. A background image without one isn't drawn. |
 | `width` | How wide to lay the page out, in pixels, from 1 to 8192. Required. |
 | `top` | How far down the page the picture starts: how far it's scrolled. Defaults to 0. |
+| `coveredTop` | How much of the picture's top something is drawn over, such as Nuvo's tabs, in pixels. Boxes that stick to the top stop below it. Defaults to 0. |
 | `height` | How tall the picture is, from 1 to 8192: the part of the page that shows, which `vh` is a share of. Required. |
 | `output` | Where to write the PNG. Required. |
 | `looks` | `true` to have the map say how the text looks (`looks` in the map). Nuvo asks once for each version of a page, not at every scroll, since they're work to find and add to every answer. Defaults to `false`. |
@@ -139,6 +140,7 @@ Positions are in pixels from the page's top-left corner, not the picture's.
 | `width`, `height` | How wide the page was laid out, and how tall the whole page is, drawn or not. |
 | `boxes` | Where each element is drawn: a block's border box, and an inline element's text on each line it's on. One with no text, and one that isn't drawn, has none. |
 | `pieces` | A run of text's characters from `start` to `end` drawn on one line, counted in UTF-16 as .NET counts them, with the line's top and height. `advances` says how far each character moves the pen; a character that isn't drawn, such as whitespace collapsed into the space before it, or the second half of a surrogate pair, moves it by nothing. Only pieces in the picture have advances, since only what shows can be clicked, and they're most of a long page's map. |
+| `layers` | What's drawn over what, first to last, so a click finds what's on top: the page, and each box placed apart. Each layer's `boxes` and `pieces` are places in those lists, from its first to just past its last. One that sticks to the top has `sticky`: `y`, its top where the flow has it, and `top`, how far below the top of what shows it stops; its first box is the one that sticks. Left out for a page that's all one layer. |
 | `looks` | Only when the request asks. How each run's text looks where it's drawn, for Nuvo's design warnings: `color`, the text's color as it's seen, mixed with what's behind it when it isn't opaque; `backdrop`, the solid color drawn under the middle of its line, from the boxes of its layer and those below, over the page's background, over white, or none when a background image it can draw is under it; its `size` in pixels; and whether it's `bold`. Colors are `#rrggbb`. A run drawn over different backgrounds has one for each; text that's only spaces has none. Nuvo reads a map without looks, from a request that didn't ask or a pgmk too old to say, as one with nothing to check. |
 
 What pgmk says goes on standard error, through [swift-log](https://github.com/apple/swift-log), one line a message:
@@ -160,9 +162,14 @@ answers, go the same way. Set `PGMK_TIMING=1` to have it say how long each part 
   positioned block around them, or the page, by their offsets; an `auto` offset keeps where the box would have been
   in the flow. A fixed box is drawn where it would be on a page that isn't scrolled, so it scrolls away with the
   rest. A box with both `top` and `bottom` isn't stretched between them. Each is drawn as a layer of its own over
-  the page, or under it for a negative `z-index`, ordered by `z-index` across the whole page rather than within
-  the box that holds it. `position: relative` moves a block and what's in it, but not an inline element, and takes
-  its `top` and `bottom` only in pixels; `sticky` is drawn as `relative`.
+  the page, or under it for a negative `z-index`, ordered by `z-index`: within the box that holds it when that box is
+  placed apart and has one, and across the whole page otherwise, even inside a `relative` box with one.
+  `position: relative` moves a block and what's in it, but not an inline element, and takes
+  its `top` and `bottom` only in pixels.
+- A `sticky` block, float, or flex item is a layer over the page too, placed by the request's `top` and `coveredTop`: it
+  keeps its room in the flow, and moves to stay in what shows by its `top` or `bottom`, as far as the block it's in
+  goes. `left` and `right` don't stick, and neither do tables, rows, or cells. One inside a block that scrolls on its own
+  or hides what overflows sticks to the page, since `overflow` isn't read.
 - In a table, text that isn't in a cell, and elements that aren't rows, cells, or captions, aren't drawn, where
   browsers draw them before the table.
 - An inline element's margins, borders, and padding take room before its first word and after its last, and its

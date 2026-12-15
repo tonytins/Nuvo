@@ -39,6 +39,9 @@ public struct RenderRequest: Codable, Sendable, Equatable {
     public var width: Float
     /// How far down the page the picture starts: how far it's scrolled.
     public var top: Float?
+    /// How much of the picture's top something is drawn over, such as Nuvo's tabs, which boxes that stick to the top
+    /// stop below. Without it, nothing is.
+    public var coveredTop: Float?
     /// How tall the picture is: the part of the page that shows.
     public var height: Float
     /// Where to write the PNG.
@@ -52,8 +55,8 @@ public struct RenderRequest: Codable, Sendable, Equatable {
 
     public init(
         nodes: [Node], stylesheets: [String: String]? = nil, images: [String: String]? = nil,
-        backgroundImages: [String: String]? = nil, width: Float, top: Float? = nil, height: Float, output: String,
-        looks: Bool? = nil, colorScheme: ColorScheme? = nil
+        backgroundImages: [String: String]? = nil, width: Float, top: Float? = nil, coveredTop: Float? = nil, height: Float,
+        output: String, looks: Bool? = nil, colorScheme: ColorScheme? = nil
     ) {
         self.nodes = nodes
         self.stylesheets = stylesheets
@@ -61,6 +64,7 @@ public struct RenderRequest: Codable, Sendable, Equatable {
         self.backgroundImages = backgroundImages
         self.width = width
         self.top = top
+        self.coveredTop = coveredTop
         self.height = height
         self.output = output
         self.looks = looks
@@ -96,6 +100,9 @@ public struct RenderRequest: Codable, Sendable, Equatable {
         }
         if let top, !top.isFinite || top < 0 {
             throw .invalidRequest("its top is \(top); it must be 0 or more")
+        }
+        if let coveredTop, !coveredTop.isFinite || coveredTop < 0 {
+            throw .invalidRequest("its coveredTop is \(coveredTop); it must be 0 or more")
         }
         guard nodes.count <= Self.maximumNodes else {
             throw .invalidRequest("it has \(nodes.count) nodes, more than the \(Self.maximumNodes) pgmk takes")

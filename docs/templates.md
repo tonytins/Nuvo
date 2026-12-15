@@ -40,7 +40,7 @@ What it tests:
 
 | Template | Draws close to a browser? | What's off |
 | --- | --- | --- |
-| Blue Ribbon | Partly | Its colors follow Nuvo's light or dark look, and the footer's columns sit side by side. `sticky` is drawn as `relative`. |
+| Blue Ribbon | Yes | Verdana is drawn in Liberation Sans, which is narrower, so lines break in other places. `:hover` isn't drawn. The menu bar stops below Nuvo's tabs rather than at the very top, and the colors follow Nuvo's light or dark look. |
 
 To draw one, open it in Nuvo's Design view, or send it to pgmk as [PageMake's README](../PageMake/README.md)
 describes. To compare, open the same page in Firefox and Safari at the same width.
