@@ -44,7 +44,7 @@
           <SolidColorBrush x:Key="controlActive" Color="#47474E"/>
           <SolidColorBrush x:Key="controlDisabled" Color="#222226"/>
           <SolidColorBrush x:Key="controlSelected" Color="#505058"/>
-          <SolidColorBrush x:Key="rowHover" Color="#2A2A2F"/>
+          <SolidColorBrush x:Key="rowHover" Color="#34343A"/>
           <SolidColorBrush x:Key="warning" Color="#CD9309"/>
           <!-- Around a box being typed in: accent, with window between. -->
           <BoxShadows x:Key="focusRing">0 0 0 3 #2F7BE0, 0 0 0 1 #171719</BoxShadows>

@@ -44,14 +44,16 @@ public class RolesTests
         yield return ("barFg", "barBg", "barActive");
     }
 
-    // A button has no edge, so its fill is all that shows where it is.
+    // Neither a button nor the menu item under the pointer has an edge, so the fill is all that shows where it is.
     [Theory]
-    [InlineData("Light")]
-    [InlineData("Dark")]
-    public void AButtonStandsOutFromACard(string look) => TestApp.Run(() =>
+    [InlineData("Light", "control")]
+    [InlineData("Dark", "control")]
+    [InlineData("Light", "rowHover")]
+    [InlineData("Dark", "rowHover")]
+    public void AFillStandsOutFromACard(string look, string fill) => TestApp.Run(() =>
     {
         var variant = Look(look);
-        var ratio = DesignChecks.Contrast(Channels(Role("control", variant)), Channels(Role("card", variant)));
+        var ratio = DesignChecks.Contrast(Channels(Role(fill, variant)), Channels(Role("card", variant)));
         Assert.True(ratio >= 1.2, $"{ratio:0.00} to 1");
     });
 
