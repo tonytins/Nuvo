@@ -32,14 +32,14 @@ public sealed class StartPage : Border
         OpenButton.Click += (_, _) => OpenOther?.Invoke();
         BlankButton = Item(Symbol.Document, Words.Get(TextKeys.StartBlank), null);
         BlankButton.Click += (_, _) => NewBlank?.Invoke();
-        dontShow = new CheckBox { Content = Words.Get(TextKeys.StartDontShow), FontSize = 12 };
+        dontShow = new CheckBox { Content = Words.Get(TextKeys.StartDontShow) };
         dontShow.IsCheckedChanged += (_, _) =>
         {
             if (!showing)
                 ShowAtStartupChanged?.Invoke(dontShow.IsChecked != true);
         };
 
-        Grid columns = new() { ColumnDefinitions = new ColumnDefinitions("*,24,*"), Margin = new Thickness(16, 14, 16, 16) };
+        Grid columns = new() { ColumnDefinitions = new ColumnDefinitions("*,24,*"), Margin = new Thickness(16) };
         StackPanel recent = new() { Children = { Heading(TextKeys.StartRecent), recentList, OpenButton } };
         StackPanel create = new() { Children = { Heading(TextKeys.StartCreate), BlankButton } };
         Grid.SetColumn(create, 2);
@@ -151,8 +151,7 @@ public sealed class StartPage : Border
             {
                 Classes = { "secondary" },
                 Text = Words.Get(TextKeys.StartNone),
-                FontSize = 12,
-                Margin = new Thickness(6, 4),
+                Margin = new Thickness(8, 6),
             });
         }
 
@@ -196,7 +195,7 @@ public sealed class StartPage : Border
             Child = new TextBlock
             {
                 Text = "N",
-                FontSize = 18,
+                FontSize = Tokens.Title,
                 FontWeight = FontWeight.Bold,
                 Foreground = Brushes.White,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -208,13 +207,11 @@ public sealed class StartPage : Border
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                new TextBlock { Text = Words.Get(TextKeys.AppName), FontSize = 17, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White },
+                new TextBlock { Text = Words.Get(TextKeys.AppName), FontSize = Tokens.Hero, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White },
                 new TextBlock
                 {
                     Text = Words.Get(TextKeys.StartVersion, Version),
-                    FontSize = 11,
                     Foreground = Brushes.White,
-                    Opacity = 0.85,
                     IsVisible = Version.Length > 0,
                 },
             },
@@ -222,7 +219,7 @@ public sealed class StartPage : Border
         return new Border
         {
             Background = MarkBrush(),
-            Padding = new Thickness(16, 14),
+            Padding = new Thickness(16),
             Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { mark, words } },
         };
     }
@@ -230,7 +227,7 @@ public sealed class StartPage : Border
     private static Border Heading(string key) => new()
     {
         Classes = { "startHeading" },
-        Child = new TextBlock { Text = Words.Get(key), FontWeight = FontWeight.SemiBold, FontSize = 12 },
+        Child = new TextBlock { Text = Words.Get(key), FontWeight = FontWeight.SemiBold },
     };
 
     private static Button Item(Symbol icon, string name, string? tip)
@@ -244,7 +241,7 @@ public sealed class StartPage : Border
                 Spacing = 8,
                 Children =
                 {
-                    new SymbolIcon { Symbol = icon, FontSize = 14, Classes = { "startIcon" } },
+                    new SymbolIcon { Symbol = icon, FontSize = 16, Classes = { "startIcon" } },
                     new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
                 },
             },

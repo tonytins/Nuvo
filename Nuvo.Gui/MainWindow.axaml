@@ -107,10 +107,10 @@
           <panels:PanelGroup x:Name="InspectorGroup" Title="{local:Words 'pane inspector'}" Weight="2">
             <inspector:InspectorPane x:Name="Inspector"/>
           </panels:PanelGroup>
-          <panels:PanelGroup x:Name="StylesGroup" Title="{local:Words 'pane styles'}" Weight="2">
+          <panels:PanelGroup x:Name="StylesGroup" Title="{local:Words 'pane styles'}" Weight="1.5">
             <styles:StylesPane x:Name="StyleRules"/>
           </panels:PanelGroup>
-          <panels:PanelGroup x:Name="SnippetsGroup" Title="{local:Words 'pane snippets'}">
+          <panels:PanelGroup x:Name="SnippetsGroup" Title="{local:Words 'pane snippets'}" Weight="1.5">
             <insert:SnippetsPane x:Name="Snippets"/>
           </panels:PanelGroup>
         </panels:PanelStack>

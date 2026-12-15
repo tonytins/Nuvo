@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.VisualTree;
+using Nuvo.Gui.Tabs;
 
 namespace Nuvo.Gui.Tests;
 
@@ -62,6 +63,40 @@ public class ControlsTests
         Assert.Equal(Role(window, "text"), Color(words.Foreground));
         window.Close();
     });
+
+    [Fact]
+    public void TheDialogSuggestsSaving() => TestApp.Run(() =>
+    {
+        UnsavedDialog dialog = new("page.html");
+        dialog.Show();
+        dialog.UpdateLayout();
+        var buttons = dialog.GetVisualDescendants().OfType<Button>().ToList();
+        var save = Assert.Single(buttons, button => button.IsDefault);
+
+        Assert.Same(buttons[^1], save);
+        Assert.Equal(Role(dialog, "accent"), Fill(save));
+        Assert.All(buttons.SkipLast(1), button => Assert.Equal(Role(dialog, "control"), Fill(button)));
+        Assert.Equal(Role(dialog, "card"), Color(dialog.Background));
+        Assert.All(buttons.SkipLast(1), button => Assert.Equal(Role(dialog, "borderStrong"),
+            Color(button.GetVisualDescendants().OfType<ContentPresenter>().First().BorderBrush)));
+        dialog.Close();
+    });
+
+    [Fact]
+    public void AMissingPagesNameCanStillBeRead() => TestApp.Run(() =>
+    {
+        StartPage start = new();
+        start.Show(["/a/gone.html"], new HashSet<string> { "/a/gone.html" }, showAtStartup: true);
+        var window = Show(start);
+        var item = Assert.Single(start.RecentButtons);
+
+        Assert.Equal(1, item.Opacity);
+        Assert.Equal(Tokens.Row, item.Bounds.Height);
+        Assert.All(item.GetVisualDescendants().OfType<TextBlock>(), words => Assert.Equal(Role(window, "secondaryText"), Color(words.Foreground)));
+        window.Close();
+    });
+
+    private static Color Fill(Button button) => Color(button.GetVisualDescendants().OfType<ContentPresenter>().First().Background);
 
     private static Window Show(Control control)
     {

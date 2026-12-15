@@ -35,20 +35,21 @@ public sealed class UnsavedDialog : Window
     private UnsavedDialog(string question, IReadOnlyList<string> names, string saveWords)
     {
         Title = Words.Get(TextKeys.UnsavedTitle);
-        Width = 400;
+        Width = 420;
+        Classes.Add("dialog");
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        Button save = new() { Content = saveWords, IsDefault = true };
+        Button save = new() { Classes = { "accent" }, Content = saveWords, IsDefault = true };
         Button dontSave = new() { Content = Words.Get(TextKeys.UnsavedDontSave) };
         Button cancel = new() { Content = Words.Get(TextKeys.UnsavedCancel), IsCancel = true };
         save.Click += (_, _) => Close(UnsavedChoice.Save);
         dontSave.Click += (_, _) => Close(UnsavedChoice.DontSave);
         cancel.Click += (_, _) => Close(UnsavedChoice.Cancel);
 
-        StackPanel content = new() { Margin = new(20), Spacing = 16 };
-        content.Children.Add(new TextBlock { Text = question, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+        StackPanel content = new() { Margin = new(24), Spacing = 12 };
+        content.Children.Add(new TextBlock { Text = question, FontSize = Tokens.Title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
         if (names.Count > 0)
         {
             // A long list scrolls rather than pushing the buttons off the screen.
@@ -65,6 +66,7 @@ public sealed class UnsavedDialog : Window
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
             Spacing = 8,
+            Margin = new(0, 12, 0, 0),
             Children = { dontSave, cancel, save },
         });
         Content = content;

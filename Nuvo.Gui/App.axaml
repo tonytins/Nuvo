@@ -122,6 +122,8 @@
     </Style>
     <Style Selector=":is(Button)">
       <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <!-- Filled to the edge, so a button with no border is as tall as one in the accent. -->
+      <Setter Property="BackgroundSizing" Value="OuterBorderEdge"/>
     </Style>
     <Style Selector="TextBox">
       <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -152,6 +154,13 @@
 
     <Style Selector="Window">
       <Setter Property="Background" Value="{DynamicResource window}"/>
+    </Style>
+    <Style Selector="Window.dialog">
+      <Setter Property="Background" Value="{DynamicResource card}"/>
+    </Style>
+    <!-- Edged, since a button's fill is all but the card's own color in the dark look. -->
+    <Style Selector="Window.dialog Button:not(.accent) /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource borderStrong}"/>
     </Style>
     <Style Selector="Border.statusBar">
       <Setter Property="Background" Value="{DynamicResource window}"/>
@@ -487,7 +496,7 @@
       <Setter Property="Background" Value="{DynamicResource card}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusCard}"/>
       <Setter Property="ClipToBounds" Value="True"/>
       <!-- Stretched up to its widest, and centred beyond it, so the columns keep their room; clear of the tabs. -->
       <Setter Property="MaxWidth" Value="640"/>
@@ -497,23 +506,22 @@
     </Style>
     <!-- The placeholder mark: white on the header's blue, see-through so the gradient runs under it. -->
     <Style Selector="Border.startMark">
-      <Setter Property="Width" Value="38"/>
-      <Setter Property="Height" Value="38"/>
-      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Width" Value="48"/>
+      <Setter Property="Height" Value="48"/>
+      <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusCard}"/>
       <Setter Property="Background" Value="#38FFFFFF"/>
     </Style>
     <Style Selector="Border.startHeading">
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
       <Setter Property="BorderThickness" Value="0,0,0,1"/>
-      <Setter Property="Padding" Value="0,0,0,5"/>
+      <Setter Property="Padding" Value="0,0,0,6"/>
       <Setter Property="Margin" Value="0,0,0,6"/>
     </Style>
     <Style Selector="Button.startItem">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="6,4"/>
-      <Setter Property="MinHeight" Value="0"/>
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Padding" Value="8,0"/>
+      <Setter Property="Height" Value="{x:Static local:Tokens.Row}"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
     </Style>
@@ -523,8 +531,12 @@
     <Style Selector="Button.startItem ic|SymbolIcon.startIcon">
       <Setter Property="Foreground" Value="{DynamicResource accent}"/>
     </Style>
-    <Style Selector="Button.startItem.missing">
-      <Setter Property="Opacity" Value="0.5"/>
+    <!-- Dimmed, but still to be read: it can be clicked, or taken off the list. -->
+    <Style Selector="Button.startItem.missing TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+    </Style>
+    <Style Selector="Button.startItem.missing ic|SymbolIcon.startIcon">
+      <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
     </Style>
     <Style Selector="Border.startFooter">
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
