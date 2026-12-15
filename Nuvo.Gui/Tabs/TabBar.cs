@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -10,7 +11,8 @@ namespace Nuvo.Gui.Tabs;
 
 /// <summary>
 /// The tabs over the page: one for each page open, named by its
-/// file, with a dot while it has unsaved changes and × to close it. A click shows a tab; a middle click closes it.
+/// file, with a dot while it has unsaved changes and × to close it, on the tab shown and the one under the pointer. A
+/// click shows a tab; a middle click closes it.
 /// The bar only asks; the window shows and closes tabs through <see cref="Choose"/> and <see cref="CloseTab"/>.
 /// Too many to fit scroll sideways. Nothing in it takes the keyboard, so typing goes on in the page.
 /// </summary>
@@ -19,6 +21,7 @@ public sealed class TabBar : Border
     private readonly StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
     private readonly ScrollViewer scroller;
     private readonly Dictionary<PageTab, Border> shown = [];
+    private Border? current;
 
     public TabBar()
     {
@@ -35,7 +38,13 @@ public sealed class TabBar : Border
             scroller.Offset = scroller.Offset.WithX(scroller.Offset.X - (e.Delta.Y * 40));
             e.Handled = true;
         };
-        Child = scroller;
+        // A narrower window can leave the tab shown past the edge. A scroll alone isn't undone.
+        scroller.ScrollChanged += (_, e) =>
+        {
+            if (e.ViewportDelta != default)
+                ScrollToCurrent();
+        };
+        Child = new Border { Classes = { "tabTrack" }, Child = scroller };
     }
 
     /// <summary>Shows a tab, as a click on it asks.</summary>
@@ -54,6 +63,11 @@ public sealed class TabBar : Border
     /// <summary>The × that closes <paramref name="tab"/>, or <see langword="null"/> when it isn't shown.</summary>
     internal Button? CloseButtonFor(PageTab tab) =>
         shown.TryGetValue(tab, out var item) && item.Child is DockPanel { Children: [Button close, ..] } ? close : null;
+
+    /// <summary>Whether all of <paramref name="tab"/>'s tab is in sight, rather than scrolled past an edge.</summary>
+    internal bool IsInSight(PageTab tab) =>
+        shown.TryGetValue(tab, out var item) && item.TranslatePoint(default, scroller) is { } at
+        && at.X >= 0 && at.X + item.Bounds.Width <= scroller.Bounds.Width;
 
     /// <summary>
     /// Shows <paramref name="tabs"/>, in order, with <paramref name="active"/> standing out, each named by
@@ -74,9 +88,11 @@ public sealed class TabBar : Border
             row.Children.Add(item);
         }
 
-        if (shown.TryGetValue(active, out var current))
-            current.BringIntoView();
+        current = shown.GetValueOrDefault(active);
+        ScrollToCurrent();
     }
+
+    private void ScrollToCurrent() => current?.BringIntoView();
 
     private Border Item(PageTab tab, string name, string tip)
     {
@@ -84,7 +100,11 @@ public sealed class TabBar : Border
         Button close = new()
         {
             Classes = { "tabClose" },
-            Content = new SymbolIcon { Symbol = Symbol.Dismiss, FontSize = 11 },
+            Content = new Border
+            {
+                Classes = { "tabCloseMark" },
+                Child = new SymbolIcon { Symbol = Symbol.Dismiss, FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            },
             Focusable = false,
         };
         ToolTip.SetTip(close, closeWords);

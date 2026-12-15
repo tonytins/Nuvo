@@ -1,11 +1,10 @@
 <!--
-  The look of WindowTitleBar, the coloured bar, and the frame Avalonia draws around the window where the bar
+  The look of WindowTitleBar, the neutral bar, and the frame Avalonia draws around the window where the bar
   is its title bar on Linux. From Roundhouse.
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="using:Nuvo.Gui"
-        xmlns:insert="using:Nuvo.Gui.Insert">
+        xmlns:local="using:Nuvo.Gui">
   <Styles.Resources>
     <!--
       Where the bar is the title bar on Linux, Avalonia draws the window's frame so the window manager doesn't add its
@@ -24,9 +23,13 @@
     </ControlTheme>
   </Styles.Resources>
 
+  <Style Selector="local|WindowTitleBar">
+    <Setter Property="Background" Value="{DynamicResource barBg}"/>
+  </Style>
+
   <!--
-    The window buttons Nuvo draws on Linux, Windows-style: the bar's full height, square, with white
-    glyphs on the bar's colour and Windows 11's close red under the pointer. macOS and Windows draw their own.
+    The window buttons Nuvo draws on Linux, Windows-style: the bar's full height, square, with the bar's own glyphs and
+    Windows 11's close red under the pointer. macOS and Windows draw their own.
   -->
   <Style Selector="local|WindowTitleBar Button.caption">
     <Setter Property="Width" Value="46"/>
@@ -39,60 +42,66 @@
     <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
   <Style Selector="local|WindowTitleBar Button.caption Path">
-    <Setter Property="Stroke" Value="White"/>
+    <Setter Property="Stroke" Value="{DynamicResource barFg}"/>
   </Style>
   <Style Selector="local|WindowTitleBar Button.caption:disabled Path">
-    <Setter Property="Stroke" Value="#80FFFFFF"/>
+    <Setter Property="Opacity" Value="0.5"/>
   </Style>
   <Style Selector="local|WindowTitleBar Button.caption:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#33FFFFFF"/>
+    <Setter Property="Background" Value="{DynamicResource barHover}"/>
   </Style>
   <Style Selector="local|WindowTitleBar Button.caption:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#4DFFFFFF"/>
+    <Setter Property="Background" Value="{DynamicResource barActive}"/>
   </Style>
   <Style Selector="local|WindowTitleBar Button.caption:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent"/>
   </Style>
-  <!-- Windows 11's close red, an exact color. -->
+  <!-- Windows 11's close red, an exact color, with the white glyph it has there. -->
   <Style Selector="local|WindowTitleBar Button.caption.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="#C42B1C"/>
   </Style>
   <Style Selector="local|WindowTitleBar Button.caption.close:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="#A32417"/>
   </Style>
-
-  <!-- The bar's buttons sit on its colour, so they're flat and white, and only show themselves under the pointer. -->
-  <Style Selector="local|WindowTitleBar :is(Button).bar">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Foreground" Value="White"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="Padding" Value="10,4"/>
-    <Setter Property="MinHeight" Value="30"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="local|WindowTitleBar :is(Button).bar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#33FFFFFF"/>
-    <Setter Property="Foreground" Value="White"/>
-  </Style>
-  <Style Selector="local|WindowTitleBar :is(Button).bar:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#4DFFFFFF"/>
-    <Setter Property="Foreground" Value="White"/>
-  </Style>
-  <Style Selector="local|WindowTitleBar ToggleButton.bar:checked /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#40FFFFFF"/>
-    <Setter Property="Foreground" Value="White"/>
-  </Style>
-  <Style Selector="local|WindowTitleBar :is(Button).bar:disabled /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Foreground" Value="#80FFFFFF"/>
+  <Style Selector="local|WindowTitleBar Button.caption.close:pointerover Path">
+    <Setter Property="Stroke" Value="White"/>
   </Style>
 
   <!--
-    The Insert buttons are turned off together, as on the start page; their bar is what's disabled, not each button,
-    so it's the bar that's dimmed, to match a disabled worded button's half-white.
+    The bar's buttons: flat until they're under the pointer. The view shown is marked by its fill; the text stays
+    barFg throughout, since the fills are see-through.
   -->
-  <Style Selector="insert|CommonBar:disabled">
+  <Style Selector="local|WindowTitleBar :is(Button).bar">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource barFg}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusControl}"/>
+    <Setter Property="Padding" Value="10,4"/>
+    <Setter Property="MinHeight" Value="{x:Static local:Tokens.ControlCompact}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar ToggleButton.bar:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource barActive}"/>
+    <Setter Property="Foreground" Value="{DynamicResource barFg}"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar :is(Button).bar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource barHover}"/>
+    <Setter Property="Foreground" Value="{DynamicResource barFg}"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar ToggleButton.bar:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource barActive}"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar :is(Button).bar:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource barActive}"/>
+    <Setter Property="Foreground" Value="{DynamicResource barFg}"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar :is(Button).bar:disabled">
     <Setter Property="Opacity" Value="0.5"/>
+  </Style>
+  <Style Selector="local|WindowTitleBar :is(Button).bar:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource barFg}"/>
   </Style>
 
   <!-- Icon buttons, as the Insert buttons, are narrower than worded ones. -->
@@ -105,7 +114,7 @@
     <Setter Property="Width" Value="1"/>
     <Setter Property="Height" Value="18"/>
     <Setter Property="Margin" Value="4,0"/>
-    <Setter Property="Background" Value="#59FFFFFF"/>
+    <Setter Property="Background" Value="{DynamicResource barDivider}"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
   </Style>
 </Styles>

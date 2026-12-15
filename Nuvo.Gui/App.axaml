@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ae="https://github.com/avaloniaui/avaloniaedit"
              xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:local="using:Nuvo.Gui"
              x:Class="Nuvo.Gui.App"
              RequestedThemeVariant="Default">
   <!--
@@ -119,7 +120,7 @@
       </Fluent2Theme.Palettes>
     </Fluent2Theme>
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"/>
-    <!-- The coloured title bar. -->
+    <!-- The title bar. -->
     <StyleInclude Source="avares://Nuvo/TitleBarStyles.axaml"/>
 
     <Style Selector="Window">
@@ -129,6 +130,8 @@
       <Setter Property="Background" Value="{DynamicResource window}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
       <Setter Property="BorderThickness" Value="0,1,0,0"/>
+      <Setter Property="Height" Value="{x:Static local:Tokens.Control}"/>
+      <Setter Property="Padding" Value="12,0,6,0"/>
     </Style>
     <!-- The text keeps its syntax colors when selected, over a background chosen to read under them. -->
     <Style Selector="ae|TextArea">
@@ -186,22 +189,46 @@
       <Setter Property="Foreground" Value="{DynamicResource text}"/>
     </Style>
 
-    <!-- The tag selector's tags: secondary text, and the chosen one in full text and heavier. -->
+    <!--
+      What's in the status bar to click: the tag selector's tags, the chosen one in full text and heavier, and the
+      warning count.
+    -->
     <Style Selector="Button.tag">
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Padding" Value="4,1"/>
-      <Setter Property="MinHeight" Value="0"/>
-      <Setter Property="MinWidth" Value="0"/>
-      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="FontSize" Value="{x:Static local:Tokens.Caption}"/>
+      <Setter Property="Padding" Value="6,0"/>
+      <Setter Property="MinHeight" Value="{x:Static local:Tokens.HitMinimum}"/>
+      <Setter Property="MinWidth" Value="{x:Static local:Tokens.HitMinimum}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusSmall}"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.tag.chosen">
       <Setter Property="Foreground" Value="{DynamicResource text}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <Style Selector="Button.tag:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource rowHover}"/>
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
+    </Style>
+    <Style Selector="Button.tag:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource controlActive}"/>
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
+    </Style>
+    <Style Selector="Button.warningCount">
+      <Setter Property="ContentTemplate">
+        <DataTemplate x:DataType="x:String">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Border Width="7" Height="7" CornerRadius="4" Background="{DynamicResource warning}" VerticalAlignment="Center"/>
+            <TextBlock Classes="secondary" Text="{Binding}" FontSize="{x:Static local:Tokens.Caption}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </DataTemplate>
+      </Setter>
+    </Style>
 
-    <!-- Text in the roles. A TextBlock takes one color class. -->
+    <!-- Text in the roles. A TextBlock with two color classes takes the later: a problem in the status bar wins. -->
     <Style Selector="TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource text}"/>
     </Style>
@@ -272,31 +299,41 @@
       <Setter Property="Cursor" Value="SizeNorthSouth"/>
     </Style>
     <!--
-      The tabs over the page: a strip in the view's color, each tab flat until it's under the pointer, and the
-      one shown edged and in the card's, so it stands out and reads as joined to the page below.
+      The tabs over the page: a strip in the view's color, and in it a track the tabs sit in, each flat until it's under
+      the pointer, and the one shown filled like a card. The strip is a TabBar, and a type named plainly leaves out
+      those made from it, so it's named with :is().
     -->
-    <!-- :is(), since the strip is a TabBar, and a type named plainly leaves out those made from it. -->
     <Style Selector=":is(Border).tabBar">
+      <Setter Property="Height" Value="{x:Static local:Tokens.TabStrip}"/>
       <Setter Property="Background" Value="{DynamicResource view}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
       <Setter Property="BorderThickness" Value="0,0,0,1"/>
-      <Setter Property="Padding" Value="4,4,4,0"/>
+      <Setter Property="Padding" Value="12,0"/>
+    </Style>
+    <Style Selector="Border.tabTrack">
+      <Setter Property="Height" Value="{x:Static local:Tokens.TabTrack}"/>
+      <Setter Property="Padding" Value="4"/>
+      <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusCard}"/>
+      <Setter Property="Background" Value="{DynamicResource control}"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="Border.pageTab">
-      <Setter Property="Padding" Value="10,4,4,4"/>
-      <Setter Property="BorderThickness" Value="1,1,1,0"/>
+      <Setter Property="Height" Value="{x:Static local:Tokens.ControlCompact}"/>
+      <Setter Property="Padding" Value="13,0,1,0"/>
+      <!-- The edge is there, unseen, on every tab, so one doesn't shift as it's shown. -->
+      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
-      <Setter Property="Margin" Value="0,0,0,-1"/>
-      <Setter Property="CornerRadius" Value="5,5,0,0"/>
-      <Setter Property="MinWidth" Value="90"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="CornerRadius" Value="{x:Static local:Tokens.RadiusControl}"/>
       <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="Border.pageTab TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource secondaryText}"/>
-      <Setter Property="FontSize" Value="12"/>
     </Style>
+    <!-- controlHover, since rowHover can't be told from the track. -->
     <Style Selector="Border.pageTab:pointerover">
-      <Setter Property="Background" Value="{DynamicResource rowHover}"/>
+      <Setter Property="Background" Value="{DynamicResource controlHover}"/>
     </Style>
     <Style Selector="Border.pageTab.active">
       <Setter Property="Background" Value="{DynamicResource card}"/>
@@ -306,21 +343,46 @@
       <Setter Property="Foreground" Value="{DynamicResource text}"/>
     </Style>
     <Style Selector="Border.tabDot">
-      <Setter Property="Width" Value="7"/>
-      <Setter Property="Height" Value="7"/>
-      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Width" Value="6"/>
+      <Setter Property="Height" Value="6"/>
+      <Setter Property="CornerRadius" Value="3"/>
       <Setter Property="Background" Value="{DynamicResource accent}"/>
     </Style>
+    <!--
+      A tab's ×, on the tab shown and the one under the pointer. It keeps its room on the others, so they don't change
+      width, but there a click on it chooses the tab. What lights up is smaller than what takes the click.
+    -->
     <Style Selector="Button.tabClose">
-      <Setter Property="Padding" Value="4"/>
-      <Setter Property="Margin" Value="6,0,0,0"/>
+      <Setter Property="Width" Value="{x:Static local:Tokens.HitMinimum}"/>
+      <Setter Property="Height" Value="{x:Static local:Tokens.HitMinimum}"/>
       <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="2,0,0,0"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Opacity" Value="0"/>
+      <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Border.pageTab.active Button.tabClose, Border.pageTab:pointerover Button.tabClose">
+      <Setter Property="Opacity" Value="1"/>
+      <Setter Property="IsHitTestVisible" Value="True"/>
+    </Style>
+    <Style Selector="Button.tabClose:pointerover /template/ ContentPresenter, Button.tabClose:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Border.tabCloseMark">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="Button.tabClose:pointerover Border.tabCloseMark">
+      <Setter Property="Background" Value="{DynamicResource controlActive}"/>
     </Style>
     <!--
-      The start page: a card on the canvas, headed in the bar's blue. Its items are quiet rows that
+      The start page: a card on the canvas, headed in Nuvo's blue and teal. Its items are quiet rows that
       light up under the pointer, with the icon in the accent so they read as things to click.
     -->
     <Style Selector=":is(Border).startArea">

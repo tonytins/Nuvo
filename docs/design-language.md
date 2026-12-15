@@ -6,26 +6,30 @@ change the decisions written here.
 
 ## The title bar is the toolbar
 
-The title bar is one unified blue, and it's the only toolbar. It keeps what's used constantly, or shows what's in
-use; every other command goes in the menus. From left to right: ☰, where the desktop has no menu bar of its own; the
-Insert buttons; and Design, Code, and Split at the right end. It has no title: the page's tab names it, and the window's title still names it to the taskbar.
+The title bar is one neutral surface, and it's the only toolbar. Its buttons are flat until they're under the
+pointer, and the view in use is filled. It keeps what's used constantly, or shows what's in use; every other
+command goes in the menus. From left to right: ☰, where the desktop has no menu bar of its own; the Insert buttons;
+and Design, Code, and Split at the right end. It has no title: the page's tab names it, and the window's title
+still names it to the taskbar.
 
 ## Tabs over the page
 
-Each page open has a tab over the page: its file's name, a dot while it has unsaved changes, and × to close it. A
-middle click closes one too. Ctrl+W closes the tab shown, and Ctrl+Tab and Ctrl+Shift+Tab go to the next and the one
+Each page open has a tab over the page: its file's name, a dot while it has unsaved changes, and × to close it, on
+the tab shown and the one under the pointer. The tabs sit in a track, the one shown filled like a card. A middle
+click closes one too. Ctrl+W closes the tab shown, and Ctrl+Tab and Ctrl+Shift+Tab go to the next and the one
 before. Too many to fit scroll sideways.
 
 ## The start page
 
-Nuvo starts on a start page, unless a page is named on the command line: a card on the canvas, headed in the bar's
-blue with Nuvo's mark and version, with two columns, *Open a recent page* and *Create new*, and *Don't show again*
-along the bottom. It's a tab like a page's, named Start, so it isn't a second way of showing things; View ▸ Start Page brings it back. A page opened or begun from it takes its place. While it's shown,
-what works on a page is turned off: the Insert buttons, the views, Save, and Format. Closing the last page shows it
-again, unless *Don't show again* is ticked, when a new page opens instead. A recent page that's gone is dimmed, and
-opening it says so and takes it off the list. A recent page's right-click menu has *Remove from Recent* and *Clear
-Recent*, and Delete takes off the one that has the keyboard, which moves to the next. File ▸ Open Recent lists the
-same pages, each by its file name and then its folder, since many sites have an `index.html`, and ends with *Clear
+Nuvo starts on a start page, unless a page is named on the command line: a card on the canvas, headed in Nuvo's
+blue and teal with Nuvo's mark and version, with two columns, *Open a recent page* and *Create new*, and *Don't
+show again* along the bottom. It's a tab like a page's, named Start, so it isn't a second way of showing things;
+View ▸ Start Page brings it back. A page opened or begun from it takes its place. While it's shown, what works on a
+page is turned off: the Insert buttons, the views, Save, and Format. Closing the last page shows it again, unless
+*Don't show again* is ticked, when a new page opens instead. A recent page that's gone is dimmed, and opening it
+says so and takes it off the list. A recent page's right-click menu has *Remove from Recent* and *Clear Recent*,
+and Delete takes off the one that has the keyboard, which moves to the next. File ▸ Open Recent lists the same
+pages, each by its file name and then its folder, since many sites have an `index.html`, and ends with *Clear
 Recent*. The mark is an "N" until Nuvo has a logo.
 
 Window buttons follow the platform: macOS's own on macOS, and Windows-style everywhere else. macOS and Windows

@@ -141,9 +141,9 @@ If none of these environments are available, stop and say so.
 Nuvo's rules come first. Follow Nuvo's own design language and write decisions in
 [docs/design-language.md](docs/design-language.md).
 
-- The title bar is the toolbar, in blue running into teal, with only what's used constantly; the rest goes in menus.
+- The title bar is the toolbar, in the neutral `barBg`, with only what's used constantly; the rest goes in menus.
 - Window buttons follow the platform; on Linux, Nuvo draws them at the bar's right end.
-- Draw with the named roles in `App.axaml`. A hex color is for something that must be exactly that color, and
+- Draw with the named roles in `App.axaml` and the sizes in `Tokens`. A hex color is for something that must be exactly that color, and
   says why.
 - Words someone reads go in the table, `uitext/english.dir/_100_nuvo.cst`, with a key in `TextKeys`. Programmer
   errors stay in code.

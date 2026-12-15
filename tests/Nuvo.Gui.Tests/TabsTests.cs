@@ -250,4 +250,37 @@ public sealed class TabsTests
         Assert.Equal(Words.Get(TextKeys.TitlePage, Words.Get(TextKeys.PageUntitledNumbered, 2)), window.Title);
         Assert.Equal(["home.html", Words.Get(TextKeys.PageUntitledNumbered, 2)], Names(window));
     });
+
+    [Fact]
+    public void TheTabShownIsKeptInSightWhenTheyDontAllFit() => TestApp.Run(async () =>
+    {
+        MainWindow window = new() { Width = 1100 };
+        window.Show();
+        var first = window.ActiveTab;
+        for (var i = 0; i < 5; i++)
+            await window.NewPageAsync();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.PageTabs.IsInSight(window.ActiveTab));
+
+        // Narrower, so they no longer fit.
+        window.Width = 640;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(window.PageTabs.IsInSight(first));
+        Assert.True(window.PageTabs.IsInSight(window.ActiveTab));
+
+        // And another, past the edge.
+        await window.NewPageAsync();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.PageTabs.IsInSight(window.ActiveTab));
+
+        // To the far end and back, when nothing changes size.
+        var last = window.ActiveTab;
+        window.PageTabs.Choose?.Invoke(first);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Same(first, window.ActiveTab);
+        Assert.True(window.PageTabs.IsInSight(first));
+        window.PageTabs.Choose?.Invoke(last);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.PageTabs.IsInSight(last));
+    });
 }

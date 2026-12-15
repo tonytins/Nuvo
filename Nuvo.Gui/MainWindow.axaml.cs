@@ -29,7 +29,7 @@ using TextMateSharp.Grammars;
 namespace Nuvo.Gui;
 
 /// <summary>
-/// Nuvo's window: the blue bar as the toolbar, the page in Design, Code, or Split view, and a status bar.
+/// Nuvo's window: the bar as the toolbar, the page in Design, Code, or Split view, and a status bar.
 /// It's the glue; what doesn't need a window belongs in Nuvo.Core.
 /// </summary>
 public sealed partial class MainWindow : Window

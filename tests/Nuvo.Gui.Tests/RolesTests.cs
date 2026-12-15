@@ -1,6 +1,9 @@
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Nuvo.Core.Rendering;
 
 namespace Nuvo.Gui.Tests;
@@ -88,6 +91,36 @@ public class RolesTests
         var view = Role("view", window.ActualThemeVariant);
         Assert.Equal(view, Assert.IsAssignableFrom<ISolidColorBrush>(window.PageTabs.Background).Color);
         Assert.Equal(view, Assert.IsAssignableFrom<ISolidColorBrush>(window.StartView.Background).Color);
+    });
+
+    [Fact]
+    public void TheBarIsNeutralAndOnlyTheStartPageWearsTheGradient() => TestApp.Run(() =>
+    {
+        MainWindow window = new();
+        window.Show();
+        Assert.Equal(Role("barBg", window.ActualThemeVariant), Assert.IsAssignableFrom<ISolidColorBrush>(window.TitleBar.Background).Color);
+        Assert.Contains(window.StartView.GetLogicalDescendants().OfType<Border>(), part => part.Background is LinearGradientBrush);
+    });
+
+    [Fact]
+    public void OnlyTheTabShownOffersItsCloseButtonUntilAnotherIsPointedAt() => TestApp.Run(async () =>
+    {
+        MainWindow window = new();
+        window.Show();
+        var first = window.ActiveTab;
+        await window.NewPageAsync();
+        Dispatcher.UIThread.RunJobs();
+        var hidden = window.PageTabs.CloseButtonFor(first);
+        var shown = window.PageTabs.CloseButtonFor(window.ActiveTab);
+
+        Assert.NotNull(hidden);
+        Assert.NotNull(shown);
+        Assert.NotSame(hidden, shown);
+        Assert.Equal((0, false), (hidden.Opacity, hidden.IsHitTestVisible));
+        Assert.Equal((1, true), (shown.Opacity, shown.IsHitTestVisible));
+        // It keeps its room, so a tab doesn't change width under the pointer.
+        Assert.Equal(shown.Bounds.Width, hidden.Bounds.Width);
+        Assert.True(hidden.Bounds.Width >= Tokens.HitMinimum);
     });
 
     private static ThemeVariant Look(string name) => name == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;

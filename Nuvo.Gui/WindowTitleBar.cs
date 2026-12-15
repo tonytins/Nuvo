@@ -12,7 +12,7 @@ using Avalonia.VisualTree;
 namespace Nuvo.Gui;
 
 /// <summary>
-/// Nuvo's title bar, which is also its toolbar: a coloured bar, blue running into teal,
+/// Nuvo's title bar, which is also its toolbar: a neutral bar,
 /// with the <see cref="Start"/> items at the left and the <see cref="End"/> items at the right. It shows no title: the
 /// page's name is in its tab, and the window's own title still names it to the taskbar. Where the desktop allows (<see cref="TitleBars.Merges()"/>), it's the window's title bar; otherwise it sits
 /// under the window manager's. Its window buttons are each platform's own: macOS's and Windows' systems draw theirs
@@ -43,22 +43,9 @@ public sealed class WindowTitleBar : Border
     private Window? host;
     private bool macButtonsCentred;
 
-    /// <summary>
-    /// Blue into teal, from Passenger IDE (https://github.com/Zaneris/passenger, no relation) by way of
-    /// Roundhouse: exact colors, the same on light and dark, since the bar is the app's mark. The
-    /// start page's header wears it too.
-    /// </summary>
-    public static LinearGradientBrush MarkBrush() => new()
-    {
-        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-        EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
-        GradientStops = { new GradientStop(Color.Parse("#3584E4"), 0), new GradientStop(Color.Parse("#2190A4"), 1) },
-    };
-
     public WindowTitleBar()
     {
         Height = BarHeight;
-        Background = MarkBrush();
 
         MinimizeButton = WindowButton("MinimizeButton", Words.Get(TextKeys.WindowMinimize), "M0,5 L10,5");
         MaximizeButton = WindowButton("MaximizeButton", Words.Get(TextKeys.WindowMaximize), "M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z");

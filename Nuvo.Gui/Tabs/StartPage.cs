@@ -176,6 +176,17 @@ public sealed class StartPage : Border
         return new ContextMenu { ItemsSource = new[] { remove, clear } };
     }
 
+    /// <summary>
+    /// Nuvo's mark behind the heading: blue into teal, from Passenger IDE (https://github.com/Zaneris/passenger, no
+    /// relation) by way of Roundhouse. Exact colors, the same in light and dark.
+    /// </summary>
+    private static LinearGradientBrush MarkBrush() => new()
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+        EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+        GradientStops = { new GradientStop(Color.Parse("#3584E4"), 0), new GradientStop(Color.Parse("#2190A4"), 1) },
+    };
+
     private static Border Header()
     {
         // A placeholder mark until Nuvo has a logo of its own.
@@ -210,7 +221,7 @@ public sealed class StartPage : Border
         };
         return new Border
         {
-            Background = WindowTitleBar.MarkBrush(),
+            Background = MarkBrush(),
             Padding = new Thickness(16, 14),
             Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { mark, words } },
         };
